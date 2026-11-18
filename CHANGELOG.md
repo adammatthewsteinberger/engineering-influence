@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added ADR 0003 (the definition of 1.0: an idea becomes a KDP-ready EPUB and print PDF with nobody in the loop) and ADR 0004 (versioning, compatibility and deprecation).
+- Corrected documentation that claimed more than the code does: categories are not checked, jobs are not retried, no `pdf_safety` module exists, no clock port exists, delivery is at least once, and the API readiness probe does not include the toolchain check. The MCP server no longer says it can inspect pipelines.
+- Provenance headers now cover the SDK package, and `CONTRIBUTING.md` lists every gate command.
 - Documentation now states the purpose everywhere: fully autonomous writing of fiction and non-fiction books, packaged ready to self-publish on Amazon KDP. Added `docs/BOOKS_AND_KDP.md` (what a KDP-ready package contains, what is built, what is not); package descriptions updated.
 - Restored a green `develop` after the Dependabot major bumps: the MCP server uses `mcp.server.mcpserver.MCPServer` (`mcp` 2.x renamed `FastMCP`) and the bounds now require `mcp>=2,<3`; the compose file mounts `/var/lib/postgresql` for PostgreSQL 18; coverage measures child processes itself (`patch = ["subprocess"]`) now that pytest-cov 7 does not.
 - Pull requests opened by Dependabot are exempt from the `Made-With:` provenance check (it cannot add the trailer); Conventional Commit checking still applies.
