@@ -63,9 +63,10 @@ class SearchDoctor(SearchDoctorInterface):
         )
 
     def _ask(self, provider: SearchProviderInterface, query: str) -> tuple[SearchHit, ...]:
-        """One search, and one more if the first could not be reached (a timeout on a cold start is common).
+        """One search, and one more if the first could not be reached or its engines did not answer in time.
 
-        Only the transient error is retried: a refusal or a used-up key would fail the same way again.
+        Only the transient error is retried. A refusal or a used-up key would fail the same way again, and an answer
+        with no links and no engine that timed out is what the search found.
         """
         try:
             return provider.search(query, self.COUNT)
