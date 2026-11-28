@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.0rc6
+
+- A SearXNG answer with no results while its engines timed out is now a transient error that names the engines (for example `no engine answered SearXNG in time (duckduckgo: timeout, google cse: timeout); the machine may be short of memory or CPU, or the engines may be blocking it`), not an empty search. `ei doctor --search` retries it once and reports that reason instead of "it answered, but with no links", and the research stage stops so it can be resumed instead of keeping "No results." in its journal. A search that answers with no results and no timed-out engine is still an empty search. `ei doctor --ready` now runs the search before the local model, since running the model can leave the machine too busy for the engines to answer.
+
 ## 0.1.0rc5
 
 - `ei doctor --search` (and `--ready`) retries a search once when the search provider could not be reached, such as a timeout on a cold SearXNG start, so one slow answer no longer fails the check. Refusals and used-up keys still fail at once.
