@@ -10,6 +10,7 @@ from engineering_influence.errors.capacity_exhausted_error import CapacityExhaus
 from engineering_influence.errors.transient_stage_error import TransientStageError
 from engineering_influence.interfaces.search_provider_interface import SearchProviderInterface
 from engineering_influence.models.doctor_finding import DoctorFinding
+from engineering_influence.models.search_hit import SearchHit
 from engineering_influence.services.interfaces.search_doctor_interface import (
     SearchDoctorInterface,
 )
@@ -47,7 +48,7 @@ class SearchDoctor(SearchDoctorInterface):
 
     def _one(self, name: str, provider: SearchProviderInterface, query: str) -> DoctorFinding:
         try:
-            hits = provider.search(query, self.COUNT)
+            hits = self._ask(provider, query)
         except TransientStageError as error:
             return self._failed(name, f"could not search: {error}")
         except CapacityExhaustedError as error:
@@ -60,6 +61,16 @@ class SearchDoctor(SearchDoctorInterface):
         return DoctorFinding(
             name, "search", True, self._line(f"{len(hits)} links, the first from {host}")
         )
+
+    def _ask(self, provider: SearchProviderInterface, query: str) -> tuple[SearchHit, ...]:
+        """One search, and one more if the first could not be reached (a timeout on a cold start is common).
+
+        Only the transient error is retried: a refusal or a used-up key would fail the same way again.
+        """
+        try:
+            return provider.search(query, self.COUNT)
+        except TransientStageError:
+            return provider.search(query, self.COUNT)
 
     def _failed(self, name: str, why: str) -> DoctorFinding:
         return DoctorFinding(name, "search", False, self._line(why))
