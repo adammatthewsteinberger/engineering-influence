@@ -1,1 +1,0 @@
-`ei doctor --search` (and `--ready`) retries a search once when the search provider could not be reached, such as a timeout on a cold SearXNG start, so one slow answer no longer fails the check. Refusals and used-up keys still fail at once.
