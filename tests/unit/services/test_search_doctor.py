@@ -63,6 +63,56 @@ def test_a_provider_that_is_down_is_not_hidden_by_the_one_behind_it() -> None:
     assert found[0].detail == "could not search: SearXNG could not be reached: ConnectError"
 
 
+class Flaky(SearchProviderInterface):
+    """Fails with each error in turn, then answers with the hits."""
+
+    def __init__(self, errors: tuple[Exception, ...], answer: tuple[SearchHit, ...]) -> None:
+        self.errors = list(errors)
+        self.answer = answer
+        self.calls = 0
+
+    def search(self, query: str, count: int) -> tuple[SearchHit, ...]:
+        self.calls += 1
+        if self.errors:
+            raise self.errors.pop(0)
+        return self.answer
+
+
+def test_a_timeout_is_retried_once_and_a_second_answer_is_reported_as_ok() -> None:
+    flaky = Flaky(
+        (TransientStageError("SearXNG could not be reached: ReadTimeout"),),
+        hits("https://ok.example/"),
+    )
+    (finding,) = SearchDoctor((("searxng", flaky),)).check("q")
+    assert flaky.calls == 2
+    assert finding.passed and finding.detail == "1 links, the first from ok.example"
+
+
+def test_a_provider_that_fails_twice_in_a_row_is_reported_after_one_retry() -> None:
+    twice = Flaky(
+        (
+            TransientStageError("SearXNG could not be reached: ReadTimeout"),
+            TransientStageError("SearXNG could not be reached: ReadTimeout"),
+        ),
+        hits("https://never.example/"),
+    )
+    (finding,) = SearchDoctor((("searxng", twice),)).check("q")
+    assert twice.calls == 2
+    assert not finding.passed
+    assert finding.detail == "could not search: SearXNG could not be reached: ReadTimeout"
+
+
+def test_a_refusal_or_a_used_up_key_is_not_retried() -> None:
+    refused = Flaky(
+        (ApplicationError("SEARCH_REJECTED", "SearXNG refused the request (403)", 502),),
+        hits("https://never.example/"),
+    )
+    quota = Flaky((CapacityExhaustedError("plan used up"),), hits("https://never.example/"))
+    found = SearchDoctor((("a", refused), ("b", quota))).check("q")
+    assert (refused.calls, quota.calls) == (1, 1)
+    assert [f.passed for f in found] == [False, False]
+
+
 def test_a_used_up_key_a_refusal_and_an_empty_answer_each_fail_with_their_reason() -> None:
     quota = Provider(CapacityExhaustedError("plan used up"))
     refused = Provider(
