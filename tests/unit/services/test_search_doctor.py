@@ -113,6 +113,29 @@ def test_a_refusal_or_a_used_up_key_is_not_retried() -> None:
     assert [f.passed for f in found] == [False, False]
 
 
+def test_an_empty_answer_is_retried_once_and_a_second_answer_with_links_is_ok() -> None:
+    # All engines timing out at once comes back as a 200 with no results: a transient outage, not a verdict.
+    answers = [(), hits("https://ok.example/")]
+    calls: list[str] = []
+
+    class EmptyThenLinks(SearchProviderInterface):
+        def search(self, query: str, count: int) -> tuple[SearchHit, ...]:
+            calls.append(query)
+            return answers.pop(0)
+
+    (finding,) = SearchDoctor((("searxng", EmptyThenLinks()),)).check("q")
+    assert len(calls) == 2
+    assert finding.passed and finding.detail == "1 links, the first from ok.example"
+
+
+def test_an_empty_answer_twice_is_reported_after_one_retry() -> None:
+    empty = Provider(())
+    (finding,) = SearchDoctor((("searxng", empty),)).check("q")
+    assert len(empty.calls) == 2
+    assert not finding.passed
+    assert finding.detail == "it answered, but with no links for that query"
+
+
 def test_a_used_up_key_a_refusal_and_an_empty_answer_each_fail_with_their_reason() -> None:
     quota = Provider(CapacityExhaustedError("plan used up"))
     refused = Provider(

@@ -1,0 +1,1 @@
+`ei doctor --search` (and `--ready`) also retries a search once when it comes back with no links, which SearXNG does when every upstream engine times out at once. A second answer is reported as the check's result; a refusal or a used-up key still fails at once.
