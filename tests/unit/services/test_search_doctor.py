@@ -113,27 +113,27 @@ def test_a_refusal_or_a_used_up_key_is_not_retried() -> None:
     assert [f.passed for f in found] == [False, False]
 
 
-def test_an_empty_answer_is_retried_once_and_a_second_answer_with_links_is_ok() -> None:
-    # All engines timing out at once comes back as a 200 with no results: a transient outage, not a verdict.
-    answers = [(), hits("https://ok.example/")]
-    calls: list[str] = []
-
-    class EmptyThenLinks(SearchProviderInterface):
-        def search(self, query: str, count: int) -> tuple[SearchHit, ...]:
-            calls.append(query)
-            return answers.pop(0)
-
-    (finding,) = SearchDoctor((("searxng", EmptyThenLinks()),)).check("q")
-    assert len(calls) == 2
-    assert finding.passed and finding.detail == "1 links, the first from ok.example"
-
-
-def test_an_empty_answer_twice_is_reported_after_one_retry() -> None:
+def test_an_empty_answer_is_a_verdict_and_is_not_retried() -> None:
+    # Engines that timed out reach the doctor as a TransientStageError from the provider, which is retried.
+    # An answer with no links and no timeouts is what the search really found, so asking again would not help.
     empty = Provider(())
     (finding,) = SearchDoctor((("searxng", empty),)).check("q")
-    assert len(empty.calls) == 2
+    assert len(empty.calls) == 1
     assert not finding.passed
     assert finding.detail == "it answered, but with no links for that query"
+
+
+def test_engines_that_timed_out_twice_are_reported_with_the_providers_reason() -> None:
+    why = (
+        "no engine answered SearXNG in time (duckduckgo: timeout); "
+        "the machine may be short of memory or CPU, or the engines may be blocking it"
+    )
+    starved = Flaky(
+        (TransientStageError(why), TransientStageError(why)), hits("https://x.example/")
+    )
+    (finding,) = SearchDoctor((("searxng", starved),)).check("q")
+    assert starved.calls == 2
+    assert finding.detail == f"could not search: {why}"
 
 
 def test_a_used_up_key_a_refusal_and_an_empty_answer_each_fail_with_their_reason() -> None:

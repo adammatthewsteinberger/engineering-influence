@@ -63,18 +63,15 @@ class SearchDoctor(SearchDoctorInterface):
         )
 
     def _ask(self, provider: SearchProviderInterface, query: str) -> tuple[SearchHit, ...]:
-        """One search, and one more if it could not be reached or came back with no links.
+        """One search, and one more if the first could not be reached or its engines did not answer in time.
 
-        A timeout, or every engine timing out at once (SearXNG then answers with no results), is a transient outage, so
-        it is tried again. A refusal or a used-up key would fail the same way again, so it is not retried.
+        Only the transient error is retried. A refusal or a used-up key would fail the same way again, and an answer
+        with no links and no engine that timed out is what the search found.
         """
         try:
-            hits = provider.search(query, self.COUNT)
+            return provider.search(query, self.COUNT)
         except TransientStageError:
             return provider.search(query, self.COUNT)
-        if hits:
-            return hits
-        return provider.search(query, self.COUNT)
 
     def _failed(self, name: str, why: str) -> DoctorFinding:
         return DoctorFinding(name, "search", False, self._line(why))

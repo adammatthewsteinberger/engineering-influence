@@ -16,18 +16,23 @@ from engineering_influence.models.search_hit import SearchHit
 class SearxngSearchProvider(SearchProviderInterface):
     """``GET /search?q=...&format=json`` against a SearXNG instance you run or trust.
 
-    Written from SearXNG's documented request and response shape and tested against a local server
-    that follows it; it has not been run against a live instance. The instance must list ``json``
-    under ``search.formats`` in its ``settings.yml``, or it answers 403. SearXNG takes no result
-    count, so the list is cut here. Only each result's link and title are kept. The adapter never
-    retries: the exception type is the contract (as in ADR 0007). A timeout, a 429 (its rate
-    limiter) or a 5xx is a TransientStageError, and any other refusal is an ApplicationError.
-    There is no key and no plan, so nothing here is a capacity failure. The query goes to the
-    instance, which sends it on to the search engines it is set to use.
+    Written from SearXNG's documented request and response shape, tested against a local server
+    that follows it, and checked against the pinned image in ``examples/searxng``. The instance must
+    list ``json`` under ``search.formats`` in its ``settings.yml``, or it answers 403. SearXNG takes
+    no result count, so the list is cut here. Only each result's link and title are kept. The
+    adapter never retries: the exception type is the contract (as in ADR 0007). A timeout, a 429
+    (its rate limiter) or a 5xx is a TransientStageError, and any other refusal is an
+    ApplicationError. So is a 200 with no results when SearXNG lists engines that did not answer
+    (``unresponsive_engines``): that is an outage, often a machine too busy for the engines to reply
+    in time, not a search that found nothing. There is no key and no plan, so nothing here is a
+    capacity failure. The query goes to the instance, which sends it on to the search engines it is
+    set to use.
     """
 
     MAX_QUERY_CHARACTERS = 400
     MAX_COUNT = 20
+    SHOWN_ENGINES = 5
+    SHOWN_CHARACTERS = 40
 
     def __init__(self, client: httpx.Client, base_url: str) -> None:
         """Remember the HTTP client and the SearXNG address."""
@@ -72,7 +77,32 @@ class SearxngSearchProvider(SearchProviderInterface):
             raise self._unexpected() from error
         if not isinstance(data, dict) or not isinstance(data.get("results", []), list):
             raise self._unexpected()
-        return SearchResults.hits(data.get("results", []), count)
+        hits = SearchResults.hits(data.get("results", []), count)
+        silent = data.get("unresponsive_engines")
+        if not hits and isinstance(silent, list) and silent:
+            raise TransientStageError(self._no_answer(silent))
+        return hits
+
+    def _no_answer(self, silent: list[Any]) -> str:
+        """Why there are no links: which engines did not answer, cleaned, since the names come from a reply."""
+        named: list[str] = []
+        for entry in silent:
+            if not isinstance(entry, list) or not entry or not isinstance(entry[0], str):
+                continue
+            parts = [self._clean(part) for part in entry[:2] if isinstance(part, str)]
+            label = ": ".join(part for part in parts if part)
+            if label and label not in named:
+                named.append(label)
+        listed = f" ({', '.join(named[: self.SHOWN_ENGINES])})" if named else ""
+        return (
+            f"no engine answered SearXNG in time{listed}; "
+            "the machine may be short of memory or CPU, or the engines may be blocking it"
+        )
+
+    def _clean(self, text: str) -> str:
+        """Plain ASCII letters, digits, spaces, dots, dashes and underscores, cut; nothing that could steer a terminal."""
+        kept = "".join(c for c in text if c.isascii() and (c.isalnum() or c in " ._-"))
+        return " ".join(kept.split())[: self.SHOWN_CHARACTERS]
 
     def _unexpected(self) -> ApplicationError:
         return self._error(
