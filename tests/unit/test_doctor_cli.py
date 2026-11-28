@@ -857,9 +857,11 @@ INSTALLED = (DoctorFinding("install", "extra runtime", True, "installed"),)
 NOT_INSTALLED = (DoctorFinding("install", "tool lualatex", False, "not on PATH"),)
 
 
-def test_ready_runs_the_install_checks_then_the_local_model_then_the_search_and_says_what_was_sent(
+def test_ready_runs_the_install_checks_then_the_search_then_the_local_model_and_says_what_was_sent(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    # The search goes before the local model: loading and running a 13 GB model can starve the machine,
+    # and SearXNG's engines then time out (seen on a 24 GB Mac running other clusters).
     ready, local, search = (
         ReadinessFake(INSTALLED),
         LocalDoctorFake(LOCAL_GOOD),
@@ -871,9 +873,9 @@ def test_ready_runs_the_install_checks_then_the_local_model_then_the_search_and_
 
     assert capsys.readouterr().out == (
         "ok   install: extra runtime: installed\n"
+        "ok   searxng: search: 5 links, the first from example.org\n"
         "ok   local: server: Ollama answers\n"
         "ok   local: context: 131072 tokens\n"
-        "ok   searxng: search: 5 links, the first from example.org\n"
         "all 4 checks passed; sent: one tiny completion to the local model, "
         "and one search request per provider\n"
     )
@@ -983,9 +985,9 @@ def test_a_part_that_cannot_start_is_one_failed_line_and_the_other_parts_are_sti
 
     assert capsys.readouterr().out == (
         "ok   install: extra runtime: installed\n"
+        "FAIL search: could be checked: EI_SEARXNG_URL is not usable: no host\n"
         "FAIL local: could be checked: it needs the runtime extra: "
         "pip install 'engineering-influence[runtime]' (httpx is missing)\n"
-        "FAIL search: could be checked: EI_SEARXNG_URL is not usable: no host\n"
         "2 of 3 checks failed\n"
     )
 

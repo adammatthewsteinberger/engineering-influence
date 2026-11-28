@@ -156,15 +156,17 @@ class DoctorCli(DoctorCliInterface):
 
         A part that cannot even start (a missing extra, a setting that is not usable) becomes one failed finding
         that says why. The local model is checked only when it is what would write the book: with
-        ``EI_STAGE_EXECUTOR`` set to something else, that is said and ``--models`` is the check to run.
+        ``EI_STAGE_EXECUTOR`` set to something else, that is said and ``--models`` is the check to run. The search
+        runs before the local model, because loading and running the model can leave the machine too busy for the
+        search engines to answer in time.
         """
         executor = self._environment.get("EI_STAGE_EXECUTOR", "local")
         parts: list[tuple[str, Callable[[], tuple[DoctorFinding, ...]]]] = [
-            ("install", lambda: self._ready().check(profile))
+            ("install", lambda: self._ready().check(profile)),
+            ("search", lambda: self._search().check(query)),
         ]
         if executor == "local":
             parts.append(("local", lambda: self._local().check()))
-        parts.append(("search", lambda: self._search().check(query)))
         findings: list[DoctorFinding] = []
         for name, check in parts:
             try:

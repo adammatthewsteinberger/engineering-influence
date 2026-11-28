@@ -116,9 +116,65 @@ def test_an_entry_that_is_not_a_usable_link_is_skipped_not_fatal() -> None:
     assert hits == (SearchHit("https://ok.test/", ""),)
 
 
-@pytest.mark.parametrize("body", [{}, {"results": []}, {"query": "bees"}])
+@pytest.mark.parametrize(
+    "body",
+    [{}, {"results": []}, {"query": "bees"}, {"results": [], "unresponsive_engines": []}],
+)
 def test_a_reply_with_no_results_is_no_hits(body: Any) -> None:
     assert search(lambda r: reply(body)) == ()
+
+
+def test_no_results_because_every_engine_timed_out_is_transient_and_names_the_engines() -> None:
+    # Seen on a busy machine: SearXNG answers 200 with no results when its engines all time out.
+    body = {
+        "results": [],
+        "unresponsive_engines": [
+            ["duckduckgo", "timeout"],
+            ["duckduckgo", "timeout"],
+            ["google cse", "timeout"],
+        ],
+    }
+    with pytest.raises(TransientStageError) as error:
+        search(lambda r: reply(body))
+    assert str(error.value) == (
+        "no engine answered SearXNG in time (duckduckgo: timeout, google cse: timeout); "
+        "the machine may be short of memory or CPU, or the engines may be blocking it"
+    )
+
+
+def test_results_from_some_engines_are_kept_when_others_timed_out() -> None:
+    body = {
+        "results": [{"url": "https://ok.test/", "title": "t"}],
+        "unresponsive_engines": [["duckduckgo", "timeout"]],
+    }
+    assert search(lambda r: reply(body)) == (SearchHit("https://ok.test/", "t"),)
+
+
+@pytest.mark.parametrize(
+    ("engines", "named"),
+    [
+        ([["dock\x1b[31mgo", "time\nout"]], "(dock31mgo: timeout)"),
+        ([["dück", "tïmeout"]], "(dck: tmeout)"),
+        (
+            [["a", "x"], ["b", "x"], ["c", "x"], ["d", "x"], ["e", "x"], ["f", "x"]],
+            "(a: x, b: x, c: x, d: x, e: x)",
+        ),
+        ([["solo"]], "(solo)"),
+        ([[7, "timeout"], "loose", None, [], ["\x07", "\x08"]], ""),
+        ([["solo", 5]], "(solo)"),
+        ([["n" * 80, "r" * 80]], f"({'n' * 40}: {'r' * 40})"),
+    ],
+)
+def test_engine_names_from_the_reply_are_cleaned_and_limited(engines: Any, named: str) -> None:
+    with pytest.raises(TransientStageError) as error:
+        search(lambda r: reply({"results": [], "unresponsive_engines": engines}))
+    message = str(error.value)
+    assert message.startswith(f"no engine answered SearXNG in time{' ' + named if named else ''};")
+    assert message.isprintable()
+
+
+def test_an_unresponsive_engines_field_that_is_not_a_list_is_ignored() -> None:
+    assert search(lambda r: reply({"results": [], "unresponsive_engines": "x"})) == ()
 
 
 @pytest.mark.parametrize(
