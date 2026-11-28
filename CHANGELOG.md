@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.0rc5
+
+- `ei doctor --search` (and `--ready`) retries a search once when the search provider could not be reached, such as a timeout on a cold SearXNG start, so one slow answer no longer fails the check. Refusals and used-up keys still fail at once.
+
 ## 0.1.0rc4
 
 - The release image signature policy (ImageValidatingPolicy) now applies on Kyverno 1.20: the transparency log sits beside the keyless block as the v1 schema requires, and an absent init or ephemeral container list falls back to an empty list. Found by a server dry-run on minikube; the policy was refused before.
