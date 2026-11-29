@@ -132,9 +132,21 @@
 % ---------------------------------------------------------------------------
 \newcommand{\booktitlehead}{}
 \newcommand{\setbooktitlehead}[1]{\renewcommand{\booktitlehead}{#1}}
+% A running head wider than the space between the two folios is scaled down to fit, so a long
+% title or chapter name can never run into the page number. Short heads are set at full size.
+\newlength{\headfitwd}
+\newlength{\headfitmax}
+\newcommand{\fitspacedcaps}[1]{%
+  \settowidth{\headfitwd}{\footnotesize\spacedcaps{#1}}%
+  \setlength{\headfitmax}{\textwidth-5pc}%
+  \ifdim\headfitwd>\headfitmax
+    \resizebox{\headfitmax}{!}{\footnotesize\spacedcaps{#1}}%
+  \else
+    \footnotesize\spacedcaps{#1}%
+  \fi}
 \makepagestyle{fine}
-\makeevenhead{fine}{\liningfont\small\thepage}{\footnotesize\spacedcaps{\booktitlehead}}{}
-\makeoddhead{fine}{}{\footnotesize\spacedcaps{\rightmark}}{\liningfont\small\thepage}
+\makeevenhead{fine}{\liningfont\small\thepage}{\fitspacedcaps{\booktitlehead}}{}
+\makeoddhead{fine}{}{\fitspacedcaps{\rightmark}}{\liningfont\small\thepage}
 \makeevenfoot{fine}{}{}{}
 \makeoddfoot{fine}{}{}{}
 \makepsmarks{fine}{%
