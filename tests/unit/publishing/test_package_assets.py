@@ -40,6 +40,23 @@ def test_every_font_the_class_names_is_shipped() -> None:
         assert names and names <= shipped, sorted(names - shipped)
 
 
+def test_running_heads_are_fitted_so_a_long_title_cannot_touch_the_page_number() -> None:
+    with PackageAssets().directory() as assets:
+        source = (assets / "fine-book.cls").read_text(encoding="utf-8")
+    # Both heads go through the fitting macro, which scales a head down only when it is too wide.
+    assert (
+        r"\makeevenhead{fine}{\liningfont\small\thepage}{\fitspacedcaps{\booktitlehead}}{}"
+        in source
+    )
+    assert r"\makeoddhead{fine}{}{\fitspacedcaps{\rightmark}}{\liningfont\small\thepage}" in source
+    assert r"\ifdim\headfitwd>\headfitmax" in source and r"\resizebox{\headfitmax}{!}" in source
+    # No head is typeset at an unmeasured width any more.
+    assert r"\spacedcaps{\booktitlehead}" not in source.replace(
+        r"\fitspacedcaps{\booktitlehead}", ""
+    )
+    assert r"\spacedcaps{\rightmark}" not in source.replace(r"\fitspacedcaps{\rightmark}", "")
+
+
 def test_every_font_family_ships_its_license() -> None:
     with PackageAssets().directory() as assets:
         fonts = {p.name for p in (assets / "fonts").iterdir()}
