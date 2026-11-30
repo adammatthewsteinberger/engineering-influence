@@ -77,8 +77,10 @@ def test_a_novel_runs_from_its_brief_to_a_built_book(tmp_path: Path) -> None:
         "assemble",
         "audit",
         "build",
+        "audiobook",
+        "narration",
     ]
-    assert [row.outcome for row in report.rows] == ["advanced"] * 12 + ["completed"]
+    assert [row.outcome for row in report.rows] == ["advanced"] * 14 + ["completed"]
     files = report.artifacts
     config = files["manuscript/books/the-salt-road.toml"].decode()
     assert 'kind = "novel"' in config and 'trim_size = "5.5x8.5"' in config

@@ -54,6 +54,8 @@ def test_a_novel_runs_from_the_brief_to_a_built_book() -> None:
         "assemble",
         "audit",
         "build",
+        "audiobook",
+        "narration",
     )
 
 
@@ -225,3 +227,13 @@ def test_a_recorded_ceiling_lets_a_stronger_brief_through() -> None:
     policed = ContentPolicyStageExecutor(inner, ContentPolicy(), stronger)
     asyncio.run(policed.execute(run_of(BookKind.NOVEL, violence="graphic"), 1))
     assert inner.calls == [("brief", 1)]
+
+
+def test_the_novel_plan_ends_with_the_same_optional_audiobook_phase_a_nonfiction_plan_does() -> (
+    None
+):
+    novel = NovelRecipes().plan().stages
+    nonfiction = NonfictionRecipes().plan().stages
+
+    assert novel[-3:] == ("build", "audiobook", "narration")
+    assert nonfiction[-2:] == novel[-2:]

@@ -411,7 +411,8 @@ def test_a_run_goes_from_brief_to_draft_and_completes_with_each_answer_stored() 
         world.store.get(RUN_ID, "chapter_02.md")
         == f"# Chapter 2: The Site\n\nCHAPTER TWO text {FILLER}".encode()
     )
-    assert world.run().issues == ()
+    # The stand-in build makes no ebook cover, so the audiobook stage says it has none to make the ACX cover from.
+    assert [(i.code, i.blocking) for i in world.run().issues] == [("ACX_COVER_MISSING", False)]
 
 
 def test_each_stage_is_asked_with_what_the_stages_before_it_wrote() -> None:

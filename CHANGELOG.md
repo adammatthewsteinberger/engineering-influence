@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The audiobook phase now covers novels as well as non-fiction. A novel run ends with the optional `audiobook` and `narration` stages after `build`, and `ei book create --kind novel --mode audiobook --source DIR` narrates a finished novel (a screenplay is still refused with `RUN_KIND_UNSUPPORTED`).
+- The `audiobook` stage now writes `acx/cover.jpg`, the square 2400 by 2400 pixel RGB cover ACX asks for, made from the built ebook cover without cropping it. It is recorded under `cover` in `acx-export.json`. A run with no built cover reports `ACX_COVER_MISSING` and goes on.
+
 ## 1.0.1
 
 - This release carries the same code as 1.0.0, which was tagged and released on GitHub with its container images but never reached PyPI: PyPI refused the 1.0.0 files because that file name had been used before by a file that was later deleted, and PyPI never lets a file name be used again. 1.0.1 is the first stable release on PyPI; the `v1.0.0` tag and GitHub release stay as they are.

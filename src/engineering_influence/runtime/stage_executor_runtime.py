@@ -82,6 +82,7 @@ from engineering_influence.infrastructure.video.openrouter_video_generator impor
     OpenRouterVideoGenerator,
 )
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.book_publisher_interface import BookPublisherInterface
 from engineering_influence.interfaces.journal_interface import JournalInterface
 from engineering_influence.interfaces.manuscript_builder_interface import ManuscriptBuilderInterface
@@ -538,7 +539,10 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                     }
                 ),
                 AudiobookOutlineStageExecutor.STAGE: KindStageExecutor(
-                    {BookKind.NONFICTION: AudiobookOutlineStageExecutor(artifacts)}
+                    {
+                        BookKind.NONFICTION: AudiobookOutlineStageExecutor(artifacts),
+                        BookKind.NOVEL: AudiobookOutlineStageExecutor(artifacts),
+                    }
                 ),
                 RenderScreenplayStageExecutor.STAGE: KindStageExecutor(
                     {
@@ -625,7 +629,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 ),
                 AcxExportStageExecutor.STAGE: KindStageExecutor(
                     {
-                        BookKind.NONFICTION: AcxExportStageExecutor(
+                        kind: AcxExportStageExecutor(
                             artifacts,
                             outlines,
                             NarrationText(),
@@ -633,18 +637,21 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                             profile.author if profile is not None else "",
                             self._narrator(self._environment),
                             NarrationGate(),
+                            self._cover_maker(),
                         )
+                        for kind in (BookKind.NONFICTION, BookKind.NOVEL)
                     }
                 ),
                 NarrationStageExecutor.STAGE: KindStageExecutor(
                     {
-                        BookKind.NONFICTION: NarrationStageExecutor(
+                        kind: NarrationStageExecutor(
                             artifacts,
                             outlines,
                             self._narrator(self._environment),
                             NarrationText(),
                             NarrationGate(),
                         )
+                        for kind in (BookKind.NONFICTION, BookKind.NOVEL)
                     }
                 ),
                 AssembleStageExecutor.STAGE: KindStageExecutor(
@@ -863,6 +870,21 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         return httpx.Client(
             timeout=httpx.Timeout(self.SERVER_REQUEST_SECONDS, connect=self.CONNECT_TIMEOUT_SECONDS)
         )
+
+    @staticmethod
+    def _cover_maker() -> AudiobookCoverInterface | None:
+        """The maker of the ACX square cover, or none in an install without Pillow (the ``publishing`` extra).
+
+        Pillow is imported here, when the stages are wired, so a worker that never builds a book still starts without
+        it. With no maker the ``audiobook`` stage reports the cover as missing (``ACX_COVER_MISSING``) and goes on.
+        """
+        try:
+            from engineering_influence.infrastructure.covers.square_audiobook_cover import (
+                SquareAudiobookCover,
+            )
+        except ModuleNotFoundError:
+            return None
+        return SquareAudiobookCover()
 
     @staticmethod
     def _narrator(environment: Mapping[str, str]) -> NarratorInterface | None:

@@ -118,7 +118,7 @@ class BookCli(BookCliInterface):
             "--mode",
             choices=["book", "audiobook"],
             default="book",
-            help="book (the default) writes a book from an idea; audiobook narrates a finished nonfiction manuscript given with --source, one chapter per file",
+            help="book (the default) writes a book from an idea; audiobook narrates a finished nonfiction manuscript or novel given with --source, one chapter per file",
         )
         create.add_argument(
             "--stop-after",

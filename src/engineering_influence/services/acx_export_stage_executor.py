@@ -15,9 +15,11 @@ from typing import Any, ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.narrator_interface import NarratorInterface
 from engineering_influence.interfaces.stage_executor_interface import StageExecutorInterface
 from engineering_influence.models.book_run import BookRun
+from engineering_influence.models.covers.acx_cover_spec import AcxCoverSpec as Acx
 from engineering_influence.models.quality_issue import QualityIssue
 from engineering_influence.models.stage_report import StageReport
 from engineering_influence.services.interfaces.metadata_parser_interface import (
@@ -53,6 +55,7 @@ class AcxExportStageExecutor(StageExecutorInterface):
     SAMPLE_WORDS: ClassVar[int] = 300
     AUDIO_DIR: ClassVar[str] = "acx/audio"
     MANIFEST: ClassVar[str] = "acx-export.json"
+    COVER: ClassVar[str] = "acx/cover.jpg"
     ACX_POLICY: ClassVar[str] = (
         "ACX prohibits unauthorized text-to-speech. Read ACX's current terms before uploading any audio made here."
     )
@@ -70,8 +73,10 @@ class AcxExportStageExecutor(StageExecutorInterface):
         author: str,
         narrator: NarratorInterface | None,
         gate: NarrationGateInterface,
+        cover: AudiobookCoverInterface | None = None,
     ) -> None:
-        """Remember the artifacts, outlines, text, metadata and author the export is written from."""
+        """Remember the artifacts, outlines, text, metadata, author and cover the export is written from."""
+        self._cover = cover
         self._artifacts = artifacts
         self._outlines = outlines
         self._text = text
@@ -126,6 +131,7 @@ class AcxExportStageExecutor(StageExecutorInterface):
             await self._audio(run, narrator, "retail-sample", sample),
         ]
         issues.extend(self._issues([*parts, *(record["audio"] for record in records)]))
+        cover = await self._cover_art(run, issues)
         manifest = {
             "status": "exported",
             "virtual_voice": self.VIRTUAL_VOICE,
@@ -138,6 +144,7 @@ class AcxExportStageExecutor(StageExecutorInterface):
                 "retail_sample_words": len(sample.split()),
             },
             "audio": self._audio_manifest(narrator),
+            "cover": cover,
             "chapters": records,
             "opening_credits_audio": parts[0],
             "closing_credits_audio": parts[1],
@@ -147,6 +154,37 @@ class AcxExportStageExecutor(StageExecutorInterface):
             run, self.MANIFEST, json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
         )
         return StageReport(tuple(issues))
+
+    async def _cover_art(self, run: BookRun, issues: list[QualityIssue]) -> dict[str, Any]:
+        """The square ACX cover, made once from the built ebook cover; a record of why not when there is none.
+
+        A run that only narrates a finished manuscript has no build, so no cover: that is reported, not fatal, and
+        the author supplies the art. ACX will not take audio without it.
+        """
+        names = await asyncio.to_thread(self._artifacts.names, run.run_id)
+        source = next(
+            (
+                name
+                for name in sorted(names)
+                if name.startswith("book/") and name.endswith("-ebook.jpg")
+            ),
+            None,
+        )
+        if self._cover is None or source is None:
+            issues.append(
+                QualityIssue(
+                    self.STAGE,
+                    "ACX_COVER_MISSING",
+                    "no cover art was made: ACX needs a square 2400 by 2400 pixel cover, which the author must supply",
+                    blocking=False,
+                )
+            )
+            return {"file": None, "status": "missing"}
+        if self.COVER not in names:
+            data = await asyncio.to_thread(self._artifacts.get, run.run_id, source)
+            await self._put(run, self.COVER, self._cover.square(data or b""))
+        side = Acx.SIDE_PX
+        return {"file": self.COVER, "status": "made", "pixels": f"{side}x{side}", "from": source}
 
     def _audio_manifest(self, narrator: NarratorInterface | None) -> dict[str, Any]:
         if narrator is None:

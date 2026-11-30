@@ -50,6 +50,14 @@ class CreateRun(CreateRunInterface):
         BookKind.NONFICTION,
         (AudiobookOutlineStageExecutor.STAGE, NonfictionRecipes.NARRATION_STAGE),
     )
+    # The plan is stored with its kind, which picks the executors, so a novel's narration run has a plan of its own.
+    AUDIOBOOK_PLANS: ClassVar[Mapping[BookKind, StagePlan]] = {
+        BookKind.NONFICTION: AUDIOBOOK_PLAN,
+        BookKind.NOVEL: StagePlan(
+            BookKind.NOVEL,
+            (AudiobookOutlineStageExecutor.STAGE, NovelRecipes.NARRATION_STAGE),
+        ),
+    }
     PLANS: ClassVar[Mapping[BookKind, StagePlan]] = {
         BookKind.NONFICTION: NonfictionRecipes().plan(),
         BookKind.NOVEL: NovelRecipes().plan(),
@@ -121,13 +129,15 @@ class CreateRun(CreateRunInterface):
                 message=f"a book run is a book or an audiobook, not {mode!r}",
                 http_status=422,
             )
-        if mode == "audiobook" and brief.kind is not BookKind.NONFICTION:
+        if mode == "audiobook" and brief.kind not in self.AUDIOBOOK_PLANS:
             raise ApplicationError(
                 code="RUN_KIND_UNSUPPORTED",
-                message="an audiobook run narrates a finished nonfiction manuscript",
+                message="an audiobook run narrates a finished nonfiction manuscript or novel",
                 http_status=422,
             )
-        plan = self.AUDIOBOOK_PLAN if mode == "audiobook" else self._plans.get(brief.kind)
+        plan = (
+            self.AUDIOBOOK_PLANS[brief.kind] if mode == "audiobook" else self._plans.get(brief.kind)
+        )
         if plan is not None and stop_after is not None:
             plan = self._stop_at(plan, stop_after)
         if plan is None:
