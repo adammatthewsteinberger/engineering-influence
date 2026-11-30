@@ -21,7 +21,10 @@ class LocalDefaultModel(LocalDefaultModelInterface):
     that speaks the OpenAI chat shape (Ollama, llama.cpp, vLLM, LM Studio).
 
     The model reasons before it answers and the reasoning counts against a stage's token cap, so the profile asks
-    for ``low`` reasoning effort. The context window is stated as ``CONTEXT_WINDOW`` and the server must really
+    for ``low`` reasoning effort. An editing pass hands back a whole chapter, and a long one (a novel chapter of
+    about 6,000 words) needs more than 8,192 tokens, so the cap is ``MAX_OUTPUT_TOKENS`` (16,384): at 8,192 such a
+    chapter was cut off on both attempts and stopped the run, because a cut-off answer is asked again with the cap
+    doubled only up to this limit. The context window is stated as ``CONTEXT_WINDOW`` and the server must really
     offer it: Ollama's own default is smaller, so start it with ``OLLAMA_CONTEXT_LENGTH=32768`` or more.
     A prompt is assembled to fit the stated window, so a server that quietly offers less would cut a prompt short.
     """
@@ -29,7 +32,7 @@ class LocalDefaultModel(LocalDefaultModelInterface):
     MODEL: ClassVar[str] = "gpt-oss:20b"
     URL: ClassVar[str] = "http://127.0.0.1:11434"
     CONTEXT_WINDOW: ClassVar[int] = 131_072
-    MAX_OUTPUT_TOKENS: ClassVar[int] = 8_192
+    MAX_OUTPUT_TOKENS: ClassVar[int] = 16_384
     LICENCE_URL: ClassVar[str] = "https://huggingface.co/openai/gpt-oss-20b"
     PRICES_EFFECTIVE: ClassVar[str] = "2026-01-01"
     NAME: ClassVar[str] = "local-default"
