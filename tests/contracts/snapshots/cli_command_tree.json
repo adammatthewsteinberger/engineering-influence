@@ -983,7 +983,7 @@
         },
         {
           "choices": null,
-          "default": "1.0.0",
+          "default": "1.0.1",
           "dest": "release",
           "flags": [
             "--release"

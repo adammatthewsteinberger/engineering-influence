@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.1
+
+- This release carries the same code as 1.0.0, which was tagged and released on GitHub with its container images but never reached PyPI: PyPI refused the 1.0.0 files because that file name had been used before by a file that was later deleted, and PyPI never lets a file name be used again. 1.0.1 is the first stable release on PyPI; the `v1.0.0` tag and GitHub release stay as they are.
+
 ## 1.0.0
 
 - First stable release. `ei book create` has written a complete non-fiction book and a complete novel from an idea, with no one in the loop, and built both as a PDF, an EPUB and covers. From this release the package follows Semantic Versioning ([ADR 0004](docs/adr/0004-versioning-compatibility-and-deprecation.md)): a public contract changes incompatibly only in a major version, and a feature is deprecated for at least one minor release before it is removed. The package metadata now says `Production/Stable` instead of `Alpha`.
