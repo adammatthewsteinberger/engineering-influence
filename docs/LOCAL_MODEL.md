@@ -15,6 +15,7 @@ and needs no key. The model itself sends nothing off the machine; the research s
 | Server | [Ollama](https://ollama.com) at `http://127.0.0.1:11434` |
 | Search for research | a [SearXNG](RESEARCH.md) at `http://127.0.0.1:8888` (the compose example in `examples/searxng`) |
 | Context | 131,072 tokens, which the server must really offer |
+| Longest answer | 16,384 tokens, reasoning included: enough to hand back a whole chapter of about 6,000 words when an editing pass rewrites it |
 
 ## Why the context size is checked
 
