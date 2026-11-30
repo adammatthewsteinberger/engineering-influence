@@ -19,7 +19,7 @@ class NovelRecipes(StageRecipesInterface):
     after them (drafting, which checks each chapter against the bible) walk the same chapters a non-fiction book has.
     The draft writes each chapter one beat at a time (``sectioned``), so a long chapter is not one reply. After the draft
     the four editing passes (story, lines, copy, continuity; see ``NovelRevisionPasses``) revise every chapter, and the plan then
-    assembles, audits and builds the book. The metadata stage writes the store listing in the format ``MetadataParser``
+    assembles, audits and builds the book; the optional audiobook phase (the ACX text, then the narration) closes the plan, as it does a non-fiction one. The metadata stage writes the store listing in the format ``MetadataParser``
     reads, so ``assemble`` can write the book's config.
     """
 
@@ -28,6 +28,8 @@ class NovelRecipes(StageRecipesInterface):
     ASSEMBLE_STAGE = "assemble"
     AUDIT_STAGE = "audit"
     BUILD_STAGE = "build"
+    AUDIOBOOK_STAGE = "audiobook"
+    NARRATION_STAGE = "narration"
     DRAFT: ClassVar[DraftRecipe] = DraftRecipe(
         ("brief", "story_bible", "beats", "outline"),
         (("The author's brief", "brief"), ("The story bible", "story_bible")),
@@ -57,6 +59,8 @@ class NovelRecipes(StageRecipesInterface):
             self.ASSEMBLE_STAGE,
             self.AUDIT_STAGE,
             self.BUILD_STAGE,
+            self.AUDIOBOOK_STAGE,
+            self.NARRATION_STAGE,
         )
         return StagePlan(BookKind.NOVEL, stages)
 

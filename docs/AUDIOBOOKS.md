@@ -31,6 +31,30 @@ A part whose audio the gate refuses is reported as `ACX_AUDIO_REJECTED`, and one
 `ACX_AUDIO_FAILED`. Both are reported without stopping the run, and a chapter with no speakable words is reported as
 `ACX_EMPTY_CHAPTER`.
 
+## Novels as well as non-fiction
+
+The audiobook phase closes the plan of a novel as it closes a non-fiction one: after `build`, a novel run has the
+`audiobook` stage (the ACX text, audio and cover) and then `narration`. Both are optional, cost no model call, and are
+left out when a run runs out of money. The chapters are read from the assembled manuscript, and a novel keeps the
+dashes its prose has, so a spoken dash is a pause the narrator takes as written.
+
+A finished novel can be narrated on its own, without writing it again: `ei book create --kind novel --mode audiobook
+--source DIR`, with one chapter per file. Only a screenplay is refused, because it is not read aloud as one voice.
+
+## Cover art for ACX
+
+ACX asks for a square cover, 2400 by 2400 pixels, in RGB, as JPEG, PNG or TIFF at 72 dpi or more, with the title and
+the author's name on it and no price or store logo. Check ACX's current rules before you upload.
+
+The `audiobook` stage makes `acx/cover.jpg` from the ebook cover the build stage made (`book/<slug>-ebook.jpg`). A
+portrait cover is scaled to the full height of the square and centred, so its title and author are kept whole. The
+square around it is the same cover, enlarged, blurred and dimmed. Nothing is cropped. The file is an RGB JPEG at
+2400 by 2400 pixels, tagged 300 dpi, and `acx-export.json` records it under `cover`.
+
+A run that only narrates a finished manuscript has no build and so no ebook cover. It reports `ACX_COVER_MISSING`
+without stopping, and the author supplies the art. The cover is not checked against ACX's own review, which is
+subjective: look at it before you upload.
+
 ## For other stores: a locally narrated audiobook
 
 The `narration` stage reads each chapter with a narrator named in `EI_NARRATOR`. Audio that is not numbers between

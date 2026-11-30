@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-"""An audiobook run has the outline and narration plan; any other mode, or an audiobook of a kind that is not nonfiction, is refused."""
+"""An audiobook run has the outline and narration plan, for a nonfiction book or a novel; any other mode, or an audiobook of a screenplay, is refused."""
 
 import hashlib
 
@@ -22,6 +22,15 @@ SOURCE = SourceEntry(1, "one", hashlib.sha256(b"one").hexdigest())
 def test_an_audiobook_run_plans_the_outline_then_the_narration() -> None:
     creator = CreateRun(InMemoryRunRepository(), InMemoryQueue(), artifacts=InMemoryArtifactStore())
     run = creator.create(BOOK, (SOURCE,), None, None, "audiobook")
+    assert tuple(run.plan.stages) == ("audiobook_outline", "narration")
+
+
+def test_an_audiobook_run_of_a_novel_keeps_the_novel_kind_so_the_novel_executors_serve_it() -> None:
+    creator = CreateRun(InMemoryRunRepository(), InMemoryQueue(), artifacts=InMemoryArtifactStore())
+    run = creator.create(
+        BookBrief(BookKind.NOVEL, "a novel", 1_000_000), (SOURCE,), None, None, "audiobook"
+    )
+    assert run.plan.kind is BookKind.NOVEL
     assert tuple(run.plan.stages) == ("audiobook_outline", "narration")
 
 
