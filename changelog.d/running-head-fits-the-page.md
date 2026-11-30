@@ -1,1 +1,0 @@
-The print interior now measures each running head and scales it down to fit between the page numbers when it is too wide, so a long book title (such as one with a subtitle) no longer runs into the page number on left-hand pages. Heads that already fit are set at full size, so existing books look the same.

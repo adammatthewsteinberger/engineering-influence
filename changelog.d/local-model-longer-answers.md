@@ -1,1 +1,0 @@
-The default local model may now write an answer of up to 16,384 tokens, up from 8,192. An editing pass hands back a whole chapter, and a long novel chapter (about 6,000 words) overran 8,192 tokens on both attempts, which stopped the run at `revise_story` with a `TRUNCATED` error. The longest answer is now listed in `docs/LOCAL_MODEL.md`.
