@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.0
+
+- First stable release. `ei book create` has written a complete non-fiction book and a complete novel from an idea, with no one in the loop, and built both as a PDF, an EPUB and covers. From this release the package follows Semantic Versioning ([ADR 0004](docs/adr/0004-versioning-compatibility-and-deprecation.md)): a public contract changes incompatibly only in a major version, and a feature is deprecated for at least one minor release before it is removed. The package metadata now says `Production/Stable` instead of `Alpha`.
+- The default local model may now write an answer of up to 16,384 tokens, up from 8,192. An editing pass hands back a whole chapter, and a long novel chapter (about 6,000 words) overran 8,192 tokens on both attempts, which stopped the run at `revise_story` with a `TRUNCATED` error. The longest answer is now listed in `docs/LOCAL_MODEL.md`.
+- The print interior now measures each running head and scales it down to fit between the page numbers when it is too wide, so a long book title (such as one with a subtitle) no longer runs into the page number on left-hand pages. Heads that already fit are set at full size, so existing books look the same.
+
 ## 0.1.0rc6
 
 - A SearXNG answer with no results while its engines timed out is now a transient error that names the engines (for example `no engine answered SearXNG in time (duckduckgo: timeout, google cse: timeout); the machine may be short of memory or CPU, or the engines may be blocking it`), not an empty search. `ei doctor --search` retries it once and reports that reason instead of "it answered, but with no links", and the research stage stops so it can be resumed instead of keeping "No results." in its journal. A search that answers with no results and no timed-out engine is still an empty search. `ei doctor --ready` now runs the search before the local model, since running the model can leave the machine too busy for the engines to answer.
