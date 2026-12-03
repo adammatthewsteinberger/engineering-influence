@@ -91,7 +91,13 @@ def test_a_strict_release_needs_the_authors_pricing_which_a_run_cannot_invent(
 def test_a_novel_run_ends_in_a_built_book_at_its_own_trim_size(tmp_path: Path) -> None:
     report = run_with(tmp_path, kind=BookKind.NOVEL)
     assert report.completed and report.status == "completed", report.issues
-    assert [row.stage for row in report.rows][-3:] == ["assemble", "audit", "build"]
+    assert [row.stage for row in report.rows][-5:] == [
+        "assemble",
+        "audit",
+        "build",
+        "audiobook",
+        "narration",
+    ]
     files = report.artifacts
     slug = "the-salt-road"
     assert {
