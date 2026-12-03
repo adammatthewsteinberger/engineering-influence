@@ -21,7 +21,7 @@ Every start request is a **project**:
 | `slug` | string | required, at least 1 character |
 | `title` | string | required, at least 1 character |
 | `postulates` | list of strings | required, at least 1: the claims the pipeline must stay within |
-| `stages` | list of strings | required, at least 1, from `thesis`, `book`, `novel`, `screenplay`, `hub`, `spokes`, `distribution`, `publish` |
+| `stages` | list of strings | required, at least 1, from `thesis`, `book`, `novel`, `screenplay`, `hub`, `spokes`, `distribution`, `publish`, `audiobook` |
 
 The result is `{"job_id": "<id>", "project_slug": "<slug>"}`: the job queued for the first stage.
 The worker runs the stages in the order given.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added `audiobook` as the final pipeline stage (Phase 15), after `publish`, for fiction and non-fiction alike. It queues six jobs in order: `audiobook.prep`, `audiobook.credits`, `audiobook.narrate`, `audiobook.audio_qa`, `audiobook.sample`, `audiobook.package`. Only the job ordering exists today; the narration engine and audio gate are not built (ADR 0014 is still proposed).
 - Added ADR 0003 (the definition of 1.0: an idea becomes a KDP-ready EPUB and print PDF with nobody in the loop) and ADR 0004 (versioning, compatibility and deprecation).
 - Corrected documentation that claimed more than the code does: categories are not checked, jobs are not retried, no `pdf_safety` module exists, no clock port exists, delivery is at least once, and the API readiness probe does not include the toolchain check. The MCP server no longer says it can inspect pipelines.
 - Provenance headers now cover the SDK package, and `CONTRIBUTING.md` lists every gate command.

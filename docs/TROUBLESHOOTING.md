@@ -11,7 +11,7 @@ Find the symptom, then the cause. Commands assume you ran `set -a; . examples/.e
 | API will not start; mentions API keys | `EI_API_KEYS` unset or a key shorter than 24 characters | `openssl rand -hex 24` per key |
 | `401 UNAUTHORIZED` | Missing or wrong key | `Authorization: Bearer $EI_API_KEY` or `X-API-Key`; the key is the one in `EI_API_KEYS` |
 | `429 RATE_LIMITED` | Budget spent (default burst 30, 10 per second) | Back off; raise `EI_RATE_BURST` / `EI_RATE_PER_SECOND` for trusted clients |
-| `422` on `POST /v1/pipelines` | A required field is missing or a stage name is unknown | Valid stages: `thesis book novel screenplay hub spokes distribution publish` |
+| `422` on `POST /v1/pipelines` | A required field is missing or a stage name is unknown | Valid stages: `thesis book novel screenplay hub spokes distribution publish audiobook` |
 | `GET /health/ready` returns 503 | A dependency is unreachable; the body never says which | Read `/metrics` (needs a key) and the API log |
 | `Connection refused` on port 8000 | Stack not up, or `EI_API_PORT` changed | `docker compose -f examples/docker-compose.yml --env-file examples/.env ps` |
 | Postgres container unhealthy, exits at start (Postgres 18 image) | The volume is mounted at `/var/lib/postgresql/data`; 18+ images keep a versioned directory under `/var/lib/postgresql` | Mount `/var/lib/postgresql` (the shipped compose file does) and delete the old volume: `sh examples/down.sh --volumes` |

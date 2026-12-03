@@ -15,3 +15,4 @@ class PipelineStage(StrEnum):
     SPOKES = "spokes"
     DISTRIBUTION = "distribution"
     PUBLISH = "publish"
+    AUDIOBOOK = "audiobook"

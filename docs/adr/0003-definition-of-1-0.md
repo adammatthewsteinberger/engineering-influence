@@ -31,8 +31,8 @@ best version and records the problem in `quality-report.json`. A budget planner 
 of finishing the book before it spends on revisions, so a run always completes. Uploading to KDP
 stays manual, because KDP has no API.
 
-Scope at 1.0 is non-fiction and novels. The screenplay, hub, spokes and distribution stages are
-experimental and outside the stable contract.
+Scope at 1.0 is non-fiction and novels. The screenplay, hub, spokes, distribution and audiobook
+stages are experimental and outside the stable contract.
 
 ## Consequences
 

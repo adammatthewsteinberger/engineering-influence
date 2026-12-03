@@ -35,6 +35,14 @@ class VibeyWorkflowAdapter(WorkflowPort):
             "publish.render_qa",
             "publish.release_readiness",
         ),
+        PipelineStage.AUDIOBOOK: (
+            "audiobook.prep",
+            "audiobook.credits",
+            "audiobook.narrate",
+            "audiobook.audio_qa",
+            "audiobook.sample",
+            "audiobook.package",
+        ),
     }
 
     def define(self, project: Project) -> tuple[str, ...]:
