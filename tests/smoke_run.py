@@ -92,6 +92,7 @@ class LiveSettings:
                 "EI_STAGE_EXECUTOR": "model",
                 "EI_STAGE_MODEL_PROFILE": source["EI_SMOKE_PROFILE"],
                 "EI_AUTHOR_PROFILE": str(author),
+                "EI_NARRATOR": "none",
             },
             brief=BookBrief(
                 kind=BookKind.NONFICTION,

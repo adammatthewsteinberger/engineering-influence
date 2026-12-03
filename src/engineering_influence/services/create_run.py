@@ -18,6 +18,7 @@ from engineering_influence.models.book_run import BookRun
 from engineering_influence.models.budget import Budget
 from engineering_influence.models.source_entry import SourceEntry
 from engineering_influence.models.stage_plan import StagePlan
+from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
 from engineering_influence.services.advance_run import AdvanceRun
 from engineering_influence.services.audiobook_outline_stage_executor import (
     AudiobookOutlineStageExecutor,
@@ -107,6 +108,16 @@ class CreateRun(CreateRunInterface):
             )
         return StagePlan(plan.kind, tuple(plan.stages[: plan.stages.index(stage) + 1]))
 
+    @staticmethod
+    def _without_audiobook(plan: StagePlan) -> StagePlan:
+        """The plan without its audiobook phase (the ACX export and the narration), for a run that opted out."""
+        phase = (
+            AcxExportStageExecutor.STAGE,
+            NonfictionRecipes.NARRATION_STAGE,
+            NovelRecipes.NARRATION_STAGE,
+        )
+        return StagePlan(plan.kind, tuple(stage for stage in plan.stages if stage not in phase))
+
     def create(
         self,
         brief: BookBrief,
@@ -120,6 +131,7 @@ class CreateRun(CreateRunInterface):
         revision: int = 1,
         revision_date: str | None = None,
         servers: tuple[str, ...] | None = None,
+        audiobook: bool = True,
     ) -> BookRun:
         """Save a new pending run for the brief and queue its first stage; return the run. A previous shooting script
         lock, when given, is kept as the run's previous lock, so the run's scene numbers carry over from it."""
@@ -138,6 +150,8 @@ class CreateRun(CreateRunInterface):
         plan = (
             self.AUDIOBOOK_PLANS[brief.kind] if mode == "audiobook" else self._plans.get(brief.kind)
         )
+        if plan is not None and mode == "book" and not audiobook:
+            plan = self._without_audiobook(plan)
         if plan is not None and stop_after is not None:
             plan = self._stop_at(plan, stop_after)
         if plan is None:

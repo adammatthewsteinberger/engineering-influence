@@ -363,6 +363,7 @@ def test_a_run_goes_from_brief_to_draft_and_completes_with_each_answer_stored() 
         "acx/opening-credits.txt",
         "acx/retail-sample.txt",
         "assemble.md",
+        "audiobook-report.json",
         "audit.md",
         "audit/release-readiness.json",
         "book/interior.pdf",

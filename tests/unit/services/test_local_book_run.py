@@ -221,3 +221,19 @@ def test_the_sources_are_kept_in_the_run_that_is_started() -> None:
     source = SourceEntry(1, text, hashlib.sha256(text.encode("utf-8")).hexdigest())
     run = book.start(BRIEF, lambda line: None, (source,))
     assert store.names(run.run_id) == ["source/001.md"]
+
+
+def test_a_run_that_opts_out_of_the_audiobook_is_planned_without_its_audiobook_stages() -> None:
+    runs, queue = InMemoryRunRepository(), InMemoryQueue()
+    advancer = Advancer(runs)
+    plan = StagePlan(BookKind.NONFICTION, ("brief", "audiobook", "narration"))
+    book = LocalBookRun(
+        CreateRun(runs, queue, {BookKind.NONFICTION: plan}),
+        advancer,
+        ResumeRun(runs, queue),
+        ResolveSpendConsent(runs, queue),
+        runs,
+        advancer.slept.append,
+    )
+    run = book.start(BRIEF, lambda line: None, audiobook=False)
+    assert tuple(run.plan.stages) == ("brief",)

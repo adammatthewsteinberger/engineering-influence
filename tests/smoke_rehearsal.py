@@ -243,6 +243,7 @@ def environment(
         "EI_MODEL_CATALOG": str(catalog),
         "EI_SEARXNG_URL": "http://127.0.0.1:1",
         "EI_AUTHOR_PROFILE": str(author),
+        "EI_NARRATOR": "none",
         **(settings or {}),
     }
 

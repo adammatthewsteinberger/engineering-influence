@@ -41,8 +41,13 @@ class LocalBookCreatorInterface(ABC):
         previous_script: str | None = None,
         revision: int = 1,
         revision_date: str | None = None,
+        audiobook: bool = True,
     ) -> BookRun:
         """Run the brief's plan, with its source files, until the run finishes or stops."""
+
+    @abstractmethod
+    def audiobook_status(self) -> str:
+        """What the audiobook phase will do for a book run: the narrator and the packaging, or why it will be skipped."""
 
     @abstractmethod
     def resume(self, approve_spend: bool, progress: Callable[[str], None]) -> BookRun:

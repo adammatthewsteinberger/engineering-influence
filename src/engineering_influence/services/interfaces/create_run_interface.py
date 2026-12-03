@@ -32,5 +32,6 @@ class CreateRunInterface(ABC):
         revision: int = 1,
         revision_date: str | None = None,
         servers: tuple[str, ...] | None = None,
+        audiobook: bool = True,
     ) -> BookRun:
         """Save a new pending run for the brief and queue its first stage; return the run."""
