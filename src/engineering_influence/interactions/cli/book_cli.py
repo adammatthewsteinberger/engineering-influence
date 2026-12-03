@@ -121,6 +121,12 @@ class BookCli(BookCliInterface):
             help="book (the default) writes a book from an idea; audiobook narrates a finished nonfiction manuscript or novel given with --source, one chapter per file",
         )
         create.add_argument(
+            "--no-audiobook",
+            action="store_true",
+            help="do not make the audiobook after the book is built; by default a successful book run narrates it (Kokoro, "
+            "no cloud) and writes the audio, an ACX package and a report beside the book, or says what to install if the narrator is not set up",
+        )
+        create.add_argument(
             "--stop-after",
             help="stop the run after this stage, for example scene_cards; the stages after it are not run",
         )
@@ -253,11 +259,13 @@ class BookCli(BookCliInterface):
             print(f"error: {error.message}", file=sys.stderr)
             return 2
         try:
-            progress = lambda line: print(line, flush=True)
+            progress: Callable[[str], None] = lambda line: print(line, flush=True)
             if brief is not None and not self._affordable(
                 creator, brief, arguments.ignore_estimate
             ):
                 return 2
+            if brief is not None and arguments.mode == "book" and not arguments.no_audiobook:
+                progress(f"audiobook: {creator.audiobook_status()}")
             with self._awake(arguments):
                 run = (
                     creator.resume(arguments.approve_spend, progress)
@@ -274,6 +282,7 @@ class BookCli(BookCliInterface):
                         previous_script=self._previous_script(arguments.previous_script),
                         revision=arguments.revision,
                         revision_date=self._revision_date(arguments),
+                        audiobook=not arguments.no_audiobook,
                     )
                 )
             return self._finish(creator, run, arguments.out, state)

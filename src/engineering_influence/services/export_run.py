@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Puts what a run produced on disk, with the book laid out as a project."""
 
+import json
 from pathlib import Path
 
 from engineering_influence.errors.application_error import ApplicationError
@@ -23,6 +24,8 @@ class ExportRun(ExportRunInterface):
 
     BOOK = "manuscript/"
     OTHER = "run/"
+    REPORT = "run/quality-report.json"
+    AUDIOBOOK_REPORT = "run/audiobook-report.json"
 
     def __init__(self, reader: ReadRunInterface, writer: ProjectFilesWriterInterface) -> None:
         """Remember the run reader and the writer for the project files."""
@@ -51,5 +54,19 @@ class ExportRun(ExportRunInterface):
                 )
             files[path] = self._reader.artifact(run_id, name)
             book += is_book
+        self._merge_audiobook(files)
         self._writer.write(target, files)
         return ExportSummary(len(files), book)
+
+    def _merge_audiobook(self, files: dict[str, bytes]) -> None:
+        """Put the audiobook phase's report into the quality report as its ``audiobook`` block.
+
+        The run's artifacts are write-once and the audiobook phase runs after the build wrote the quality report, so
+        the two are joined here, in the exported copy. A run with no audiobook report, or no quality report, is left
+        as it is.
+        """
+        if self.REPORT not in files or self.AUDIOBOOK_REPORT not in files:
+            return
+        document = json.loads(files[self.REPORT])
+        document["audiobook"] = json.loads(files[self.AUDIOBOOK_REPORT])
+        files[self.REPORT] = (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")

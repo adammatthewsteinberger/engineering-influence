@@ -250,3 +250,18 @@ def test_a_run_killed_after_any_stage_ends_where_an_uninterrupted_run_ends_and_p
         )  # every model call was made exactly once across both processes
         assert run.budget.spent == spent, where  # and so the bill is the uninterrupted run's bill
         assert chapters_of(folder / "out") == chapters, where  # and the book is the same book
+
+
+def test_a_book_run_can_leave_the_audiobook_out_and_says_what_the_audiobook_would_do(
+    tmp_path: Path,
+) -> None:
+    heard: list[str] = []
+    with serve() as server:
+        creator = made(tmp_path, server.url)
+        try:
+            assert creator.audiobook_status() == "skipped, narration is switched off (EI_NARRATOR)"
+            run = creator.start(brief_for(BookKind.NONFICTION), heard.append, audiobook=False)
+        finally:
+            creator.close()
+    assert run.status is RunStatus.COMPLETED
+    assert len(heard) == 13 and heard[-1] == "build: completed"

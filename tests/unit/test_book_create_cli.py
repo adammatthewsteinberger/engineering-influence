@@ -56,6 +56,8 @@ class Creator(LocalBookCreatorInterface):
         self.previous_locks: list[str | None] = []
         self.stops: list[str | None] = []
         self.modes: list[str] = []
+        self.audiobooks: list[bool] = []
+        self.status = "Kokoro (ONNX), voice am_michael"
         self.resumed: list[bool] = []
         self.exported: list[Path] = []
         self.titles: list[str | None] = []
@@ -82,7 +84,9 @@ class Creator(LocalBookCreatorInterface):
         previous_script: str | None = None,
         revision: int = 1,
         revision_date: str | None = None,
+        audiobook: bool = True,
     ) -> BookRun:
+        self.audiobooks.append(audiobook)
         self.started.append(brief)
         self.titles.append(title)
         self.modes.append(mode)
@@ -92,6 +96,9 @@ class Creator(LocalBookCreatorInterface):
         self.stops.append(stop_after)
         progress("brief: advanced")
         return self._result()
+
+    def audiobook_status(self) -> str:
+        return self.status
 
     def resume(self, approve_spend: bool, progress: Callable[[str], None]) -> BookRun:
         self.resumed.append(approve_spend)
@@ -552,3 +559,29 @@ def test_a_revision_date_the_author_gives_is_kept_as_given() -> None:
         revision_date="2026-01-02", previous_script=Path("earlier.fountain")
     )
     assert BookCli._revision_date(arguments) == "2026-01-02"
+
+
+def test_a_book_run_says_what_the_audiobook_will_do_and_makes_it_unless_told_not_to(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("how to keep bees", *create(tmp_path)) == 0
+    assert "audiobook: Kokoro (ONNX), voice am_michael" in capsys.readouterr().out
+    assert harness.creator.audiobooks == [True]
+
+
+def test_no_audiobook_leaves_the_audiobook_out_and_says_nothing_about_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("how to keep bees", *create(tmp_path, "--no-audiobook")) == 0
+    assert "audiobook:" not in capsys.readouterr().out
+    assert harness.creator.audiobooks == [False]
+
+
+def test_an_audiobook_mode_run_is_not_given_the_audiobook_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("a book", *create(tmp_path, "--mode", "audiobook")) == 0
+    assert "audiobook:" not in capsys.readouterr().out

@@ -47,8 +47,8 @@ runtime dispatches by kind, so a non-fiction run is untouched.
 | `assemble` | none (no model call) | the book as a project under `manuscript/`: `src/chapter_NN.md` and `books/<slug>.toml` with `kind = "novel"` | the chapters are cleaned and any unfinished marker or the word `Draft` is refused |
 | `audit` | none | the same publish audits as `ei book audit` (`audit.md`, `audit/`) | a book that fails stops the run |
 | `build` | none | the interior PDF, EPUB, covers, listing and KDP bundle under `book/`, the reports under `build/`, `quality-report.json` and `build.md` | a book that does not pass stops the run (`BUILD_FAILED`) |
-| `audiobook` | none (no model call) | the ACX text for each part and, with a narrator, its audio: `acx/` and `acx-export.json`, and the square cover `acx/cover.jpg` | optional; a part the audio gate refuses is reported, not kept |
-| `narration` | none | each chapter read aloud for stores other than Audible: `narration/chapter_NN.wav` and `narration.json` | optional; with no narrator (`EI_NARRATOR`) it records `not_narrated` |
+| `audiobook` | none (no model call) | the ACX text for each part and, with a narrator, its audio: `acx/` and `acx-export.json`, and the square cover `acx/cover.jpg` | on by default (`--no-audiobook` leaves it out); a part the audio gate refuses is reported, not kept |
+| `narration` | none | the audiobook for stores other than Audible: the retail MP3s, the retail sample and the chaptered M4B in `audiobook/`, `narration.json` and `audiobook-report.json` | on by default; with no narrator set up it records `not_narrated` and the fix, and the book is unaffected |
 
 The plan is thirteen stages, from the brief to a built book, and then the optional audiobook phase (`audiobook` and `narration`, below the table). The draft writes each chapter one beat at a time. Then four
 editing passes revise every chapter: `revise_story` (scenes, goals, pacing, with the bible, the outline and the beats),

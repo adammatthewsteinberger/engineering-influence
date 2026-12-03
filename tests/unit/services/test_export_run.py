@@ -2,6 +2,7 @@
 
 """ExportRun: the book at the top of the folder, everything else under run/, nothing overwritten."""
 
+import json
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -107,3 +108,25 @@ def test_two_artifacts_that_would_land_on_one_path_are_refused() -> None:
     assert (error.value.code, error.value.http_status) == ("EXPORT_NAME_CLASH", 500)
     assert error.value.message == "two artifacts of run 'run-1' would be written to 'run/brief.md'"
     assert writer.calls == []
+
+
+def test_the_audiobook_report_is_merged_into_the_exported_quality_report() -> None:
+    quality = json.dumps({"verdict": "pass", "files": {}}).encode()
+    report = json.dumps({"status": "narrated", "files": ["audiobook/x.m4b"]}).encode()
+    export, writer = exporter({"quality-report.json": quality, "audiobook-report.json": report})
+    export.export("run-1", Path("/out"))
+    files = writer.calls[0][1]
+    merged = json.loads(files["run/quality-report.json"])
+    assert merged["audiobook"] == {"status": "narrated", "files": ["audiobook/x.m4b"]}
+    assert merged["verdict"] == "pass"
+    assert files["run/quality-report.json"].endswith(b"}\n")
+    assert "run/audiobook-report.json" in files
+
+
+def test_a_run_with_only_one_of_the_two_reports_is_exported_as_it_is() -> None:
+    export, writer = exporter({"quality-report.json": b'{"verdict": "pass"}'})
+    export.export("run-1", Path("/out"))
+    assert writer.calls[0][1]["run/quality-report.json"] == b'{"verdict": "pass"}'
+    other, written = exporter({"audiobook-report.json": b"{}"})
+    other.export("run-1", Path("/out"))
+    assert "run/quality-report.json" not in written.calls[0][1]

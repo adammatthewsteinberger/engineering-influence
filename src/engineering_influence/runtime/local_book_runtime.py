@@ -125,6 +125,7 @@ class LocalBookRuntime(LocalBookCreatorInterface):
         previous_script: str | None = None,
         revision: int = 1,
         revision_date: str | None = None,
+        audiobook: bool = True,
     ) -> BookRun:
         """Run the brief's plan, with its source files, until the run finishes or stops."""
         return self._book.start(
@@ -139,7 +140,12 @@ class LocalBookRuntime(LocalBookCreatorInterface):
             previous_script=previous_script,
             revision=revision,
             revision_date=revision_date,
+            audiobook=audiobook,
         )
+
+    def audiobook_status(self) -> str:
+        """What the audiobook phase will do: the narrator and the packaging, or why it will be skipped."""
+        return self._stages.audiobook_status()
 
     def resume(self, approve_spend: bool, progress: Callable[[str], None]) -> BookRun:
         """Continue the run this folder holds."""
