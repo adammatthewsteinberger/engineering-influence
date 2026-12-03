@@ -8,11 +8,14 @@ from typing import Any
 
 from vibey_bootstrap.heartbeat import start_heartbeat
 
-from engineering_influence.interfaces.alert_port import AlertPort
-from engineering_influence.interfaces.metrics_port import MetricsPort
+from engineering_influence.infrastructure.observability.interfaces.worker_heartbeat_interface import (
+    WorkerHeartbeatInterface,
+)
+from engineering_influence.interfaces.alert_interface import AlertInterface
+from engineering_influence.interfaces.metrics_interface import MetricsInterface
 
 
-class WorkerHeartbeat:
+class WorkerHeartbeat(WorkerHeartbeatInterface):
     """Log a heartbeat and alert when the worker stops making progress.
 
     vibey_bootstrap's own watchdog words its alert for Azure Service Bus, raises an
@@ -22,14 +25,15 @@ class WorkerHeartbeat:
 
     def __init__(
         self,
-        metrics: MetricsPort,
-        alerts: AlertPort,
+        metrics: MetricsInterface,
+        alerts: AlertInterface,
         heartbeat_seconds: float = 300.0,
         silence_seconds: float = 1800.0,
         check_seconds: float = 60.0,
         realert_seconds: float = 3600.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """Remember the metrics and alerts, and the timings for heartbeats, silence and checks."""
         if min(heartbeat_seconds, silence_seconds, check_seconds, realert_seconds) <= 0:
             raise ValueError("every interval must be positive")
         self._metrics = metrics

@@ -3,9 +3,17 @@
 import re
 from pathlib import Path
 
-from engineering_influence.publishing.package_assets import PackageAssets
-from engineering_influence.publishing.project_layout import ProjectLayout
-from engineering_influence.publishing.typesetting.book_builder import BookBuilder
+from engineering_influence.infrastructure.publishing.filesystem_manuscript_source import (
+    FilesystemManuscriptSource,
+)
+from engineering_influence.infrastructure.publishing.package_assets import PackageAssets
+from engineering_influence.infrastructure.typesetting.filesystem_build_workspace import (
+    FilesystemBuildWorkspace,
+)
+from engineering_influence.infrastructure.typesetting.latex_compiler import LatexCompiler
+from engineering_influence.models.publishing.project_layout import ProjectLayout
+from engineering_influence.repositories.typesetting.book_loader import BookLoader
+from engineering_influence.services.typesetting.book_builder import BookBuilder
 
 EXPECTED = {
     "fine-book.cls",
@@ -32,6 +40,23 @@ def test_every_font_the_class_names_is_shipped() -> None:
         assert names and names <= shipped, sorted(names - shipped)
 
 
+def test_running_heads_are_fitted_so_a_long_title_cannot_touch_the_page_number() -> None:
+    with PackageAssets().directory() as assets:
+        source = (assets / "fine-book.cls").read_text(encoding="utf-8")
+    # Both heads go through the fitting macro, which scales a head down only when it is too wide.
+    assert (
+        r"\makeevenhead{fine}{\liningfont\small\thepage}{\fitspacedcaps{\booktitlehead}}{}"
+        in source
+    )
+    assert r"\makeoddhead{fine}{}{\fitspacedcaps{\rightmark}}{\liningfont\small\thepage}" in source
+    assert r"\ifdim\headfitwd>\headfitmax" in source and r"\resizebox{\headfitmax}{!}" in source
+    # No head is typeset at an unmeasured width any more.
+    assert r"\spacedcaps{\booktitlehead}" not in source.replace(
+        r"\fitspacedcaps{\booktitlehead}", ""
+    )
+    assert r"\spacedcaps{\rightmark}" not in source.replace(r"\fitspacedcaps{\rightmark}", "")
+
+
 def test_every_font_family_ships_its_license() -> None:
     with PackageAssets().directory() as assets:
         fonts = {p.name for p in (assets / "fonts").iterdir()}
@@ -48,7 +73,14 @@ def test_builder_defaults_to_the_bundled_assets(tmp_path: Path) -> None:
         'author_bio = "Bio."\nparts = [{ title = "One", chapters = ["a.md"] }]\n',
         encoding="utf-8",
     )
-    tex = BookBuilder(ProjectLayout(tmp_path)).build("demo", tex_only=True, hardcover=True)
+    tex = BookBuilder(
+        ProjectLayout(tmp_path),
+        BookLoader(tmp_path),
+        LatexCompiler(),
+        FilesystemBuildWorkspace(),
+        PackageAssets(),
+        FilesystemManuscriptSource(),
+    ).build("demo", tex_only=True, hardcover=True)
     workdir = tex.parent
     assert (workdir / "fine-book.cls").is_file() and (workdir / "fine-book-hardcover.cls").is_file()
     assert (workdir / "fonts" / "EBGaramond-Regular.otf").is_file()

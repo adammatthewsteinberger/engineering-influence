@@ -7,12 +7,14 @@ from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from engineering_influence.contracts.security_verdict import SecurityVerdict
-from engineering_influence.interfaces.outbound_url_policy_port import OutboundUrlPolicyPort
+from engineering_influence.interfaces.outbound_url_policy_interface import (
+    OutboundUrlPolicyInterface,
+)
 
 Resolver = Callable[[str], list[str]]
 
 
-class PublicHttpsUrlPolicy(OutboundUrlPolicyPort):
+class PublicHttpsUrlPolicy(OutboundUrlPolicyInterface):
     """Allow only https URLs whose every resolved address is publicly routable.
 
     The check resolves the name when called. A hostile DNS server can answer
@@ -21,6 +23,7 @@ class PublicHttpsUrlPolicy(OutboundUrlPolicyPort):
     """
 
     def __init__(self, resolver: Resolver | None = None, allow_private: bool = False) -> None:
+        """Remember the resolver, and whether private addresses are allowed (not by default)."""
         self._resolve = resolver or self._system_resolve
         self._allow_private = allow_private
 

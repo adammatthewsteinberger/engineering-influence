@@ -23,6 +23,13 @@ x-app: &app
     EI_DATABASE_URL: postgresql+psycopg://ei:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in examples/.env}@postgres:5432/ei
     EI_RABBITMQ_URL: amqp://ei:${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in examples/.env}@rabbitmq:5672/
     EI_LOG_LEVEL: ${EI_LOG_LEVEL:-INFO}
+    # The worker's default is the free local model, which a container cannot reach at 127.0.0.1, so this stack
+    # runs the offline placeholder until you say otherwise. For Ollama on the host, set in examples/.env:
+    #   EI_STAGE_EXECUTOR=local  EI_LOCAL_URL=http://host.docker.internal:11434  EI_SEARXNG_URL=<your SearXNG>
+    EI_STAGE_EXECUTOR: ${EI_STAGE_EXECUTOR:-deterministic}
+    EI_LOCAL_URL: ${EI_LOCAL_URL:-}
+    EI_LOCAL_MODEL: ${EI_LOCAL_MODEL:-}
+    EI_SEARXNG_URL: ${EI_SEARXNG_URL:-}
 
 services:
   postgres:
@@ -54,9 +61,22 @@ services:
       timeout: 10s
       retries: 20
 
+  # One-shot: brings the schema to the latest revision, then exits. The API and the worker wait
+  # for it, so neither can start on an empty or old database, and neither creates tables itself.
+  migrate:
+    <<: *app
+    command: ["db", "upgrade"]
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+
   api:
     <<: *app
     command: ["serve", "api"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
     environment:
       <<: *app-environment
       EI_API_KEYS: ${EI_API_KEYS:?set EI_API_KEYS in examples/.env}
@@ -74,6 +94,10 @@ services:
   worker:
     <<: *app
     command: ["serve", "worker"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
 
 volumes:
   postgres-data:
