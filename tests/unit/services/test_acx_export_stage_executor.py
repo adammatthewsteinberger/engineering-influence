@@ -10,8 +10,10 @@ import wave
 from array import array
 
 import pytest
+from PIL import Image
 
 from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.infrastructure.covers.square_audiobook_cover import SquareAudiobookCover
 from engineering_influence.infrastructure.in_memory_artifact_store import InMemoryArtifactStore
 from engineering_influence.interfaces.narrator_interface import NarratorInterface
 from engineering_influence.models.book_brief import BookBrief
@@ -69,10 +71,18 @@ class Fast(NarratorInterface):
         return Narration(RATE, array("f", [0.2] * max(count, 1)))
 
 
+def ebook_cover(size: tuple[int, int] = (160, 256)) -> bytes:
+    """A small stand-in for the built ebook cover (the real one is 1600 by 2560)."""
+    buffer = io.BytesIO()
+    Image.new("RGB", size, (30, 60, 120)).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
 def world(
     **stored: str,
 ) -> tuple[AcxExportStageExecutor, InMemoryArtifactStore]:
     store = InMemoryArtifactStore()
+    store.put("run-1", "book/hive-mind-ebook.jpg", ebook_cover())
     files = {
         "metadata.md": LISTING,
         "outline.md": OUTLINE,
@@ -89,6 +99,7 @@ def executor_for(
     store: InMemoryArtifactStore,
     narrator: NarratorInterface | None,
     author: str = "Adam Steinberger",
+    unavailable: str = "",
 ) -> AcxExportStageExecutor:
     return AcxExportStageExecutor(
         store,
@@ -98,6 +109,8 @@ def executor_for(
         author,
         narrator,
         NarrationGate(),
+        SquareAudiobookCover(),
+        unavailable,
     )
 
 
@@ -137,10 +150,10 @@ def test_each_chapter_is_written_as_plain_speakable_text() -> None:
     report = export(executor)
     assert report.issues == ()
     assert text(store, "acx/chapter_01.txt") == (
-        "Chapter 1: The Hive\n\nBees live in colonies of tens of thousands.\n"
+        "Chapter 1. The Hive.\n\nBees live in colonies of tens of thousands.\n"
     )
     assert text(store, "acx/chapter_02.txt") == (
-        "Chapter 2: The Site\n\nPut the hive where the morning sun reaches it.\n"
+        "Chapter 2. The Site.\n\nPut the hive where the morning sun reaches it.\n"
     )
 
 
@@ -171,6 +184,7 @@ def test_the_manifest_does_not_assume_virtual_voice_and_states_the_acx_rule() ->
 
 def test_with_a_narrator_every_part_gets_its_own_audio_file() -> None:
     store = InMemoryArtifactStore()
+    store.put("run-1", "book/hive-mind-ebook.jpg", ebook_cover())
     for name, body in {
         "metadata.md": LISTING,
         "outline.md": OUTLINE,
@@ -201,6 +215,7 @@ def test_with_a_narrator_every_part_gets_its_own_audio_file() -> None:
 
 def test_a_narrator_that_fails_on_a_part_is_reported_and_the_run_goes_on() -> None:
     store = InMemoryArtifactStore()
+    store.put("run-1", "book/hive-mind-ebook.jpg", ebook_cover())
     for name, body in {
         "metadata.md": LISTING,
         "outline.md": OUTLINE,
@@ -222,6 +237,7 @@ def test_a_narrator_that_fails_on_a_part_is_reported_and_the_run_goes_on() -> No
 
 def test_audio_the_gate_refuses_is_not_kept_and_is_reported() -> None:
     store = InMemoryArtifactStore()
+    store.put("run-1", "book/hive-mind-ebook.jpg", ebook_cover())
     for name, body in {
         "metadata.md": LISTING,
         "outline.md": OUTLINE,
@@ -282,7 +298,7 @@ def test_the_credits_and_the_retail_sample_are_drafted_for_the_acx_uploads() -> 
     )
     sample = text(store, "acx/retail-sample.txt").split()
     assert (
-        sample[:3] == ["Chapter", "1:", "The"]
+        sample[:3] == ["Chapter", "1.", "The"]
         and len(sample) <= AcxExportStageExecutor.SAMPLE_WORDS
     )
     data = manifest(store)
@@ -301,3 +317,93 @@ def test_without_an_author_the_credits_name_only_the_title() -> None:
         store.put("run-1", name, body.encode("utf-8"))
     export(executor_for(store, None, author=""))
     assert text(store, "acx/opening-credits.txt") == "Hive Mind.\n"
+
+
+def stored_cover(store: InMemoryArtifactStore) -> Image.Image:
+    data = store.get("run-1", "acx/cover.jpg")
+    assert data is not None
+    return Image.open(io.BytesIO(data))
+
+
+def test_the_cover_is_a_square_rgb_jpeg_made_from_the_built_ebook_cover() -> None:
+    executor, store = world()
+    report = export(executor)
+    cover = stored_cover(store)
+    assert report.issues == ()
+    assert (cover.format, cover.mode, cover.size) == ("JPEG", "RGB", (2400, 2400))
+    assert manifest(store)["cover"] == {
+        "file": "acx/cover.jpg",
+        "status": "made",
+        "pixels": "2400x2400",
+        "from": "book/hive-mind-ebook.jpg",
+    }
+
+
+def test_a_run_with_no_built_cover_reports_it_and_the_export_still_completes() -> None:
+    store = InMemoryArtifactStore()
+    for name, body in {
+        "metadata.md": LISTING,
+        "outline.md": OUTLINE,
+        "manuscript/src/chapter_01.md": CHAPTER_ONE,
+        "manuscript/src/chapter_02.md": CHAPTER_TWO,
+    }.items():
+        store.put("run-1", name, body.encode("utf-8"))
+    report = export(executor_for(store, None))
+    assert [(i.code, i.blocking) for i in report.issues] == [("ACX_COVER_MISSING", False)]
+    assert manifest(store)["cover"] == {"file": None, "status": "missing"}
+    assert store.get("run-1", "acx/cover.jpg") is None
+
+
+def test_an_executor_with_no_cover_maker_reports_the_cover_as_missing() -> None:
+    _, store = world()
+    bare = AcxExportStageExecutor(
+        store,
+        OutlineParser(),
+        NarrationText(),
+        MetadataParser(DashRewriter()),
+        "Adam Steinberger",
+        None,
+        NarrationGate(),
+    )
+    report = export(bare)
+    assert [i.code for i in report.issues] == ["ACX_COVER_MISSING"]
+
+
+def test_a_redelivered_stage_keeps_the_cover_it_made() -> None:
+    executor, store = world()
+    export(executor)
+    first = store.get("run-1", "acx/cover.jpg")
+    export(executor, attempt=2)
+    assert store.get("run-1", "acx/cover.jpg") == first
+    assert manifest(store)["cover"]["status"] == "made"
+
+
+def test_a_narrator_that_is_not_set_up_is_one_non_blocking_issue_with_the_fix() -> None:
+    store = InMemoryArtifactStore()
+    store.put("run-1", "book/hive-mind-ebook.jpg", ebook_cover())
+    for name, body in {
+        "metadata.md": LISTING,
+        "outline.md": OUTLINE,
+        "manuscript/src/chapter_01.md": CHAPTER_ONE,
+        "manuscript/src/chapter_02.md": CHAPTER_TWO,
+    }.items():
+        store.put("run-1", name, body.encode("utf-8"))
+    report = export(executor_for(store, None, unavailable="install it: uv sync --extra audiobook"))
+    assert [issue.code for issue in report.issues] == ["AUDIOBOOK_NARRATOR_UNAVAILABLE"]
+    assert not report.issues[0].blocking and "uv sync" in report.issues[0].detail
+    assert manifest(store)["audio"]["reason"] == "install it: uv sync --extra audiobook"
+
+
+def test_a_narrated_book_says_so_before_it_begins() -> None:
+    store = InMemoryArtifactStore()
+    for name, body in {
+        "metadata.md": LISTING,
+        "outline.md": OUTLINE,
+        "manuscript/src/chapter_01.md": CHAPTER_ONE,
+        "manuscript/src/chapter_02.md": CHAPTER_TWO,
+    }.items():
+        store.put("run-1", name, body.encode("utf-8"))
+    export(executor_for(store, Tone()))
+    opening = text(store, "acx/opening-credits.txt")
+    assert opening.startswith("Hive Mind, written by Adam Steinberger.\n")
+    assert "Narrated by a synthetic voice" in opening

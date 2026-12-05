@@ -1,0 +1,61 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+
+"""The audiobook settings reach the stage executors: the status line, the author's respellings and the file grouping."""
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+from smoke_rehearsal import NoSecrets
+
+from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.infrastructure.in_memory_artifact_store import InMemoryArtifactStore
+from engineering_influence.infrastructure.in_memory_journal import InMemoryJournal
+from engineering_influence.runtime.stage_executor_runtime import StageExecutorRuntime
+
+
+def runtime(environment: dict[str, str]) -> StageExecutorRuntime:
+    return StageExecutorRuntime(environment, NoSecrets(), date(2026, 12, 3))
+
+
+def test_the_status_line_comes_from_the_environment() -> None:
+    assert runtime({"EI_NARRATOR": "none"}).audiobook_status() == (
+        "skipped, narration is switched off (EI_NARRATOR)"
+    )
+
+
+def test_a_narrator_that_is_not_set_up_does_not_stop_the_stage_executors_being_built(
+    tmp_path: Path,
+) -> None:
+    rt = runtime({"EI_NARRATOR_MODELS": str(tmp_path / "nothing-here")})
+    rt.build(InMemoryArtifactStore(), InMemoryJournal())
+    assert "audiobook" not in rt.audiobook_status() or rt.audiobook_status().startswith("skipped")
+    rt.close()
+
+
+def test_the_authors_respellings_are_read_from_the_file_named(tmp_path: Path) -> None:
+    path = tmp_path / "say.toml"
+    path.write_text('[pronunciations]\nKokoro = "ko ko ro"\n', encoding="utf-8")
+    speech = runtime({"EI_NARRATOR_PRONUNCIATIONS": str(path)})._speech()
+    assert speech.sentence("Kokoro reads") == "ko ko ro reads"
+    assert runtime({})._speech().sentence("Kokoro reads") == "Kokoro reads"
+
+
+def test_a_pronunciation_file_that_is_missing_stops_the_build_with_its_name(tmp_path: Path) -> None:
+    rt = runtime({"EI_NARRATOR_PRONUNCIATIONS": str(tmp_path / "nope.toml")})
+    with pytest.raises(ApplicationError) as error:
+        rt.build(InMemoryArtifactStore(), InMemoryJournal())
+    assert error.value.code == "PRONUNCIATIONS_INVALID"
+
+
+@pytest.mark.parametrize(
+    ("value", "minutes"), [("", 0.0), ("90", 90.0), ("-5", 0.0), (" 45.5 ", 45.5)]
+)
+def test_the_grouping_limit_is_minutes_and_never_negative(value: str, minutes: float) -> None:
+    assert runtime({"EI_AUDIOBOOK_GROUP_MINUTES": value})._group_minutes() == minutes
+
+
+def test_a_grouping_limit_that_is_not_a_number_is_a_mistake_in_the_setting() -> None:
+    with pytest.raises(ApplicationError) as error:
+        runtime({"EI_AUDIOBOOK_GROUP_MINUTES": "soon"})._group_minutes()
+    assert "EI_AUDIOBOOK_GROUP_MINUTES" in error.value.message

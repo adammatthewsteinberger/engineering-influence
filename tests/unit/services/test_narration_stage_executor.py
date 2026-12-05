@@ -8,15 +8,26 @@ import json
 import math
 import wave
 from array import array
+from collections.abc import Sequence
+from typing import Any
+
+import pytest
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.infrastructure.in_memory_artifact_store import InMemoryArtifactStore
 from engineering_influence.interfaces.narrator_interface import NarratorInterface
+from engineering_influence.models.audiobook_part import AudiobookPart
 from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.book_run import BookRun
 from engineering_influence.models.budget import Budget
 from engineering_influence.models.narration import Narration
+from engineering_influence.models.quality_issue import QualityIssue
+from engineering_influence.services.dash_rewriter import DashRewriter
+from engineering_influence.services.interfaces.audiobook_packager_interface import (
+    AudiobookPackagerInterface,
+)
+from engineering_influence.services.metadata_parser import MetadataParser
 from engineering_influence.services.narration_gate import NarrationGate
 from engineering_influence.services.narration_stage_executor import NarrationStageExecutor
 from engineering_influence.services.narration_text import NarrationText
@@ -180,3 +191,200 @@ def test_a_chapter_with_no_speakable_text_is_a_failed_chapter_not_a_crash() -> N
     report = run(executor)
     assert [issue.code for issue in report.issues] == ["NARRATION_FAILED"]
     assert "no speakable words to narrate" in report.issues[0].detail
+
+
+class Packager(AudiobookPackagerInterface):
+    def __init__(self, record: dict[str, Any] | None = None) -> None:
+        self.record = record or {"status": "packaged", "files": ["audiobook/x.mp3"], "failed": []}
+        self.calls: list[tuple[Any, ...]] = []
+
+    def problem(self) -> str | None:
+        return None
+
+    async def package(
+        self,
+        run: BookRun,
+        title: str,
+        author: str,
+        parts: Sequence[AudiobookPart],
+        sample: str | None,
+        cover: str | None,
+        complete: bool,
+    ) -> dict[str, Any]:
+        self.calls.append((title, author, list(parts), sample, cover, complete))
+        return self.record
+
+
+def with_packager(
+    narrator: NarratorInterface | None,
+    packager: AudiobookPackagerInterface | None,
+    unavailable: str = "",
+    listing: bool = False,
+) -> tuple[NarrationStageExecutor, InMemoryArtifactStore]:
+    _executor, store = world(narrator)
+    if listing:
+        store.put("run-1", "metadata.md", LISTING.encode("utf-8"))
+    return (
+        NarrationStageExecutor(
+            store,
+            OutlineParser(),
+            narrator,
+            NarrationText(),
+            NarrationGate(),
+            MetadataParser(DashRewriter()),
+            "Adam",
+            packager,
+            unavailable,
+        ),
+        store,
+    )
+
+
+LISTING = (
+    "Title: Hive Mind\nSubtitle: A calm guide\nDescription:\n"
+    + " ".join(["Bees are easier to keep than most people think."] * 10)
+    + "\nKeywords:\n"
+    + "".join(f"- keyword {n}\n" for n in range(7))
+    + "Categories:\n- Books > Science & Math\n"
+)
+
+
+def report_json(store: InMemoryArtifactStore) -> dict[str, Any]:
+    data = store.get("run-1", "audiobook-report.json")
+    assert data is not None
+    loaded: dict[str, Any] = json.loads(data.decode("utf-8"))
+    return loaded
+
+
+def test_a_narrator_that_is_not_ready_is_one_non_blocking_issue_with_the_fix_and_a_report() -> None:
+    executor, store = with_packager(None, None, "install it: uv sync --extra audiobook")
+    report = run(executor)
+    assert [issue.code for issue in report.issues] == ["AUDIOBOOK_NARRATOR_UNAVAILABLE"]
+    assert not report.issues[0].blocking and "uv sync" in report.issues[0].detail
+    assert manifest(store) == {
+        "status": "not_narrated",
+        "reason": "install it: uv sync --extra audiobook",
+    }
+    body = report_json(store)
+    assert body["status"] == "not_narrated" and body["ai_narration"] is False
+    assert "uv sync" in body["reason"]
+
+
+def test_the_gap_is_not_flagged_twice_when_the_acx_stage_already_said_so() -> None:
+    executor, store = with_packager(None, None, "install it")
+    store.put("run-1", "acx-export.json", b"{}")
+    assert run(executor).issues == ()
+
+
+def test_a_switched_off_narration_has_a_report_and_no_issue() -> None:
+    executor, store = with_packager(None, None)
+    assert run(executor).issues == ()
+    assert report_json(store)["reason"] == "audiobook narration is switched off"
+
+
+def test_the_audio_the_acx_stage_made_is_reused_not_narrated_again() -> None:
+    narrator = Tone()
+    executor, store = with_packager(narrator, None)
+    shared = bytes(wav_bytes(1.5))
+    store.put("run-1", "acx/audio/chapter_01.wav", shared)
+    store.put("run-1", "acx/audio/chapter_02.wav", shared)
+    run(executor)
+    assert narrator.calls == 0
+    record = manifest(store)["chapters"][0]  # type: ignore[index]
+    assert record["file"] == "acx/audio/chapter_01.wav" and record["seconds"] == 1.5
+
+
+def wav_bytes(seconds: float) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(1_000)
+        audio.writeframes(b"\x00\x00" * int(seconds * 1_000))
+    return buffer.getvalue()
+
+
+def test_the_narrated_book_is_handed_to_the_packager_in_reading_order() -> None:
+    packager = Packager()
+    executor, store = with_packager(Tone(), packager, listing=True)
+    for name in ("opening-credits", "closing-credits", "retail-sample"):
+        store.put("run-1", f"acx/audio/{name}.wav", wav_bytes(1))
+    store.put("run-1", "acx/cover.jpg", b"jpg")
+    assert run(executor).issues == ()
+    title, author, parts, sample, cover, complete = packager.calls[0]
+    assert (title, author, sample, cover, complete) == (
+        "Hive Mind",
+        "Adam",
+        "acx/audio/retail-sample.wav",
+        "acx/cover.jpg",
+        True,
+    )
+    assert [(p.title, p.chapter) for p in parts] == [
+        ("Opening Credits", False),
+        ("Chapter 1: The Hive", True),
+        ("Chapter 2: The Site", True),
+        ("Closing Credits", False),
+    ]
+    body = report_json(store)
+    assert body["status"] == "narrated" and body["packaging"] == "packaged"
+    assert body["files"] == ["audiobook/x.mp3"] and body["narrated_chapters"] == 2
+    assert manifest(store)["packaged"]["status"] == "packaged"  # type: ignore[index]
+
+
+def test_with_no_listing_the_title_is_what_the_brief_names() -> None:
+    packager = Packager()
+    executor, _store = with_packager(Tone(), packager)
+    run(executor)
+    assert (
+        packager.calls[0][0] == "bees"
+        and packager.calls[0][3] is None
+        and packager.calls[0][4] is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("record", "detail"),
+    [
+        ({"status": "skipped", "detail": "no ffmpeg", "files": [], "failed": []}, "no ffmpeg"),
+        (
+            {"status": "partial", "files": [], "failed": [{"file": "a.mp3", "detail": "bad"}]},
+            "a.mp3: bad",
+        ),
+        ({"status": "failed", "files": [], "failed": []}, "nothing was packaged"),
+    ],
+)
+def test_a_package_that_did_not_come_out_is_a_non_blocking_issue(
+    record: dict[str, Any], detail: str
+) -> None:
+    executor, store = with_packager(Tone(), Packager(record))
+    report = run(executor)
+    assert [issue.code for issue in report.issues] == ["AUDIOBOOK_PACKAGE_FAILED"]
+    assert detail in report.issues[0].detail and not report.issues[0].blocking
+    assert report_json(store)["packaging"] == record["status"]
+
+
+def test_a_chapter_that_is_not_narrated_leaves_the_book_partial_and_the_m4b_unmade() -> None:
+    packager = Packager()
+    executor, store = with_packager(Tone(broken="colonies"), packager)
+    run(executor)
+    assert packager.calls[0][5] is False
+    assert [p.title for p in packager.calls[0][2]] == ["Chapter 2: The Site"]
+    assert report_json(store)["status"] == "partial"
+
+
+def test_the_report_carries_the_issues_the_audiobook_phase_recorded() -> None:
+    executor, store = with_packager(None, None)
+    brief = BookBrief(BookKind.NONFICTION, "bees", 5_000_000)
+    book_run = BookRun(
+        "run-1",
+        brief,
+        NonfictionRecipes().plan(),
+        Budget(cap=5_000_000),
+        stage="narration",
+        issues=(
+            QualityIssue("audiobook", "ACX_AUDIO_REJECTED", "chapter 1 too quiet", blocking=False),
+            QualityIssue("build", "OTHER", "not mine", blocking=False),
+        ),
+    )
+    asyncio.run(executor.execute(book_run, 1))
+    assert [issue["code"] for issue in report_json(store)["issues"]] == ["ACX_AUDIO_REJECTED"]

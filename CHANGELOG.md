@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.2
+
+- `ei book create` now makes the audiobook after the book is built, with no extra command: Kokoro-82M narrates it on this machine through ONNX Runtime (the new `audiobook` extra, any platform, `EI_NARRATOR` unset or `kokoro-onnx`), the text is rewritten for the ear first (headings, callouts, acronyms, number ranges, scripture references, tables and lists, plus the author's own respellings from `EI_NARRATOR_PRONUNCIATIONS`), and the chapters are packaged as retail MP3s (optionally grouped to `EI_AUDIOBOOK_GROUP_MINUTES`), a retail sample and a chaptered M4B in `run/audiobook/`, resumably, with an `audiobook` block in `run/quality-report.json`. The run says up front what the audiobook will use. A narrator, model file or ffmpeg that is not set up is a non-blocking `AUDIOBOOK_NARRATOR_UNAVAILABLE` or `AUDIOBOOK_PACKAGE_FAILED` issue that names the exact fix, never a failed book, and the exit codes are unchanged; the model files are never downloaded for you. `--no-audiobook` or `EI_NARRATOR=none` leaves the phase out, and the opening credits now say the voice is synthetic. New error codes `AUDIOBOOK_ENCODE_FAILED` and `PRONUNCIATIONS_INVALID` and issue codes `AUDIOBOOK_NARRATOR_UNAVAILABLE` and `AUDIOBOOK_PACKAGE_FAILED` are additive (compatible).
+- The audiobook phase now covers novels as well as non-fiction. A novel run ends with the optional `audiobook` and `narration` stages after `build`, and `ei book create --kind novel --mode audiobook --source DIR` narrates a finished novel (a screenplay is still refused with `RUN_KIND_UNSUPPORTED`).
+- The `audiobook` stage now writes `acx/cover.jpg`, the square 2400 by 2400 pixel RGB cover ACX asks for, made from the built ebook cover without cropping it. It is recorded under `cover` in `acx-export.json`. A run with no built cover reports `ACX_COVER_MISSING` and goes on.
+
 ## 1.0.1
 
 - This release carries the same code as 1.0.0, which was tagged and released on GitHub with its container images but never reached PyPI: PyPI refused the 1.0.0 files because that file name had been used before by a file that was later deleted, and PyPI never lets a file name be used again. 1.0.1 is the first stable release on PyPI; the `v1.0.0` tag and GitHub release stay as they are.

@@ -11,7 +11,7 @@ from engineering_influence.services.narration_text import NarrationText
 def test_markdown_is_taken_out_and_the_words_kept() -> None:
     text = "## Chapter 2: Water\n\nDrink **plenty** of _water_, see [the guide](http://x) and `code`.[^3]"
     assert NarrationText().segments(text) == (
-        "Chapter 2: Water",
+        "Chapter 2. Water.",
         "Drink plenty of water, see the guide and code.",
     )
 
@@ -54,3 +54,48 @@ def test_a_word_longer_than_the_limit_with_no_space_is_cut_at_the_limit() -> Non
         NarrationText.MAX_CHARACTERS,
         5,
     ]
+
+
+def test_headings_acronyms_and_ranges_are_spoken_not_spelled() -> None:
+    text = "# Chapter 3: AI at Work\n\nThe CEO read pages 10-20 and John 3:16."
+    assert NarrationText().segments(text) == (
+        "Chapter 3. A I at Work.",
+        "The C E O read pages 10 to 20 and John 3, verse 16.",
+    )
+
+
+def test_callout_tags_do_not_reach_the_narrator() -> None:
+    assert NarrationText().segments("[CALLOUT]Keep it warm.[/CALLOUT]") == ("Keep it warm.",)
+
+
+def test_list_items_are_sentences_and_a_quote_marker_goes() -> None:
+    text = "- first thing\n- second thing.\n1. third thing\n\n> A quoted line"
+    assert NarrationText().segments(text) == (
+        "first thing. second thing. third thing.",
+        "A quoted line",
+    )
+
+
+def test_a_table_is_read_row_by_row_with_its_headers() -> None:
+    table = "| Hive | Bees |\n| --- | --- |\n| Langstroth | 40000 |\n| Top bar | |"
+    assert NarrationText().segments(table) == ("Hive: Langstroth. Bees: 40000. Hive: Top bar.",)
+
+
+def test_a_table_with_no_header_row_is_read_as_plain_words() -> None:
+    assert NarrationText().segments("| Only | row |\n| --- | --- |") == ("Only row",)
+
+
+def test_fenced_code_and_rules_are_skipped() -> None:
+    text = "Before.\n\n```python\nprint(1)\n```\n\n---\n\nAfter."
+    assert NarrationText().segments(text) == ("Before.", "After.")
+
+
+def test_the_authors_respellings_apply_through_the_text() -> None:
+    from engineering_influence.services.speech_normalizer import SpeechNormalizer
+
+    spoken = NarrationText(SpeechNormalizer({"Kokoro": "ko ko ro"}))
+    assert spoken.segments("Kokoro reads.") == ("ko ko ro reads.",)
+
+
+def test_a_paragraph_that_is_only_a_callout_tag_says_nothing() -> None:
+    assert NarrationText().segments("[CALLOUT]\n\nAfter.") == ("After.",)

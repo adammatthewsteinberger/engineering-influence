@@ -63,6 +63,8 @@ class CostEstimator(CostEstimatorInterface):
             NonfictionRecipes.BUILD_STAGE,
             NonfictionRecipes.AUDIOBOOK_STAGE,
             NonfictionRecipes.NARRATION_STAGE,
+            NovelRecipes.AUDIOBOOK_STAGE,
+            NovelRecipes.NARRATION_STAGE,
             ScreenplayRecipes.ASSEMBLE_STAGE,
             ScreenplayRecipes.LOCK_STAGE,
             ScreenplayRecipes.REPORT_STAGE,
@@ -77,6 +79,8 @@ class CostEstimator(CostEstimatorInterface):
         {
             NonfictionRecipes.AUDIOBOOK_STAGE,
             NonfictionRecipes.NARRATION_STAGE,
+            NovelRecipes.AUDIOBOOK_STAGE,
+            NovelRecipes.NARRATION_STAGE,
             ScreenplayRecipes.REVISE_STAGE,
             ScreenplayRecipes.STRUCTURE_STAGE,
             ScreenplayRecipes.DIALOGUE_STAGE,

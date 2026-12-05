@@ -1,6 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 
-"""An audiobook run has the outline and narration plan; any other mode, or an audiobook of a kind that is not nonfiction, is refused."""
+"""An audiobook run has the outline and narration plan, for a nonfiction book or a novel; any other mode, or an audiobook of a screenplay, is refused."""
 
 import hashlib
 
@@ -22,6 +22,15 @@ SOURCE = SourceEntry(1, "one", hashlib.sha256(b"one").hexdigest())
 def test_an_audiobook_run_plans_the_outline_then_the_narration() -> None:
     creator = CreateRun(InMemoryRunRepository(), InMemoryQueue(), artifacts=InMemoryArtifactStore())
     run = creator.create(BOOK, (SOURCE,), None, None, "audiobook")
+    assert tuple(run.plan.stages) == ("audiobook_outline", "narration")
+
+
+def test_an_audiobook_run_of_a_novel_keeps_the_novel_kind_so_the_novel_executors_serve_it() -> None:
+    creator = CreateRun(InMemoryRunRepository(), InMemoryQueue(), artifacts=InMemoryArtifactStore())
+    run = creator.create(
+        BookBrief(BookKind.NOVEL, "a novel", 1_000_000), (SOURCE,), None, None, "audiobook"
+    )
+    assert run.plan.kind is BookKind.NOVEL
     assert tuple(run.plan.stages) == ("audiobook_outline", "narration")
 
 
@@ -47,3 +56,26 @@ def test_an_audiobook_of_a_screenplay_is_refused() -> None:
         )
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
     assert list(runs.run_ids()) == []
+
+
+def test_a_book_run_can_opt_out_of_the_audiobook_phase_and_keeps_every_other_stage() -> None:
+    creator = CreateRun(InMemoryRunRepository(), InMemoryQueue(), artifacts=InMemoryArtifactStore())
+    whole = creator.create(BOOK)
+    without = creator.create(BOOK, audiobook=False)
+    assert whole.plan.stages[-2:] == ("audiobook", "narration")
+    assert tuple(without.plan.stages) == tuple(whole.plan.stages[:-2])
+    novel = creator.create(BookBrief(BookKind.NOVEL, "a novel", 1_000_000), audiobook=False)
+    assert "audiobook" not in novel.plan.stages and "narration" not in novel.plan.stages
+
+
+def test_a_stop_after_the_audiobook_phase_is_unknown_when_the_run_opted_out() -> None:
+    creator = CreateRun(InMemoryRunRepository(), InMemoryQueue(), artifacts=InMemoryArtifactStore())
+    with pytest.raises(ApplicationError) as refused:
+        creator.create(BOOK, stop_after="narration", audiobook=False)
+    assert refused.value.code == "STOP_STAGE_UNKNOWN"
+
+
+def test_an_audiobook_run_narrates_whatever_the_opt_out_says() -> None:
+    creator = CreateRun(InMemoryRunRepository(), InMemoryQueue(), artifacts=InMemoryArtifactStore())
+    run = creator.create(BOOK, (SOURCE,), None, None, "audiobook", audiobook=False)
+    assert tuple(run.plan.stages) == ("audiobook_outline", "narration")

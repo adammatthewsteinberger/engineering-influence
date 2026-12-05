@@ -15,9 +15,11 @@ from typing import Any, ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.narrator_interface import NarratorInterface
 from engineering_influence.interfaces.stage_executor_interface import StageExecutorInterface
 from engineering_influence.models.book_run import BookRun
+from engineering_influence.models.covers.acx_cover_spec import AcxCoverSpec as Acx
 from engineering_influence.models.quality_issue import QualityIssue
 from engineering_influence.models.stage_report import StageReport
 from engineering_influence.services.interfaces.metadata_parser_interface import (
@@ -53,9 +55,11 @@ class AcxExportStageExecutor(StageExecutorInterface):
     SAMPLE_WORDS: ClassVar[int] = 300
     AUDIO_DIR: ClassVar[str] = "acx/audio"
     MANIFEST: ClassVar[str] = "acx-export.json"
+    COVER: ClassVar[str] = "acx/cover.jpg"
     ACX_POLICY: ClassVar[str] = (
         "ACX prohibits unauthorized text-to-speech. Read ACX's current terms before uploading any audio made here."
     )
+    AI_NARRATION: ClassVar[str] = "Narrated by a synthetic voice, made with a text to speech model."
     VIRTUAL_VOICE: ClassVar[str] = (
         "Amazon Virtual Voice is available only after the author applies for access inside ACX. The text files are the "
         "script for it; nothing assumes access has been granted."
@@ -70,8 +74,12 @@ class AcxExportStageExecutor(StageExecutorInterface):
         author: str,
         narrator: NarratorInterface | None,
         gate: NarrationGateInterface,
+        cover: AudiobookCoverInterface | None = None,
+        unavailable: str = "",
     ) -> None:
-        """Remember the artifacts, outlines, text, metadata and author the export is written from."""
+        """Remember the artifacts, outlines, text, metadata, author, cover and the reason there is no narrator."""
+        self._unavailable = unavailable
+        self._cover = cover
         self._artifacts = artifacts
         self._outlines = outlines
         self._text = text
@@ -113,7 +121,7 @@ class AcxExportStageExecutor(StageExecutorInterface):
                 }
             )
         title = self._metadata.parse(await self._required(run, "metadata.md")).title
-        opening, closing = self._credits(title)
+        opening, closing = self._credits(title, narrated=narrator is not None)
         await self._put_once(run, self.OPENING, opening)
         await self._put_once(run, self.CLOSING, closing)
         first = await self._required(run, self._source(outline.chapters[0].number))
@@ -125,7 +133,14 @@ class AcxExportStageExecutor(StageExecutorInterface):
             await self._audio(run, narrator, "closing-credits", closing),
             await self._audio(run, narrator, "retail-sample", sample),
         ]
+        if narrator is None and self._unavailable:
+            issues.append(
+                QualityIssue(
+                    self.STAGE, "AUDIOBOOK_NARRATOR_UNAVAILABLE", self._unavailable, blocking=False
+                )
+            )
         issues.extend(self._issues([*parts, *(record["audio"] for record in records)]))
+        cover = await self._cover_art(run, issues)
         manifest = {
             "status": "exported",
             "virtual_voice": self.VIRTUAL_VOICE,
@@ -138,6 +153,7 @@ class AcxExportStageExecutor(StageExecutorInterface):
                 "retail_sample_words": len(sample.split()),
             },
             "audio": self._audio_manifest(narrator),
+            "cover": cover,
             "chapters": records,
             "opening_credits_audio": parts[0],
             "closing_credits_audio": parts[1],
@@ -148,9 +164,43 @@ class AcxExportStageExecutor(StageExecutorInterface):
         )
         return StageReport(tuple(issues))
 
+    async def _cover_art(self, run: BookRun, issues: list[QualityIssue]) -> dict[str, Any]:
+        """The square ACX cover, made once from the built ebook cover; a record of why not when there is none.
+
+        A run that only narrates a finished manuscript has no build, so no cover: that is reported, not fatal, and
+        the author supplies the art. ACX will not take audio without it.
+        """
+        names = await asyncio.to_thread(self._artifacts.names, run.run_id)
+        source = next(
+            (
+                name
+                for name in sorted(names)
+                if name.startswith("book/") and name.endswith("-ebook.jpg")
+            ),
+            None,
+        )
+        if self._cover is None or source is None:
+            issues.append(
+                QualityIssue(
+                    self.STAGE,
+                    "ACX_COVER_MISSING",
+                    "no cover art was made: ACX needs a square 2400 by 2400 pixel cover, which the author must supply",
+                    blocking=False,
+                )
+            )
+            return {"file": None, "status": "missing"}
+        if self.COVER not in names:
+            data = await asyncio.to_thread(self._artifacts.get, run.run_id, source)
+            await self._put(run, self.COVER, self._cover.square(data or b""))
+        side = Acx.SIDE_PX
+        return {"file": self.COVER, "status": "made", "pixels": f"{side}x{side}", "from": source}
+
     def _audio_manifest(self, narrator: NarratorInterface | None) -> dict[str, Any]:
         if narrator is None:
-            return {"status": "not_narrated", "reason": "no narrator is configured (EI_NARRATOR)"}
+            return {
+                "status": "not_narrated",
+                "reason": self._unavailable or "no narrator is configured (EI_NARRATOR)",
+            }
         return {
             "status": "narrated",
             "ai_narration": True,
@@ -205,10 +255,17 @@ class AcxExportStageExecutor(StageExecutorInterface):
                 )
         return issues
 
-    def _credits(self, title: str) -> tuple[str, str]:
-        """Draft credits from the title and the author's name. The narrator line is left to ACX and the author."""
+    def _credits(self, title: str, narrated: bool) -> tuple[str, str]:
+        """Draft credits from the title and the author's name.
+
+        When a narrator reads them, the opening says so: the audio is made by a synthetic voice, and a listener is told
+        before the book begins. With no narrator the line is left to ACX and the author.
+        """
         byline = f", written by {self._author}" if self._author else ""
-        return f"{title}{byline}.\n", f"You have been listening to {title}{byline}.\n"
+        opening = f"{title}{byline}.\n"
+        if narrated:
+            opening += f"{self.AI_NARRATION}\n"
+        return opening, f"You have been listening to {title}{byline}.\n"
 
     async def _put_once(self, run: BookRun, name: str, text: str) -> None:
         if name not in await asyncio.to_thread(self._artifacts.names, run.run_id):

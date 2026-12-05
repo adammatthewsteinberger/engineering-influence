@@ -40,7 +40,8 @@ from engineering_influence.infrastructure.models.toml_model_catalog_loader impor
 from engineering_influence.infrastructure.models.toml_model_profile_loader import (
     TomlModelProfileLoader,
 )
-from engineering_influence.infrastructure.narration.kokoro_mlx_narrator import KokoroMlxNarrator
+from engineering_influence.infrastructure.narration.ffmpeg_audio_encoder import FfmpegAudioEncoder
+from engineering_influence.infrastructure.narration.pronunciation_file import PronunciationFile
 from engineering_influence.infrastructure.prompt_library.toml_prompt_library import (
     TomlPromptLibrary,
 )
@@ -82,11 +83,11 @@ from engineering_influence.infrastructure.video.openrouter_video_generator impor
     OpenRouterVideoGenerator,
 )
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.book_publisher_interface import BookPublisherInterface
 from engineering_influence.interfaces.journal_interface import JournalInterface
 from engineering_influence.interfaces.manuscript_builder_interface import ManuscriptBuilderInterface
 from engineering_influence.interfaces.model_interface import ModelInterface
-from engineering_influence.interfaces.narrator_interface import NarratorInterface
 from engineering_influence.interfaces.publish_pipeline_interface import PublishPipelineInterface
 from engineering_influence.interfaces.search_provider_interface import SearchProviderInterface
 from engineering_influence.interfaces.secret_provider_interface import SecretProviderInterface
@@ -107,12 +108,14 @@ from engineering_influence.runtime.controller_publish_pipeline import Controller
 from engineering_influence.runtime.interfaces.stage_executor_runtime_interface import (
     StageExecutorRuntimeInterface,
 )
+from engineering_influence.runtime.narrator_selector import NarratorSelector
 from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
 from engineering_influence.services.ask_model import AskModel
 from engineering_influence.services.assemble_stage_executor import AssembleStageExecutor
 from engineering_influence.services.audiobook_outline_stage_executor import (
     AudiobookOutlineStageExecutor,
 )
+from engineering_influence.services.audiobook_packager import AudiobookPackager
 from engineering_influence.services.audit_stage_executor import AuditStageExecutor
 from engineering_influence.services.book_config_writer import BookConfigWriter
 from engineering_influence.services.build_screenplay_epub_stage_executor import (
@@ -223,6 +226,7 @@ from engineering_influence.services.shooting_script_renderer import ShootingScri
 from engineering_influence.services.shot_list_builder import ShotListBuilder
 from engineering_influence.services.skill_lock_verifier import SkillLockVerifier
 from engineering_influence.services.source_digest_stage_executor import SourceDigestStageExecutor
+from engineering_influence.services.speech_normalizer import SpeechNormalizer
 from engineering_influence.services.spend_guard import SpendGuard
 from engineering_influence.services.stage_executor_router import StageExecutorRouter
 from engineering_influence.services.story_bible_parser import StoryBibleParser
@@ -324,6 +328,8 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         loop = RunToolLoop(ask, runner, limits)
         outlines = OutlineParser()
         dashes = DashRewriter()
+        speech = self._speech()
+        voice = NarratorSelector(self._environment)
         metadata = MetadataParser(dashes)
         profile = self._author_profile()
         revisions = NonfictionRevisionPasses()
@@ -538,7 +544,10 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                     }
                 ),
                 AudiobookOutlineStageExecutor.STAGE: KindStageExecutor(
-                    {BookKind.NONFICTION: AudiobookOutlineStageExecutor(artifacts)}
+                    {
+                        BookKind.NONFICTION: AudiobookOutlineStageExecutor(artifacts),
+                        BookKind.NOVEL: AudiobookOutlineStageExecutor(artifacts),
+                    }
                 ),
                 RenderScreenplayStageExecutor.STAGE: KindStageExecutor(
                     {
@@ -625,26 +634,36 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 ),
                 AcxExportStageExecutor.STAGE: KindStageExecutor(
                     {
-                        BookKind.NONFICTION: AcxExportStageExecutor(
+                        kind: AcxExportStageExecutor(
                             artifacts,
                             outlines,
-                            NarrationText(),
+                            NarrationText(speech),
                             MetadataParser(dashes),
                             profile.author if profile is not None else "",
-                            self._narrator(self._environment),
+                            voice.narrator(),
                             NarrationGate(),
+                            self._cover_maker(),
+                            voice.reason(),
                         )
+                        for kind in (BookKind.NONFICTION, BookKind.NOVEL)
                     }
                 ),
                 NarrationStageExecutor.STAGE: KindStageExecutor(
                     {
-                        BookKind.NONFICTION: NarrationStageExecutor(
+                        kind: NarrationStageExecutor(
                             artifacts,
                             outlines,
-                            self._narrator(self._environment),
-                            NarrationText(),
+                            voice.narrator(),
+                            NarrationText(speech),
                             NarrationGate(),
+                            MetadataParser(dashes),
+                            profile.author if profile is not None else "",
+                            AudiobookPackager(
+                                artifacts, FfmpegAudioEncoder(), self._group_minutes()
+                            ),
+                            voice.reason(),
                         )
+                        for kind in (BookKind.NONFICTION, BookKind.NOVEL)
                     }
                 ),
                 AssembleStageExecutor.STAGE: KindStageExecutor(
@@ -865,26 +884,41 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         )
 
     @staticmethod
-    def _narrator(environment: Mapping[str, str]) -> NarratorInterface | None:
-        """The narrator for the non-Audible audiobook: none unless ``EI_NARRATOR`` names one.
+    def _cover_maker() -> AudiobookCoverInterface | None:
+        """The maker of the ACX square cover, or none in an install without Pillow (the ``publishing`` extra).
 
-        ``kokoro`` is the built-in engine (Kokoro-82M through mlx-audio, ADR 0014), with the voice ``EI_NARRATOR_VOICE``
-        names. Any other name is refused, rather than producing a book without the audio that was asked for.
+        Pillow is imported here, when the stages are wired, so a worker that never builds a book still starts without
+        it. With no maker the ``audiobook`` stage reports the cover as missing (``ACX_COVER_MISSING``) and goes on.
         """
-        name = environment.get("EI_NARRATOR", "").strip()
-        if not name:
+        try:
+            from engineering_influence.infrastructure.covers.square_audiobook_cover import (
+                SquareAudiobookCover,
+            )
+        except ModuleNotFoundError:
             return None
-        if name == "kokoro":
-            voice = environment.get("EI_NARRATOR_VOICE", "").strip() or "af_heart"
-            return KokoroMlxNarrator(voice)
-        raise ApplicationError(
-            code="NARRATOR_UNAVAILABLE",
-            message=(
-                f"the narrator {name!r} is not in this build: its engine follows the listening test in "
-                "docs/adr/0014-audiobook-narration-uses-kokoro-via-mlx-audio.md"
-            ),
-            http_status=503,
-        )
+        return SquareAudiobookCover()
+
+    def audiobook_status(self) -> str:
+        """One line on what the audiobook phase will do: the narrator, and the packaging or why it will be skipped."""
+        return NarratorSelector(self._environment).status()
+
+    def _speech(self) -> SpeechNormalizer:
+        """The speech normalizer, with the author's respellings from ``EI_NARRATOR_PRONUNCIATIONS`` if one is named."""
+        named = self._environment.get("EI_NARRATOR_PRONUNCIATIONS", "").strip()
+        words = PronunciationFile(Path(named).expanduser()).load() if named else None
+        return SpeechNormalizer(words)
+
+    def _group_minutes(self) -> float:
+        """Minutes of audio to pack into one retail MP3 (``EI_AUDIOBOOK_GROUP_MINUTES``); 0 keeps a file a chapter."""
+        value = self._environment.get("EI_AUDIOBOOK_GROUP_MINUTES", "").strip()
+        try:
+            return max(0.0, float(value)) if value else 0.0
+        except ValueError as error:
+            raise ApplicationError(
+                code="NARRATOR_UNAVAILABLE",
+                message=f"EI_AUDIOBOOK_GROUP_MINUTES {value!r} is not a number",
+                http_status=503,
+            ) from error
 
     @staticmethod
     def _video_generator(environment: Mapping[str, str]) -> VideoGeneratorInterface | None:
