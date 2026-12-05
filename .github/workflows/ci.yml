@@ -116,8 +116,12 @@ jobs:
           for overlay in dev prod; do
             kubectl kustomize "deploy/kustomize/overlays/$overlay" | kubeconform -strict -summary -ignore-missing-schemas
           done
-      # BuildKit with the GitHub Actions cache: a rebuild reuses the layers of the last build on this branch, and the
-      # image is loaded into the daemon for the Trivy scan below, so it is built once per run.
+      # BuildKit with the GitHub Actions cache: a rebuild reuses the layers of the last build on this branch (or of
+      # develop, for a new branch), and the image is loaded into the daemon for the Trivy scan below, so it is built
+      # once per run. The `runtime` stage is never taken from the cache: its `apt-get upgrade` layer is keyed on the
+      # instruction text, not on what Debian has published since, so a cached copy keeps the OpenSSL it had on the day
+      # it was built and the scan below then fails on fixes that already exist (6 HIGH findings on the 1.0.2 cut). The
+      # stage is a few small layers; the slow `build` stage (uv sync) stays cached.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -125,6 +129,7 @@ jobs:
           context: .
           load: true
           tags: ei-ci:${{ github.sha }}
+          no-cache-filters: runtime
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Scan the image with Trivy
