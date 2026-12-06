@@ -1,0 +1,242 @@
+[
+ {
+  "id": "pop_1",
+  "genre": "pop",
+  "premise": "a late-night drive after a breakup, deciding to text them anyway",
+  "voice": "feminine"
+ },
+ {
+  "id": "pop_2",
+  "genre": "pop",
+  "premise": "moving to a new city where nobody knows your name",
+  "voice": "baritone"
+ },
+ {
+  "id": "pop_3",
+  "genre": "pop",
+  "premise": "dancing alone in the kitchen the day you get good news",
+  "voice": "feminine"
+ },
+ {
+  "id": "pop_4",
+  "genre": "pop",
+  "premise": "a summer that ended too fast",
+  "voice": "baritone"
+ },
+ {
+  "id": "rock_1",
+  "genre": "rock",
+  "premise": "a small-town band that never made it but never quit",
+  "voice": "baritone"
+ },
+ {
+  "id": "rock_2",
+  "genre": "rock",
+  "premise": "driving through a storm toward home",
+  "voice": "feminine"
+ },
+ {
+  "id": "rock_3",
+  "genre": "rock",
+  "premise": "standing up to a boss who took credit for your work",
+  "voice": "baritone"
+ },
+ {
+  "id": "rock_4",
+  "genre": "rock",
+  "premise": "the last night before the factory closes",
+  "voice": "feminine"
+ },
+ {
+  "id": "indie_folk_1",
+  "genre": "indie_folk",
+  "premise": "your grandmother's garden after she is gone",
+  "voice": "feminine"
+ },
+ {
+  "id": "indie_folk_2",
+  "genre": "indie_folk",
+  "premise": "a river you crossed as a child",
+  "voice": "baritone"
+ },
+ {
+  "id": "indie_folk_3",
+  "genre": "indie_folk",
+  "premise": "waiting for the first snow in a mountain cabin",
+  "voice": "feminine"
+ },
+ {
+  "id": "indie_folk_4",
+  "genre": "indie_folk",
+  "premise": "a letter that arrives forty years late",
+  "voice": "baritone"
+ },
+ {
+  "id": "hymn_worship_1",
+  "genre": "hymn_worship",
+  "premise": "gratitude for morning mercies",
+  "voice": "baritone"
+ },
+ {
+  "id": "hymn_worship_2",
+  "genre": "hymn_worship",
+  "premise": "a prayer for the weary at the end of a long week",
+  "voice": "feminine"
+ },
+ {
+  "id": "hymn_worship_3",
+  "genre": "hymn_worship",
+  "premise": "trust in the dark before the dawn",
+  "voice": "baritone"
+ },
+ {
+  "id": "hymn_worship_4",
+  "genre": "hymn_worship",
+  "premise": "a congregational song of the harvest",
+  "voice": "feminine"
+ },
+ {
+  "id": "rnb_soul_1",
+  "genre": "rnb_soul",
+  "premise": "slow-dancing in the living room at midnight",
+  "voice": "feminine"
+ },
+ {
+  "id": "rnb_soul_2",
+  "genre": "rnb_soul",
+  "premise": "forgiving someone who never apologised",
+  "voice": "baritone"
+ },
+ {
+  "id": "rnb_soul_3",
+  "genre": "rnb_soul",
+  "premise": "the first apartment you shared",
+  "voice": "feminine"
+ },
+ {
+  "id": "rnb_soul_4",
+  "genre": "rnb_soul",
+  "premise": "coming home to the neighbourhood you left",
+  "voice": "baritone"
+ },
+ {
+  "id": "edm_1",
+  "genre": "edm",
+  "premise": "a night out where the bass drop finally lets you forget everything",
+  "voice": "feminine"
+ },
+ {
+  "id": "edm_2",
+  "genre": "edm",
+  "premise": "chasing a sunrise after an all-night festival",
+  "voice": "baritone"
+ },
+ {
+  "id": "edm_3",
+  "genre": "edm",
+  "premise": "a long-distance love lived through screens and flights",
+  "voice": "feminine"
+ },
+ {
+  "id": "edm_4",
+  "genre": "edm",
+  "premise": "the city lights from a rooftop at 3 a.m.",
+  "voice": "baritone"
+ },
+ {
+  "id": "metal_1",
+  "genre": "metal",
+  "premise": "a lone soldier holding a ruined bridge against impossible odds",
+  "voice": "baritone"
+ },
+ {
+  "id": "metal_2",
+  "genre": "metal",
+  "premise": "the fury of a man who lost his town to a flood he was warned about",
+  "voice": "feminine"
+ },
+ {
+  "id": "metal_3",
+  "genre": "metal",
+  "premise": "a ship's crew facing the storm that will sink them",
+  "voice": "baritone"
+ },
+ {
+  "id": "metal_4",
+  "genre": "metal",
+  "premise": "rising from the ashes after everything burns",
+  "voice": "feminine"
+ },
+ {
+  "id": "jazz_1",
+  "genre": "jazz",
+  "premise": "a piano bar at closing time and the last customer who won't go home",
+  "voice": "feminine"
+ },
+ {
+  "id": "jazz_2",
+  "genre": "jazz",
+  "premise": "an old musician remembering the one who got away",
+  "voice": "baritone"
+ },
+ {
+  "id": "jazz_3",
+  "genre": "jazz",
+  "premise": "a rainy Tuesday in the city and a cup of coffee going cold",
+  "voice": "feminine"
+ },
+ {
+  "id": "jazz_4",
+  "genre": "jazz",
+  "premise": "two old friends meeting after thirty years",
+  "voice": "baritone"
+ },
+ {
+  "id": "country_1",
+  "genre": "country",
+  "premise": "a pickup truck, a dirt road and a hometown you can't quite leave",
+  "voice": "feminine"
+ },
+ {
+  "id": "country_2",
+  "genre": "country",
+  "premise": "a farmer praying for rain in a dry summer",
+  "voice": "baritone"
+ },
+ {
+  "id": "country_3",
+  "genre": "country",
+  "premise": "a wedding dance in a barn on a Saturday night",
+  "voice": "feminine"
+ },
+ {
+  "id": "country_4",
+  "genre": "country",
+  "premise": "a dog waiting at the gate for a soldier coming home",
+  "voice": "baritone"
+ },
+ {
+  "id": "rap_1",
+  "genre": "rap",
+  "premise": "growing up on one street and the long road out of it",
+  "voice": "baritone"
+ },
+ {
+  "id": "rap_2",
+  "genre": "rap",
+  "premise": "a freestyle cypher where everyone is trying to be heard",
+  "voice": "feminine"
+ },
+ {
+  "id": "rap_3",
+  "genre": "rap",
+  "premise": "grinding through a night shift to pay for a dream",
+  "voice": "baritone"
+ },
+ {
+  "id": "rap_4",
+  "genre": "rap",
+  "premise": "coming back to the old block as someone different",
+  "voice": "feminine"
+ }
+]

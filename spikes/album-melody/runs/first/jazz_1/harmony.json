@@ -1,0 +1,10 @@
+{"key": "F major", "meter": "4/4", "bpm": 92,
+"form": ["intro", "verse1", "chorus", "verse2", "chorus", "bridge", "chorus", "outro"],
+"sections": {
+"intro": {"bars": 4, "chords": ["Fmaj7", "Dm7", "Gm7", "C7"]},
+"verse1": {"bars": 8, "chords": ["Fmaj7", "Am7", "Dm7", "Gm7", "C7", "Fmaj7", "Gm7", "C7"]},
+"verse2": {"bars": 8, "chords": ["Fmaj7", "Am7", "Dm7", "Gm7", "C7", "Fmaj7", "Gm7", "C7"]},
+"chorus": {"bars": 8, "chords": ["Bbmaj7", "Am7", "Dm7", "G7", "Gm7", "C7", "Fmaj7", "Dm7"]},
+"bridge": {"bars": 8, "chords": ["Bbmaj7", "Gm7", "Am7", "Dm7", "Gm7", "C7", "Am7", "C7"]},
+"outro": {"bars": 4, "chords": ["Gm7", "C7", "Fmaj7", "Fmaj7"]}
+}}
