@@ -41,3 +41,8 @@ def test_name_uses_sharps_and_round_trips() -> None:
 def test_semitones_to_is_signed() -> None:
     assert Pitch(60).semitones_to(Pitch(67)) == 7
     assert Pitch(67).semitones_to(Pitch(60)) == -7
+
+
+def test_parse_refuses_non_ascii_digits() -> None:
+    with pytest.raises(ValueError, match="pitch"):
+        Pitch.parse("C٤")

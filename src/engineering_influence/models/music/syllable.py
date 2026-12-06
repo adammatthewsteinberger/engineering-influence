@@ -18,5 +18,11 @@ class Syllable(SyllableInterface):
         """Refuse a blank syllable or a stress the dictionary never gives."""
         if not isinstance(self.text, str) or not self.text.strip():
             raise ValueError("a syllable has text")
-        if self.stress not in (0, 1, 2):
-            raise ValueError("stress is 0, 1 or 2")
+        if (
+            isinstance(self.stress, bool)
+            or not isinstance(self.stress, int)
+            or self.stress not in (0, 1, 2)
+        ):
+            raise ValueError("stress is the whole number 0, 1 or 2")
+        if self.function_word is not True and self.function_word is not False:
+            raise ValueError("function_word is True or False")

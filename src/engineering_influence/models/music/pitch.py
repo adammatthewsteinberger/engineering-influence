@@ -28,7 +28,7 @@ class Pitch(PitchInterface):
     )
     LETTERS: ClassVar[dict[str, int]] = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
     ACCIDENTALS: ClassVar[dict[str, int]] = {"": 0, "#": 1, "b": -1}
-    TEXT: ClassVar[re.Pattern[str]] = re.compile(r"([A-Ga-g])([#b]?)(-1|\d)")
+    TEXT: ClassVar[re.Pattern[str]] = re.compile(r"([A-Ga-g])([#b]?)(-1|[0-9])")
 
     midi: int
 

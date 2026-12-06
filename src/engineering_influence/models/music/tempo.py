@@ -3,6 +3,7 @@
 
 from dataclasses import dataclass
 
+from engineering_influence.models.music.duration import Duration
 from engineering_influence.models.music.interfaces.tempo_interface import TempoInterface
 
 
@@ -18,5 +19,5 @@ class Tempo(TempoInterface):
             raise ValueError("a tempo is from 30 to 300 beats per minute")
 
     def seconds(self, ticks: int) -> float:
-        """How long ``ticks`` last at this tempo, at 480 ticks to the quarter note."""
-        return ticks / 480 * 60 / self.bpm
+        """How long ``ticks`` last at this tempo."""
+        return ticks / Duration.PPQ * 60 / self.bpm

@@ -23,12 +23,17 @@ class Note(NoteInterface):
 
     def __post_init__(self) -> None:
         """Refuse a note that starts before the song or points at no syllable."""
-        if not isinstance(self.start_tick, int) or self.start_tick < 0:
-            raise ValueError("a note's start is not before the song begins")
+        if not self._whole(self.start_tick) or self.start_tick < 0:
+            raise ValueError("a note's start is a whole number of ticks from 0")
         if self.syllable_index is not None and (
-            not isinstance(self.syllable_index, int) or self.syllable_index < 0
+            not self._whole(self.syllable_index) or self.syllable_index < 0
         ):
-            raise ValueError("a syllable index is None or not negative")
+            raise ValueError("a syllable index is None or a whole number from 0")
+
+    @staticmethod
+    def _whole(value: object) -> bool:
+        """Whether ``value`` is an int and not a bool."""
+        return isinstance(value, int) and not isinstance(value, bool)
 
     @property
     def end_tick(self) -> int:

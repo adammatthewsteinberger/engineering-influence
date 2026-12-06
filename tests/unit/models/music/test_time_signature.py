@@ -14,3 +14,15 @@ def test_a_bad_meter_is_refused(n: int, d: int) -> None:
 )
 def test_ticks_per_bar(n: int, d: int, ticks: int) -> None:
     assert TimeSignature(n, d).ticks_per_bar == ticks
+
+
+@pytest.mark.parametrize(("n", "d"), [(4, 4.0), (4.0, 4), (True, 4), (4, True), (True, True)])
+def test_only_whole_numbers_are_a_meter(n: object, d: object) -> None:
+    with pytest.raises(ValueError, match="meter"):
+        TimeSignature(n, d)  # type: ignore[arg-type]
+
+
+def test_ticks_per_bar_is_an_int_for_every_denominator() -> None:
+    assert all(
+        isinstance(TimeSignature(3, d).ticks_per_bar, int) for d in TimeSignature.DENOMINATORS
+    )

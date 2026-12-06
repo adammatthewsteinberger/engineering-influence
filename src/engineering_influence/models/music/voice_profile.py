@@ -23,8 +23,10 @@ class VoiceProfile(VoiceProfileInterface):
 
     def __post_init__(self) -> None:
         """Refuse a range that is upside down or a safe range that leaves the hard one."""
-        if self.hard_low.midi > self.hard_high.midi or self.safe_low.midi > self.safe_high.midi:
-            raise ValueError("a range's low note is not above its high note")
+        if self.hard_low.midi > self.hard_high.midi:
+            raise ValueError("the hard range's low note is above its high note")
+        if self.safe_low.midi > self.safe_high.midi:
+            raise ValueError("the safe range's low note is above its high note")
         if self.safe_low.midi < self.hard_low.midi or self.safe_high.midi > self.hard_high.midi:
             raise ValueError("the safe range sits inside the hard range")
 

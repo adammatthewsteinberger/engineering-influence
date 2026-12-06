@@ -26,13 +26,18 @@ def test_membership_in_the_hard_and_safe_ranges_includes_the_edges() -> None:
     assert not voice.contains_safe(Pitch.parse("F4"))
 
 
-def test_a_range_whose_low_is_above_its_high_is_refused() -> None:
-    with pytest.raises(ValueError, match="range"):
+def test_a_hard_range_upside_down_is_refused_for_that_reason() -> None:
+    with pytest.raises(ValueError, match="hard range's low note"):
         baritone(hard_low=Pitch.parse("A5"))
 
 
+def test_a_safe_range_upside_down_is_refused_for_that_reason() -> None:
+    with pytest.raises(ValueError, match="safe range's low note"):
+        baritone(safe_low=Pitch.parse("F4"), safe_high=Pitch.parse("E4"))
+
+
 def test_the_safe_range_must_sit_inside_the_hard_range() -> None:
-    with pytest.raises(ValueError, match="safe"):
+    with pytest.raises(ValueError, match="sits inside"):
         baritone(safe_high=Pitch.parse("A4"))
-    with pytest.raises(ValueError, match="safe"):
+    with pytest.raises(ValueError, match="sits inside"):
         baritone(safe_low=Pitch.parse("G2"))

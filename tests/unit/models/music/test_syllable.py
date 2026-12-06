@@ -17,3 +17,14 @@ def test_text_must_not_be_blank() -> None:
 def test_a_function_word_defaults_to_false() -> None:
     assert Syllable("sky", 1).function_word is False
     assert Syllable("the", 0, function_word=True).function_word is True
+
+
+@pytest.mark.parametrize("stress", [True, 1.0, "1"])
+def test_stress_must_be_a_whole_number(stress: object) -> None:
+    with pytest.raises(ValueError, match="stress"):
+        Syllable("sky", stress)  # type: ignore[arg-type]
+
+
+def test_function_word_must_be_a_bool() -> None:
+    with pytest.raises(ValueError, match="function_word"):
+        Syllable("sky", 1, function_word=1)  # type: ignore[arg-type]

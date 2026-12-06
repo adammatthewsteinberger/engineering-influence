@@ -35,8 +35,11 @@ class KeySignature(KeySignatureInterface):
         return self.MAJOR[self._major_tonic()]
 
     def distance(self, other: "KeySignature") -> int:
-        """How many fifths apart two keys are; a major key and its relative minor are 0 apart."""
-        return abs(self.sharps - other.sharps)
+        """How many fifths apart two keys are, the short way round the circle.
+
+        A major key and its relative minor are 0 apart, and so are enharmonic keys such as C# and Db major."""
+        apart = abs(self.sharps - other.sharps) % 12
+        return min(apart, 12 - apart)
 
     def _major_tonic(self) -> str:
         """The tonic of the major key with this signature (a minor key's relative major, three semitones up)."""

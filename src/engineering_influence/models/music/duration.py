@@ -2,10 +2,12 @@
 """A length of time in a score, counted in ticks."""
 
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from engineering_influence.models.music.interfaces.duration_interface import DurationInterface
-from engineering_influence.models.music.tempo import Tempo
+
+if TYPE_CHECKING:
+    from engineering_influence.models.music.tempo import Tempo
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +28,6 @@ class Duration(DurationInterface):
         """The length in quarter notes."""
         return self.ticks / self.PPQ
 
-    def seconds(self, tempo: Tempo) -> float:
+    def seconds(self, tempo: "Tempo") -> float:
         """The length in seconds at ``tempo``."""
         return tempo.seconds(self.ticks)

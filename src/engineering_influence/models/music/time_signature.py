@@ -4,6 +4,7 @@
 from dataclasses import dataclass
 from typing import ClassVar
 
+from engineering_influence.models.music.duration import Duration
 from engineering_influence.models.music.interfaces.time_signature_interface import (
     TimeSignatureInterface,
 )
@@ -20,16 +21,16 @@ class TimeSignature(TimeSignatureInterface):
 
     def __post_init__(self) -> None:
         """Refuse a meter that cannot be written."""
-        if (
-            not isinstance(self.numerator, int)
-            or self.numerator < 1
-            or self.denominator not in self.DENOMINATORS
-        ):
+        whole = all(
+            isinstance(n, int) and not isinstance(n, bool)
+            for n in (self.numerator, self.denominator)
+        )
+        if not whole or self.numerator < 1 or self.denominator not in self.DENOMINATORS:
             raise ValueError(
                 "a meter has at least one beat over a denominator of 1, 2, 4, 8, 16 or 32"
             )
 
     @property
     def ticks_per_bar(self) -> int:
-        """The length of a bar at 480 ticks to the quarter note."""
-        return self.numerator * 4 * 480 // self.denominator
+        """The length of a bar in ticks."""
+        return self.numerator * 4 * Duration.PPQ // self.denominator
