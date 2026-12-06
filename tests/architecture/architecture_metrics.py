@@ -55,6 +55,21 @@ STDLIB = set(sys.stdlib_module_names)
 # ADR 0006: these never appear in models, contracts or services; an adapter provides them.
 EFFECTFUL = {"PIL", "pypdf", "pdfplumber", "reportlab", "subprocess", "zipfile"}
 
+# GPL-licensed Python libraries. This package is MIT, so these may never be imported (ADR 0020);
+# GPL tools are run as subprocesses instead.
+GPL_LIBRARIES = {
+    "cmudict",
+    "pronouncing",
+    "pedalboard",
+    "matchering",
+    "dawdreamer",
+    "phonemizer",
+    "abjad",
+    "ly",
+    "mingus",
+    "espeakng",
+}
+
 
 def load_script(name: str) -> ModuleType:
     """Import a module from scripts/refactor by path."""
@@ -91,6 +106,7 @@ class ArchitectureMetrics:
             "models_importing_beyond_models_errors_and_the_standard_library": self.model_impurities(),
             "effectful_library_imports_in_models_contracts_and_services": self.effectful_imports(),
             "imports_that_cross_the_layer_matrix": self.matrix_crossings(),
+            "gpl_library_imports_anywhere": self.gpl_imports(),
         }
 
     def layer(self, path: Path) -> str:
@@ -172,6 +188,14 @@ class ArchitectureMetrics:
             for path in self._files
             if self.layer(path) in {"models", "contracts", "services"}
             for module in self._runtime_imports(path)
+        )
+
+    def gpl_imports(self) -> int:
+        """Imports of GPL-licensed libraries in any layer, including under TYPE_CHECKING (a license rule)."""
+        return sum(
+            module.split(".")[0] in GPL_LIBRARIES
+            for path in self._files
+            for module, _type_only in self._all_imports(path)
         )
 
     def matrix_crossings(self) -> int:
