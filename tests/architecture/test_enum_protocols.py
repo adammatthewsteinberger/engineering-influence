@@ -30,6 +30,7 @@ def test_the_map_lists_the_enums_this_test_covers() -> None:
         "PhaseState",
         "PipelineStage",
         "RunStatus",
+        "RhymeType",
         "SectionLabel",
         "VoicePart",
     }

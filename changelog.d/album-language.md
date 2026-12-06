@@ -1,0 +1,1 @@
+Added the language tools for the album work kind: a pronunciations port with an adapter over the vendored CMU Pronouncing Dictionary (data and licence shipped in the wheel), syllable stress, rhyme keys that start at the last primary-stressed vowel, and a rhyme classifier. They are unused so far; no behaviour changes.

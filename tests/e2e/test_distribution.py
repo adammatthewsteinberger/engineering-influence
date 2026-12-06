@@ -83,6 +83,9 @@ def test_the_wheel_ships_the_typing_marker_the_assets_and_their_licenses(dist: P
     ):
         assert ASSETS + needed in names, needed
     assert any(name.endswith("dist-info/licenses/LICENSE") for name in names)
+    pronunciation = "engineering_influence/infrastructure/pronunciation/assets/"
+    for needed in ("cmudict.dict", "CMUDICT-LICENSE.txt", "CMUDICT-SOURCE.txt"):
+        assert pronunciation + needed in names, needed
     templates = "engineering_influence/infrastructure/prompt_library/templates/"
     assert templates + "context_pack.toml" in names
     assert templates + "skill_guidance.toml" in names
