@@ -61,4 +61,4 @@ allows) for SVG previews. Write the `.ly` for the 2.24 floor, because the same f
 - The score JSON drives both writers, so adding a feature means touching `to_ly` and `to_musicxml`; keep the two in one module and test them
   against each other with this same text check.
 - Verovio is only a preview: its extender and lyric-only note handling is the weakest part. Do not use it for the print PDF.
-- The design spec `docs/superpowers/specs/2026-12-06-album-design.md` is not in this checkout, so the engraving parts of it were not read.
+- Fit with the design spec: it plans `LilyPondSource` and `MusicXmlWriter` as pure writers, `verovio` in the `music` extra, and `lilypond` in the `worker-music` image. This spike agrees: Debian `apt` gives 2.24.4 and the `.ly` is 2.24-safe. Add `music` extra and image checks for `verovio` as a pip wheel on arm64.
