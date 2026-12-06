@@ -1,0 +1,708 @@
+{
+ "pop_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 146.08695652173913,
+  "pass": true,
+  "failed": [],
+  "genre": "pop"
+ },
+ "pop_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 152.72727272727272,
+  "pass": true,
+  "failed": [],
+  "genre": "pop"
+ },
+ "pop_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 142.22222222222223,
+  "pass": true,
+  "failed": [],
+  "genre": "pop"
+ },
+ "pop_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: MIDI 65 outside safe range",
+   "chorus: MIDI 65 outside safe range",
+   "bridge: MIDI 65 outside safe range"
+  ],
+  "seconds": 160.0,
+  "pass": true,
+  "failed": [],
+  "genre": "pop"
+ },
+ "rock_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: word 'twohundred' not in CMUdict",
+   "verse1: MIDI 66 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "verse2: MIDI 66 outside safe range",
+   "bridge: MIDI 66 outside safe range",
+   "bridge: MIDI 67 outside safe range",
+   "bridge: MIDI 66 outside safe range",
+   "bridge: MIDI 66 outside safe range",
+   "bridge: MIDI 66 outside safe range"
+  ],
+  "seconds": 154.28571428571428,
+  "pass": true,
+  "failed": [],
+  "genre": "rock"
+ },
+ "rock_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 148.9655172413793,
+  "pass": true,
+  "failed": [],
+  "genre": "rock"
+ },
+ "rock_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: word 'glasswalled' not in CMUdict",
+   "verse1: MIDI 65 outside safe range",
+   "chorus: MIDI 65 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 65 outside safe range",
+   "verse2: MIDI 65 outside safe range",
+   "bridge: MIDI 65 outside safe range",
+   "bridge: MIDI 65 outside safe range",
+   "bridge: MIDI 67 outside safe range",
+   "bridge: MIDI 65 outside safe range"
+  ],
+  "seconds": 144.0,
+  "pass": true,
+  "failed": [],
+  "genre": "rock"
+ },
+ "rock_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: word 'timeclock' not in CMUdict"
+  ],
+  "seconds": 160.0,
+  "pass": true,
+  "failed": [],
+  "genre": "rock"
+ },
+ "indie_folk_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: word 'peavines' not in CMUdict",
+   "verse2: word \"cistern's\" not in CMUdict"
+  ],
+  "seconds": 160.0,
+  "pass": true,
+  "failed": [],
+  "genre": "indie_folk"
+ },
+ "indie_folk_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: MIDI 67 outside safe range",
+   "bridge: MIDI 65 outside safe range"
+  ],
+  "seconds": 146.08695652173913,
+  "pass": true,
+  "failed": [],
+  "genre": "indie_folk"
+ },
+ "indie_folk_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: word \"woodpile's\" not in CMUdict",
+   "bridge: MIDI 77 outside safe range"
+  ],
+  "seconds": 172.30769230769232,
+  "pass": true,
+  "failed": [],
+  "genre": "indie_folk"
+ },
+ "indie_folk_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 152.72727272727272,
+  "pass": true,
+  "failed": [],
+  "genre": "indie_folk"
+ },
+ "hymn_worship_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 186.66666666666666,
+  "pass": true,
+  "failed": [],
+  "genre": "hymn_worship"
+ },
+ "hymn_worship_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 203.63636363636363,
+  "pass": true,
+  "failed": [],
+  "genre": "hymn_worship"
+ },
+ "hymn_worship_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 213.33333333333334,
+  "pass": true,
+  "failed": [],
+  "genre": "hymn_worship"
+ },
+ "hymn_worship_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: word 'creaks' not in CMUdict"
+  ],
+  "seconds": 160.0,
+  "pass": true,
+  "failed": [],
+  "genre": "hymn_worship"
+ },
+ "rnb_soul_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 197.64705882352942,
+  "pass": true,
+  "failed": [],
+  "genre": "rnb_soul"
+ },
+ "rnb_soul_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse2: chord tones on strong beats 9/16"
+  ],
+  "seconds": 203.63636363636363,
+  "pass": true,
+  "failed": [],
+  "genre": "rnb_soul"
+ },
+ "rnb_soul_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: MIDI 77 outside safe range"
+  ],
+  "seconds": 176.8421052631579,
+  "pass": true,
+  "failed": [],
+  "genre": "rnb_soul"
+ },
+ "rnb_soul_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: word 'streetlights' not in CMUdict",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "chorus: MIDI 66 outside safe range",
+   "verse2: word 'exhales' not in CMUdict"
+  ],
+  "seconds": 186.66666666666666,
+  "pass": true,
+  "failed": [],
+  "genre": "rnb_soul"
+ },
+ "edm_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: word 'evrything' not in CMUdict",
+   "verse2: word 'evry' not in CMUdict"
+  ],
+  "seconds": 150.0,
+  "pass": true,
+  "failed": [],
+  "genre": "edm"
+ },
+ "edm_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: word 'evryone' not in CMUdict",
+   "chorus: MIDI 67 outside safe range"
+  ],
+  "seconds": 152.38095238095238,
+  "pass": true,
+  "failed": [],
+  "genre": "edm"
+ },
+ "edm_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "bridge: word 'evry' not in CMUdict"
+  ],
+  "seconds": 154.83870967741936,
+  "pass": true,
+  "failed": [],
+  "genre": "edm"
+ },
+ "edm_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: MIDI 65 outside safe range",
+   "verse2: word 'evry' not in CMUdict",
+   "bridge: MIDI 65 outside safe range"
+  ],
+  "seconds": 157.37704918032787,
+  "pass": true,
+  "failed": [],
+  "genre": "edm"
+ },
+ "metal_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 149.50819672131146,
+  "pass": true,
+  "failed": [],
+  "genre": "metal"
+ },
+ "metal_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 154.57627118644066,
+  "pass": true,
+  "failed": [],
+  "genre": "metal"
+ },
+ "metal_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 144.76190476190476,
+  "pass": true,
+  "failed": [],
+  "genre": "metal"
+ },
+ "metal_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: MIDI 55 outside safe range",
+   "verse1: MIDI 56 outside safe range"
+  ],
+  "seconds": 147.09677419354838,
+  "pass": true,
+  "failed": [],
+  "genre": "metal"
+ },
+ "jazz_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 146.08695652173913,
+  "pass": true,
+  "failed": [],
+  "genre": "jazz"
+ },
+ "jazz_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: word 'sixtytwo' not in CMUdict",
+   "verse1: word 'smokefilled' not in CMUdict",
+   "chorus: MIDI 65 outside safe range",
+   "chorus: MIDI 65 outside safe range",
+   "bridge: MIDI 65 outside safe range"
+  ],
+  "seconds": 160.0,
+  "pass": true,
+  "failed": [],
+  "genre": "jazz"
+ },
+ "jazz_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 142.9787234042553,
+  "pass": true,
+  "failed": [],
+  "genre": "jazz"
+ },
+ "jazz_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: MIDI 66 outside safe range",
+   "verse2: MIDI 66 outside safe range",
+   "chorus: MIDI 66 outside safe range"
+  ],
+  "seconds": 140.0,
+  "pass": true,
+  "failed": [],
+  "genre": "jazz"
+ },
+ "country_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: word 'taillights' not in CMUdict",
+   "chorus: word 'evry' not in CMUdict",
+   "verse2: word 'evryone' not in CMUdict"
+  ],
+  "seconds": 140.0,
+  "pass": true,
+  "failed": [],
+  "genre": "country"
+ },
+ "country_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "verse1: word 'creekbed' not in CMUdict"
+  ],
+  "seconds": 160.0,
+  "pass": true,
+  "failed": [],
+  "genre": "country"
+ },
+ "country_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 142.22222222222223,
+  "pass": true,
+  "failed": [],
+  "genre": "country"
+ },
+ "country_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: word 'evry' not in CMUdict"
+  ],
+  "seconds": 176.8421052631579,
+  "pass": true,
+  "failed": [],
+  "genre": "country"
+ },
+ "rap_1": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: MIDI 65 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 65 outside safe range",
+   "chorus: MIDI 67 outside safe range",
+   "chorus: MIDI 67 outside safe range"
+  ],
+  "seconds": 149.33333333333334,
+  "pass": true,
+  "failed": [],
+  "genre": "rap"
+ },
+ "rap_2": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [],
+  "seconds": 142.9787234042553,
+  "pass": true,
+  "failed": [],
+  "genre": "rap"
+ },
+ "rap_3": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: MIDI 65 outside safe range",
+   "chorus: MIDI 65 outside safe range",
+   "chorus: MIDI 65 outside safe range",
+   "chorus: MIDI 65 outside safe range"
+  ],
+  "seconds": 152.72727272727272,
+  "pass": true,
+  "failed": [],
+  "genre": "rap"
+ },
+ "rap_4": {
+  "blocking": {
+   "schema": [],
+   "syllable_count": [],
+   "word_rest": [],
+   "range": [],
+   "chord_parse": [],
+   "form_length": []
+  },
+  "warnings": [
+   "chorus: word 'hardwon' not in CMUdict"
+  ],
+  "seconds": 146.08695652173913,
+  "pass": true,
+  "failed": [],
+  "genre": "rap"
+ }
+}

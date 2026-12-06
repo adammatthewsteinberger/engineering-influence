@@ -1,0 +1,10 @@
+{"key": "G major", "meter": "4/4", "bpm": 96,
+"form": ["intro", "verse1", "chorus", "verse2", "chorus", "bridge", "chorus", "outro"],
+"sections": {
+"intro": {"bars": 4, "chords": ["Gmaj7", "Em7", "Am7", "D7"]},
+"verse1": {"bars": 8, "chords": ["Gmaj7", "Em7", "Am7", "D7", "Bm7", "Em7", "Am7", "D7"]},
+"verse2": {"bars": 8, "chords": ["Gmaj7", "Em7", "Am7", "D7", "Bm7", "Em7", "Am7", "D7"]},
+"chorus": {"bars": 8, "chords": ["Cmaj7", "Bm7", "Am7", "D7", "Gmaj7", "Em7", "Am7", "D7"]},
+"bridge": {"bars": 8, "chords": ["Cmaj7", "Cmaj7", "Bm7", "Em7", "Am7", "D7", "Gmaj7", "D7"]},
+"outro": {"bars": 4, "chords": ["Am7", "D7", "Gmaj7", "Gmaj7"]}
+}}

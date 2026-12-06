@@ -1,0 +1,9 @@
+{"key": "G major", "meter": "4/4", "bpm": 88,
+ "form": ["intro", "verse1", "chorus", "verse1", "chorus", "bridge", "chorus", "outro"],
+ "sections": {
+  "intro": {"bars": 4, "chords": ["G", "D", "Em", "C"]},
+  "verse1": {"bars": 8, "chords": ["G", "D", "Em", "C", "G", "D", "C", "D"]},
+  "chorus": {"bars": 8, "chords": ["C", "G", "D", "Em", "C", "G", "D", "D"]},
+  "bridge": {"bars": 8, "chords": ["Em", "C", "G", "D", "Em", "C", "D", "D"]},
+  "outro": {"bars": 4, "chords": ["C", "G", "D", "G"]}
+ }}
