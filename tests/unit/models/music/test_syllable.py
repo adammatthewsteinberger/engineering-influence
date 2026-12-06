@@ -1,0 +1,19 @@
+import pytest
+
+from engineering_influence.models.music.syllable import Syllable
+
+
+@pytest.mark.parametrize("stress", [-1, 3])
+def test_stress_is_0_1_or_2(stress: int) -> None:
+    with pytest.raises(ValueError, match="stress"):
+        Syllable("the", stress)
+
+
+def test_text_must_not_be_blank() -> None:
+    with pytest.raises(ValueError, match="text"):
+        Syllable("  ", 1)
+
+
+def test_a_function_word_defaults_to_false() -> None:
+    assert Syllable("sky", 1).function_word is False
+    assert Syllable("the", 0, function_word=True).function_word is True
