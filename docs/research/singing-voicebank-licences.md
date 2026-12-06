@@ -1,6 +1,6 @@
 # Singing voicebank licences for release-grade vocals
 
-BLUF: only four English-capable DiffSinger banks allow free commercial release. Counting each bank's singing modes
+BLUF: of the English-capable DiffSinger banks we checked (a list of 26 kept in the research session, not in this repo), only four allow free commercial release. Counting each bank's singing modes
 gives 10 castable voices; three paid banks bring it to 13. Terms drift, so the registry stores a hash of the terms page
 and marks a voice "needs re-review" when it changes. This is research, not legal advice; read each bank's terms before release.
 Retrieved 2026-12-06.
@@ -12,7 +12,7 @@ Retrieved 2026-12-06.
 | Lem the Shapeshifter DS 2.5 (male baritone) | 3 modes | commercial OK, credit the voicebank, religious and political allowed | <https://wik-wav.neocities.org/lem-utau-voicebank> |
 | Hoshino Hanami DS v1.0 (Lotte V) | 3 modes | credit "Lotte V"; no political use; religious allowed but not proselytizing | <https://lottev.moe/category/vocal-synth/diffsinger/>, <https://github.com/lottev1991/LotteV-Voicebank-Update-Repo> |
 | LEONA DS beta (Lotte V) | 3 modes | same terms as Hanami | same as above |
-| CHiAKi v1.7 | 1 | commercial OK with credit "Vocal: CHiAKi (DiffSinger)"; terms changed three times in November 2026 | <https://huggingface.co/chiakic/chiaki-diffsinger>, <https://chiaki.ch/en/character/chiaki> |
+| CHiAKi v1.7 | 1 | commercial OK with credit "Vocal: CHiAKi (DiffSinger)"; terms page shows two November 2026 revisions (v1.5 and v1.7) | <https://huggingface.co/chiakic/chiaki-diffsinger>, <https://chiaki.ch/en/character/chiaki> |
 
 All retrieved 2026-12-06 (primary: the developer's own pages).
 
@@ -29,5 +29,5 @@ All retrieved 2026-12-06 (primary: the developer's own pages).
 
 ## Rules this implies
 
-No bank is bundled or mirrored (every passing bank forbids re-upload). Torch checkpoints are pickles, so the registry
+No bank is bundled or mirrored by this package. Most passing banks forbid re-upload; Lem's newer terms (`/lem-voicebank-tos` on its page) allow redistributing the whole bank unmodified, which we still do not do, so users accept the terms themselves. Lem's terms also ban NFT and crypto use. Torch checkpoints are pickles, so the registry
 refuses a checkpoint without a pinned sha256.

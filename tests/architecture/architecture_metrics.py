@@ -55,8 +55,8 @@ STDLIB = set(sys.stdlib_module_names)
 # ADR 0006: these never appear in models, contracts or services; an adapter provides them.
 EFFECTFUL = {"PIL", "pypdf", "pdfplumber", "reportlab", "subprocess", "zipfile"}
 
-# GPL-licensed Python libraries. This package is MIT, so these may never be imported (ADR 0020);
-# GPL tools are run as subprocesses instead.
+# Python libraries that are GPL-licensed or depend on one (`pronouncing` is MIT/BSD but needs GPL `cmudict`).
+# This package is MIT, so these may never be imported (ADR 0020); GPL tools run as subprocesses instead.
 GPL_LIBRARIES = {
     "cmudict",
     "pronouncing",
@@ -191,10 +191,10 @@ class ArchitectureMetrics:
         )
 
     def gpl_imports(self) -> int:
-        """Imports of GPL-licensed libraries in any layer, including under TYPE_CHECKING (a license rule)."""
+        """Banned-library imports in every .py file (even `__init__` and script folders), including under TYPE_CHECKING."""
         return sum(
             module.split(".")[0] in GPL_LIBRARIES
-            for path in self._files
+            for path in sorted(self._source.rglob("*.py"))
             for module, _type_only in self._all_imports(path)
         )
 

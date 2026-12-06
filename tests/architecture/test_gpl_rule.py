@@ -28,7 +28,9 @@ def test_type_checking_guarded_import_still_counts(tmp_path: Path) -> None:
 
 
 def test_lookalike_names_do_not_count(tmp_path: Path) -> None:
-    text = "import pronouncing_helpers\nfrom engineering_influence.ly_rics import x\n"
+    text = (
+        "import pronouncing_helpers\nimport ly_rics\nfrom engineering_influence.ly_rics import x\n"
+    )
     assert _count(tmp_path, {"services/a.py": text}) == 0
 
 
@@ -37,3 +39,11 @@ def test_every_layer_is_checked(tmp_path: Path) -> None:
         f"{layer}/a.py": "import mingus\n" for layer in ("models", "infrastructure", "runtime")
     }
     assert _count(tmp_path, files) == 3
+
+
+def test_package_init_files_are_checked(tmp_path: Path) -> None:
+    assert _count(tmp_path, {"services/__init__.py": "import cmudict\n"}) == 1
+
+
+def test_script_folders_are_checked(tmp_path: Path) -> None:
+    assert _count(tmp_path, {"migrations/x.py": "import pedalboard\n"}) == 1

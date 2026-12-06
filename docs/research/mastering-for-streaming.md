@@ -14,7 +14,7 @@ to hit it. Retrieved 2026-12-06.
 ## Disclosure and identifiers
 
 - Spotify requires AI disclosure and filters spam: <https://newsroom.spotify.com/2025-09-25/spotify-strengthens-ai-protections/>, retrieved 2026-12-06 (primary).
-- DistroKid shows AI credits on submission: <https://www.digitalmusicnews.com/2026/05/14/distrokid-ai-credit-disclosure-what-it-looks-like/>, retrieved 2026-12-06 (trade press).
+- DistroKid asks for AI disclosure at upload (the visible credits come from a Spotify beta): <https://www.digitalmusicnews.com/2026/05/14/distrokid-ai-credit-disclosure-what-it-looks-like/>, retrieved 2026-12-06 (trade press).
 - Platform rules overview: <https://digitalmusicnews.com/2026/03/06/ai-rules-at-major-streaming-platforms>, retrieved 2026-12-06 (trade press).
 - Bandcamp prohibits music made wholly or substantially with AI: <https://www.engadget.com/entertainment/streaming/bandcamp-prohibits-music-made-wholly-or-in-substantial-part-by-ai-130050593.html>, retrieved 2026-12-06 (trade press). The package output is therefore not suited to Bandcamp.
 - UMG v DistroKid suit (2026-09-15): <https://www.musicbusinessworldwide.com/universal-music-group-sues-distrokid/>, retrieved 2026-12-06 (trade press). Distributor policy is moving; the manifest records everything and uploads nothing.

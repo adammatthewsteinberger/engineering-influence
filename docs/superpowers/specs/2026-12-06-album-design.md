@@ -48,8 +48,7 @@ accompaniment, mixed and mastered audio, and a release package. Decisions alread
 
 ## License boundary (repo is MIT)
 
-GPL-3 tools run **only as subprocesses**, never imported: LilyPond, MuseScore, FluidSynth (LGPL CLI),
-ffmpeg, DiffSinger/ACE-Step/QC tools in their own venvs. Banned imports enforced by a new architecture
+GPL-3 tools run **only as subprocesses**, never imported: LilyPond, MuseScore, FluidSynth (LGPL CLI). Other tools (ffmpeg, whose licence depends on the build; Apache-2.0 DiffSinger; ACE-Step; QC tools) also run as subprocesses, in their own venvs. Banned imports enforced by a new architecture
 rule `gpl_library_imports_anywhere` in `tests/architecture/architecture_metrics.py` + `test_rules.py`:
 `cmudict` (the PyPI package is GPL-3!), `pronouncing`, `pedalboard`, `matchering`, `dawdreamer`,
 `phonemizer`, `abjad`, `ly`, `mingus`, `espeakng`. CMUdict **data** (cmusphinx, unrestricted) is
@@ -106,8 +105,8 @@ Hamilton & Pearce data), swing/microtiming, instrumentation (GM programs/SoundFo
 groove patterns, preferred voice styles, singalong range flag. Style rules are profile-weighted
 **warnings**; physics rules (range, true peak, clipping) are hard everywhere.
 
-**Voice bank:** a registry, metadata only. The package never downloads or bundles voicebanks: every
-passing bank forbids re-upload/mirroring, and Lem's download counts as accepting its terms.
+**Voice bank:** a registry, metadata only. The package never downloads or bundles voicebanks: most
+passing banks forbid re-upload/mirroring (Lem's newer terms allow whole, unmodified redistribution; we still do not bundle), and Lem's download counts as accepting its terms.
 
 License research (26 English-capable DiffSinger banks checked, primary sources, 2026-12-06) found only
 **4 free-for-commercial banks**, so "a dozen voices" is reached by counting each bank's distinct
@@ -118,7 +117,7 @@ singing modes as castable voices, plus opt-in paid banks and a train-your-own pa
 | Lem the Shapeshifter DS 2.5 (wik_wav), male baritone, EN/JA/PL | Civet, Phascogale (bright/high larynx), Quoll (dark/low larynx) → 3 | commercial OK; credit voicebank name; **religious + political allowed**; NFT banned | OpenVPI PC-NSF-HiFiGAN 2025.02 (output explicitly commercial-OK; user downloads) |
 | Hoshino Hanami DS v1.0 (Lotte V), feminine ~F3–A5 | Root, Fragrance (power), Nectar (soft) → 3 | credit "Lotte V"; **no political; religious OK but not "proselytizing"** | bundled AI❤dolGAN (CC BY-NC-SA, commercial output unstated) |
 | LEONA DS v0.0.1b beta (Lotte V), feminine | Core, CatNip, CatNap → 3 | same as Hanami; beta | same as Hanami |
-| CHiAKi v1.7 (chiakic), 28 languages | 1 | commercial OK; credit "Vocal: CHiAKi (DiffSinger)"; terms changed 3× in Nov 2026 | chiaki_vocoder (Apache-2.0) |
+| CHiAKi v1.7 (chiakic), 28 languages | 1 | commercial OK; credit "Vocal: CHiAKi (DiffSinger)"; terms page shows 2 November 2026 revisions | chiaki_vocoder (Apache-2.0) |
 
 → **10 castable voices free**; plus catalog entries for paid-license banks (TIGER v106 male A2–C#5,
 Miyo mezzo, Peiton tenor) castable only after the user records a license attestation → **13**. Banks that
@@ -298,7 +297,7 @@ Every PR: `changelog.d/` fragment, `move_map.toml` entries, prompt templates pin
 
 1. LLM melody quality (biggest) — harmony-before-melody, checks + repair, fallback stress/chord-tone search.
 2. Only 4 free English commercial-OK voicebanks exist (10 voices via modes); terms drift (CHiAKi
-   changed 3× in a month) — terms snapshots + re-review flag; Lotte V vocoder output terms unstated;
+   revised twice in November) — terms snapshots + re-review flag; Lotte V vocoder output terms unstated;
    "no proselytizing" clause on Hanami/LEONA matters for worship albums (fail closed). Not legal advice:
    docs tell the user to review each bank's terms before release.
 3. ACE-Step adherence unverified; may change timbre — fingerprint + pitch + WER gate, fallback to guide.
