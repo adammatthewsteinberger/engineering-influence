@@ -195,7 +195,7 @@ class BookCli(BookCliInterface):
         create.add_argument(
             "--no-release",
             action="store_true",
-            help="an album stops after the sheet music: no recording, mixing or release package",
+            help="an album stops after the sheet music: no recording, mixing or release package (without it, the album is made in full, and the tools it needs are checked first)",
         )
         publish = self._slugs(sub.add_parser("publish", help="the full acceptance pipeline"))
         publish.add_argument("--audit-only", action="store_true")
