@@ -13,7 +13,7 @@ voice. The user chose a hybrid with automatic checks and no human review pause.
 - **DiffSinger** sings the score from `.ds` files written from `score/song_NN.json`. This take is the guide and the fallback.
 - **ACE-Step 1.5** cover mode may re-render the guide for polish. Its result replaces the guide only if all checks pass:
   at least 85% of notes within 50 cents of the score, Whisper word error rate at most 15%, and speaker-embedding drift
-  within a limit against the guide. Otherwise the run keeps the DiffSinger take and records why in `qc/vocal_NN.json`.
+  within a limit against the guide. Otherwise the run keeps the DiffSinger take and records why in `qc/polish_NN.json` (`qc/vocal_NN.json` records the DiffSinger take).
 - Spike A must show the gate is satisfiable (at least 85% within 50 cents and WER at most 15% in at least 70% of tries over
   10 songs and 3 seeds); if not, polish is deferred and the guide ships.
 - Each engine runs in its own virtual environment with a pinned commit, started through the process runner. Checkpoints

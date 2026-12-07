@@ -22,6 +22,18 @@ class GenreProfile(GenreProfileInterface):
     and 1 for full triplet swing; ``instrumentation`` is General MIDI program numbers."""
 
     HARMONY_STYLES: ClassVar[tuple[str, ...]] = ("functional", "loop", "modal")
+    GROOVES: ClassVar[tuple[str, ...]] = (
+        "backbeat",
+        "shuffle",
+        "four_on_floor",
+        "gospel_backbeat",
+        "pocket",
+        "folk_pulse",
+        "swing_brushes",
+        "sparse",
+        "half_time",
+        "none",
+    )
     NAME: ClassVar[re.Pattern[str]] = re.compile("[a-z][a-z0-9_]*")
     METER: ClassVar[re.Pattern[str]] = re.compile("([1-9][0-9]?)/([0-9]+)")
 
@@ -88,8 +100,12 @@ class GenreProfile(GenreProfileInterface):
             return "meters is a non-empty list of different meters such as 4/4 or 6/8"
         if self.harmony_style not in self.HARMONY_STYLES:
             return f"harmony_style is one of {', '.join(self.HARMONY_STYLES)}"
+        if self.drum_groove not in self.GROOVES:
+            return f"drum_groove is one of {', '.join(self.GROOVES)}"
         if not self.instrumentation or any(not 0 <= n <= 127 for n in self.instrumentation):
             return "instrumentation is a non-empty list of General MIDI programs, 0 to 127"
+        if len(self.instrumentation) > 15:
+            return "instrumentation names at most 15 instruments, one MIDI channel each besides the drums"
         if (
             not self.voice_styles
             or any(not isinstance(v, str) or not v.strip() for v in self.voice_styles)
@@ -112,6 +128,18 @@ class GenreProfile(GenreProfileInterface):
         if not isinstance(self.singalong, bool):
             return "singalong is true or false"
         return ""
+
+    def summary(self) -> str:
+        """The limits a tracklist is checked against, as text for a prompt: the numbered forms, tempo, meters and length."""
+        forms = "\n".join(
+            f"form {number}: {', '.join(section.value for section in form)}"
+            for number, form in enumerate(self.forms)
+        )
+        return (
+            f"{forms}\ntempo: {self.tempo_min} to {self.tempo_max} bpm\n"
+            f"meters: {', '.join(self.meters)}\n"
+            f"song length: {self.min_seconds} to {self.max_seconds} seconds"
+        )
 
     @classmethod
     def _meter(cls, text: object) -> bool:

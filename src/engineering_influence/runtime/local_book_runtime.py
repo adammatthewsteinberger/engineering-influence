@@ -76,7 +76,13 @@ class LocalBookRuntime(LocalBookCreatorInterface):
         queue = InMemoryQueue()
         executor = self._stages.build(artifacts, journal)
         self._book = LocalBookRun(
-            CreateRun(runs, queue, artifacts=artifacts),
+            CreateRun(
+                runs,
+                queue,
+                artifacts=artifacts,
+                preflight=self._stages.album_preflight(),
+                album_release=True,
+            ),
             AdvanceRun(runs, journal, executor, queue, FailureClassifier()),
             ResumeRun(runs, queue),
             ResolveSpendConsent(runs, queue),
@@ -126,6 +132,7 @@ class LocalBookRuntime(LocalBookCreatorInterface):
         revision: int = 1,
         revision_date: str | None = None,
         audiobook: bool = True,
+        release: bool = True,
     ) -> BookRun:
         """Run the brief's plan, with its source files, until the run finishes or stops."""
         return self._book.start(
@@ -141,6 +148,7 @@ class LocalBookRuntime(LocalBookCreatorInterface):
             revision=revision,
             revision_date=revision_date,
             audiobook=audiobook,
+            release=release,
         )
 
     def audiobook_status(self) -> str:
