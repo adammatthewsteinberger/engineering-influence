@@ -75,8 +75,10 @@ class LilyPondEngraver(EngraverInterface):
             (workdir / self.SOURCE).write_text(source, encoding="utf-8")
             status, log = self._run(executable, workdir, ["-o", "song"])
             pdf = workdir / self.PDF
+            if status != 0:  # a crash can leave a truncated PDF the inspector cannot read
+                return self._failed(status, log)
             pages = self._inspector.page_count(pdf)
-            if status != 0 or not pages:
+            if not pages:
                 return self._failed(status, log)
             status, log = self._run(executable, workdir, ["-dbackend=svg", "-o", "preview"])
             svg = next((workdir / n for n in self.SVG_NAMES if (workdir / n).exists()), None)

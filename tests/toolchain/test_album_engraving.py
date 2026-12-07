@@ -87,6 +87,16 @@ def test_a_quote_a_backslash_and_accented_letters_in_a_word_do_not_break_the_sou
     assert "é" in text_of(result.pdf)
 
 
+def test_scheme_in_a_word_or_the_title_is_text_not_code(tmp_path: Path) -> None:
+    marker = tmp_path / "ran"
+    evil = f'#(system "touch {marker}") $(system "touch {marker}") \\markup #(x)'
+    score = golden()
+    words = (replace(score.syllables[0], text=evil), *score.syllables[1:])
+    result = engrave(replace(score, title=evil, syllables=words))
+    assert result.status == 0, result.log
+    assert not marker.exists()
+
+
 def test_a_source_lilypond_rejects_is_returned_not_raised() -> None:
     engraver = LilyPondEngraver(ProcessRunner(), PathExecutableFinder(), PypdfPdfInspector())
     result = engraver.engrave(

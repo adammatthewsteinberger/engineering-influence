@@ -180,3 +180,12 @@ def test_a_missing_engraver_is_a_clear_error_before_anything_runs() -> None:
 
 def test_locate_returns_the_found_path() -> None:
     assert engraver(Runner()).locate() == "/usr/bin/lilypond"
+
+
+def test_a_crash_that_leaves_an_unreadable_pdf_is_a_failure_not_an_inspector_error() -> None:
+    class Strict(Inspector):
+        def page_count(self, path: Path) -> int | None:
+            raise AssertionError("a failed run's PDF is never inspected")
+
+    result = engraver(Runner(statuses=(2, 0)), inspector=Strict()).engrave("x")
+    assert (result.status, result.pdf) == (2, b"")

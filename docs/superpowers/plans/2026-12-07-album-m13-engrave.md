@@ -32,15 +32,18 @@
 - Ruling: PDFs from LilyPond differ byte for byte between runs even with `SOURCE_DATE_EPOCH` set. The artifact store is write-once, so a resume keeps the first PDF; nothing compares two runs' PDFs.
 - Ruling: a failed engraving is returned by the adapter as a status and a log tail (the typesetter's shape) and the stage raises `STAGE_OUTPUT_INVALID`, the code the screenplay render stage uses, so no new failure code is added. A missing binary is the one new code, `ENGRAVER_NOT_FOUND`.
 - Ruling: albums are English. The lyric rules read the English dictionary, so a brief whose language is not English is refused when the brief is built (`BookBrief`), which covers the CLI, the API, MCP and ACP at once. This closes the M11 deferral by refusing, not by skipping the dictionary rules.
-- Ruling: `CreateRun` refuses an album with `release=True` until the release stages exist (`AlbumRecipes.RELEASE_BUILT`, flipped at M18), saying to pass `--no-release`. The plan stays the spec's fifteen stages.
+- Ruling: `CreateRun` refuses an album with `release=True` until the release stages exist (`CreateRun(album_release=...)`, False until M18), saying to pass `--no-release`. The plan stays the spec's fifteen stages.
 - Ruling: the pre-flight replaces `CreateRun`'s `genres` argument (one hook for the checks only an album needs) and is wired where the run executes on this machine (`LocalBookRuntime`). The API, MCP, ACP and broker CLI cannot see the worker's genre folders, voice catalogs or LilyPond, so they leave the checks to the stages; a failure there costs time, not money, because the run resumes from its stored artifacts.
 - Ruling: the casting pre-flight asks whether any voice may sing under the album's need (release, religious genre, explicit); it does not resolve the brief's `voice` preference, which the cast stage still does.
+- Ruling: deferred. `ei book create --kind album` still demands `--profile` (the author's details), because `LocalBookRuntime` checks the profile for every kind of book when it is built, before the brief's kind is known, and on a resume there is no brief at all. An album has no use for it. Making the check kind-aware touches the CLI's refusal order for every kind, so it is its own change; `docs/ALBUMS.md` says so.
+- Ruling: a plan with the release stages (`arrange` to `package`) is the spec's fifteen stages, and the gate is a constructor flag (`CreateRun(album_release=...)`, False in every build until M18), not a constant on the recipes, so a test can build both without patching production code.
+- Ruling: CI installs LilyPond in its own step, not in the TeX package list, because `WORKER_IMAGE.md` documents the TeX image as holding exactly that list (a test holds the two together). The `worker-music` image (M19) is where LilyPond joins an image.
 - Ruling: engraving has no price: it is local CPU, so the cost estimate gains nothing.
 
 ## Tasks
 
-- [ ] `SheetEngraving`, `EngraverInterface`, `LilyPondEngraver`, `SongbookBinderInterface`, `PypdfSongbookBinder`, tests first.
-- [ ] `AlbumEngraveStageExecutor`, runtime wiring, tests first.
-- [ ] `AlbumPreflight`, `CreateRun` opens the plan, the English-only brief, tests first.
-- [ ] A `toolchain` test with real LilyPond; error code, docs, snapshots, registration, changelog.
+- [x] `SheetEngraving`, `EngraverInterface`, `LilyPondEngraver`, `SongbookBinderInterface`, `PypdfSongbookBinder`, tests first.
+- [x] `AlbumEngraveStageExecutor`, runtime wiring, tests first.
+- [x] `AlbumPreflight`, `CreateRun` opens the plan, the English-only brief, tests first.
+- [x] A `toolchain` test with real LilyPond; error code, docs, snapshots, registration, changelog.
 - [ ] Gates under the CI command, review, push, open the PR stacked on #310.

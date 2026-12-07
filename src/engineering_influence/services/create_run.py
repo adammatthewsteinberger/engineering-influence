@@ -188,7 +188,8 @@ class CreateRun(CreateRunInterface):
             raise ApplicationError(
                 code="RUN_KIND_UNSUPPORTED",
                 message="an album's release stages (the band, the voice, the mix and the package) are not built "
-                "yet: ask for no release (--no-release) to stop the run after the sheet music",
+                "yet: only a run that asks for no release can start, and it stops after the sheet music "
+                "(``ei book create --no-release``)",
                 http_status=422,
             )
         if brief.kind is BookKind.ALBUM and sources:

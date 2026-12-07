@@ -12,7 +12,7 @@ from engineering_influence.models.stage_recipe import StageRecipe
 class AlbumRecipes(StageRecipesInterface):
     """The plan is the album design's fifteen stages: the idea, the words, the score, the sheet music, the sound and
     the release package. A model stage has a recipe when its executor lands (the concept and the tracklist so far); the
-    other stages are done by code and have none. ``CreateRun`` still refuses to start an album until the whole plan can run."""
+    other stages are done by code and have none. ``CreateRun`` starts an album only with no release, which ends the run at ``engrave``, until the release stages exist."""
 
     RECIPES: ClassVar[tuple[StageRecipe, ...]] = (
         StageRecipe("concept", "album_concept", (), 2_000),

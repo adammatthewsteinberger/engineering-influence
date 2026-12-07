@@ -14,7 +14,7 @@ ei book create --kind album "a long drive from the city I grew up in" \
 - `--genre` names a genre profile (`pop`, `indie_folk`, `gospel` and the rest; `EI_GENRE_PROFILES` adds more).
 - `--songs` is 1 to 20, default 10. `--album-minutes` sets the whole album's length. `--explicit` allows explicit lyrics.
 - `--voice` is a voice part, a style or a voice id (`lem_ds25:civet`). It only guides the cast stage today.
-- `--no-release` is required for now. Without it the run is refused before anything is saved or spent.
+- `--no-release` is required for now. Without it the run is refused before anything is saved or spent. Only `ei book create` can pass it: the REST API, MCP, ACP and `ei run create` have no such option yet, so they cannot start an album in this build.
 - `--profile` is still required, though an album does not use the author's details. The local runtime checks it for every
   kind of book; making it kind-aware is a separate change.
 
@@ -40,7 +40,7 @@ The recording and release stages (`arrange`, `render_band`, `sing`, `polish_voca
 **Code checks what a model writes, so a model never judges its own work.** Each song's words, chords and tune are read
 back and checked: the syllables against a dictionary, the stress against the beat, the notes against the range of the cast
 voice, the length against the plan. A song that fails is drafted once more with the problems quoted; if it fails again the
-run stops and names the song. Songs already kept stay stored, and `--resume` continues without paying for them again.
+run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 
 ## The one tool you install
 
