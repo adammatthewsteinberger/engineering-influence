@@ -184,6 +184,32 @@ A run that was killed part way continues with `--resume`, and only what is missi
   that allows the use, but it is the licence you accepted that binds you.
 - **Not every outlet takes it.** Bandcamp prohibits music made wholly or substantially with AI.
 
+## Training a voice of your own
+
+`ei voices train my_voice --corpus lem_singing --part tenor --by "Your Name"` prints the steps to train a DiffSinger voice
+from a singing corpus, and a catalog entry to keep it under. **It trains, downloads and changes nothing**: the steps are
+for you to run, on a machine with a GPU, and the package has never run them.
+
+- `--corpus` is `lem_singing` (the Lem Singing Corpus: English and Japanese, about 10 hours, released as CC BY 4.0 with
+  credit to wik_wav, as its maker's page says) or `own` (your own recordings, or a singer's with their written
+  consent that covers a released album and a synthetic copy of the voice).
+- The commands are DiffSinger's own, from its `docs/GettingStarted.md`: `scripts/binarize.py`, then `scripts/train.py
+  --exp_name my_voice`, then the same `train.py` with a variance config as `my_voice_variance`. Both land in
+  `checkpoints/` of the checkout `EI_DIFFSINGER_HOME` names, which is where `ei` looks. **DiffSinger's documentation does not
+  name the variance config and does not say where an export lands**, and the recipe says so. `ei` has the variance model
+  predict durations and pitch, which needs `ph_num`, `note_seq` and `note_dur` in the data; the Lem corpus, as its page
+  describes it, has phones and durations only.
+- The catalog entry fails closed. It needs three attestations before it may sing a release: `license` (the maker has
+  said a released album may use the voice, or you hold the rights to your own), `terms_review` and `vocoder` (its output terms are
+  `unstated`). `ei voices list` says what is missing. Put the entry in a folder `EI_VOICE_CATALOGS` names, set the real range,
+  and record each checkpoint's sha256. **The registry keeps those hashes but the singer does not check them yet**, and a
+  checkpoint is a pickle, which runs code when loaded: use only ones you trained. `ei` cannot sing the voice for you to
+  hear before it is attested, so listen with DiffSinger's own `scripts/infer.py`.
+- **Not settled.** Lem's page does not say whether a model trained from the corpus counts as "the Lem voicebank", whose terms
+  ask for credit to Lem and ban NFT and crypto use. Its synthetic extension is CC BY-NC-SA 4.0 and is not for a release.
+  Project AI❤dol's English corpus, which an earlier note listed, was looked for and not found on a primary page, so it is not
+  offered. Ask the maker, and read the dataset card, before you release a voice trained from a corpus.
+
 ## Voices and licences
 
 The package carries a catalog of what each voicebank's licence allows. It never downloads or bundles a voicebank. The cast

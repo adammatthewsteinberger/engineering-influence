@@ -1,0 +1,44 @@
+# Singing corpora a voice can be trained from: facts about them, not the corpora. The package never downloads one.
+# Read on 2026-12-07 from the maker's own page (not from the dataset card), see docs/research/singing-voicebank-licences.md.
+# Not legal advice. A corpus is listed only when its maker's page states a licence; Project AI-dol English was looked for
+# and not found on a primary page, so it is not here.
+
+[[corpus]]
+id = "lem_singing"
+name = "Lem Singing Corpus"
+source_url = "https://wik-wav.neocities.org/lem-utau-voicebank"
+terms_url = "https://wik-wav.neocities.org/lem-voicebank-tos"
+download = [
+  "hf download wik-wav/lem-singing-corpus --type dataset --local-dir lem-corpus",
+  "python extract_wavs.py --out wavs   # shipped with the dataset, run inside lem-corpus",
+]
+licence = "CC BY 4.0: train on it, remix it, use it commercially; credit wik_wav"
+commercial_ok = true
+credit = "wik_wav"
+languages = ["en", "ja"]
+hours = 10.04
+retrieved = "2026-12-07"
+notes = [
+  "The page lists a second dataset, lem-singing-corpus-synthetic, as CC BY-NC-SA 4.0 because of the vocoder that made it. Do not train a released voice on it.",
+  "The page does not say whether a model trained from the corpus is covered by the terms of the Lem voicebank (credit to Lem, no NFT or crypto use). Ask the maker, and read the dataset card on Hugging Face, before you release.",
+  "The corpus is Parquet with phone sequences and durations. Turning it into DiffSinger's transcriptions.csv is your step, and its phone set has to match your dictionary.",
+]
+
+[[corpus]]
+id = "own"
+name = "Your own recordings"
+source_url = ""
+terms_url = ""
+download = [
+  "Record the singing yourself, or have the singer record it for you.",
+]
+licence = "Yours: you hold the rights to the recordings and to the voice"
+commercial_ok = true
+credit = "Vocal: {by}"
+languages = ["en"]
+hours = 0
+retrieved = "2026-12-07"
+notes = [
+  "Train only on a voice you hold the rights to, or on a singer's written consent that covers a released album and the use of a synthetic copy of the voice. A person who is not you has to agree in writing.",
+  "DiffSinger's documentation does not say how much singing is enough. Expect to need hours, not minutes, and to check the result by ear.",
+]
