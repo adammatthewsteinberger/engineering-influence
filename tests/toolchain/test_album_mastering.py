@@ -54,6 +54,24 @@ def stem(seconds: float, kind: str, channels: int, rate: int = RATE) -> bytes:
     return out.getvalue()
 
 
+def heard_level(audio: bytes) -> float:
+    """The loudest sample of an encoded file in dB, read by decoding it with ffmpeg's volumedetect."""
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as scratch:
+        source = Path(scratch) / "in.mp3"
+        source.write_bytes(audio)
+        done = subprocess.run(
+            [os.environ.get("EI_FFMPEG") or "ffmpeg", "-nostdin", "-i", str(source),
+             "-af", "volumedetect", "-f", "null", "-"],
+            capture_output=True, text=True, check=True, timeout=60,
+        )  # fmt: skip
+    line = next(item for item in done.stderr.splitlines() if "max_volume" in item)
+    return float(line.split("max_volume:")[1].split("dB")[0])
+
+
 def tools() -> tuple[FfmpegMixMaster, FfmpegEbur128Meter, WaveAudioInspector]:
     command = os.environ.get("EI_FFMPEG") or "ffmpeg"
     inspector = WaveAudioInspector()
@@ -154,3 +172,36 @@ def test_a_recording_too_quiet_to_measure_is_refused_not_given_a_made_up_loudnes
     assert faint.status == 0, faint.log
     with pytest.raises(ApplicationError, match="silent"):
         meter.measure(faint.wav)
+
+
+def test_a_master_is_encoded_as_flac_a_dithered_sixteen_bit_wav_and_a_thirty_second_preview() -> (
+    None
+):
+    from engineering_influence.infrastructure.mastering.ffmpeg_release_encoder import (
+        FfmpegReleaseEncoder,
+    )
+
+    mixer, _, inspector = tools()
+    master = mixer.master(stem(65.0, "noise", 2), 6.0, -1.0)
+    assert master.status == 0, master.log
+    release = FfmpegReleaseEncoder(
+        ProcessRunner(),
+        PathExecutableFinder(),
+        command=os.environ.get("EI_FFMPEG") or "ffmpeg",
+        environ=os.environ,
+    )
+    flac = release.flac(master.wav, {"title": "Café", "track": "1/1"})
+    assert flac[:4] == b"fLaC" and b"Caf" in flac
+    sixteen = release.wav16(master.wav)
+    with wave.open(io.BytesIO(sixteen)) as sound:
+        assert (sound.getsampwidth(), sound.getframerate(), sound.getnchannels()) == (2, RATE, 2)
+        assert sound.getnframes() / RATE == pytest.approx(65.0, abs=0.05)
+    preview = release.preview(master.wav, {"title": "Café"})
+    assert preview[:3] == b"ID3" or preview[:2] == b"\xff\xfb"
+    assert (
+        30 * 192_000 / 8 * 0.9 < len(preview) < 30 * 192_000 / 8 * 1.1
+    )  # thirty seconds at 192 kbps
+    assert (
+        heard_level(preview) > -40.0
+    )  # a constant bit rate is the same size for silence, so listen
+    assert inspector.inspect(master.wav).seconds == pytest.approx(65.0, abs=0.05)

@@ -25,6 +25,9 @@ from engineering_influence.infrastructure.book_build.temp_project_manuscript_bui
 )
 from engineering_influence.infrastructure.bundled_scripture import BundledScripture
 from engineering_influence.infrastructure.canon.command_canon_check import CommandCanonCheck
+from engineering_influence.infrastructure.covers.unavailable_album_cover import (
+    UnavailableAlbumCover,
+)
 from engineering_influence.infrastructure.deterministic_stage_executor import (
     DeterministicStageExecutor,
 )
@@ -39,6 +42,12 @@ from engineering_influence.infrastructure.epub.temporary_screenplay_epub_writer 
 from engineering_influence.infrastructure.epub.zip_epub_package import ZipEpubPackage
 from engineering_influence.infrastructure.mastering.ffmpeg_ebur128_meter import FfmpegEbur128Meter
 from engineering_influence.infrastructure.mastering.ffmpeg_mix_master import FfmpegMixMaster
+from engineering_influence.infrastructure.mastering.ffmpeg_release_encoder import (
+    FfmpegReleaseEncoder,
+)
+from engineering_influence.infrastructure.mastering.process_album_tool_versions import (
+    ProcessAlbumToolVersions,
+)
 from engineering_influence.infrastructure.mastering.wave_audio_inspector import WaveAudioInspector
 from engineering_influence.infrastructure.models.anthropic_model import AnthropicModel
 from engineering_influence.infrastructure.models.openai_compatible_model import (
@@ -111,6 +120,10 @@ from engineering_influence.infrastructure.voice_bank.toml_voice_bank import Toml
 from engineering_influence.interfaces.accompaniment_renderer_interface import (
     AccompanimentRendererInterface,
 )
+from engineering_influence.interfaces.album_cover_interface import AlbumCoverInterface
+from engineering_influence.interfaces.album_tool_versions_interface import (
+    AlbumToolVersionsInterface,
+)
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
 from engineering_influence.interfaces.audio_inspector_interface import AudioInspectorInterface
 from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
@@ -126,6 +139,7 @@ from engineering_influence.interfaces.manuscript_builder_interface import Manusc
 from engineering_influence.interfaces.mix_master_interface import MixMasterInterface
 from engineering_influence.interfaces.model_interface import ModelInterface
 from engineering_influence.interfaces.publish_pipeline_interface import PublishPipelineInterface
+from engineering_influence.interfaces.release_encoder_interface import ReleaseEncoderInterface
 from engineering_influence.interfaces.search_provider_interface import SearchProviderInterface
 from engineering_influence.interfaces.secret_provider_interface import SecretProviderInterface
 from engineering_influence.interfaces.singer_interface import SingerInterface
@@ -154,6 +168,7 @@ from engineering_influence.services.acx_export_stage_executor import AcxExportSt
 from engineering_influence.services.album_arrange_stage_executor import (
     AlbumArrangeStageExecutor,
 )
+from engineering_influence.services.album_artwork_stage_executor import AlbumArtworkStageExecutor
 from engineering_influence.services.album_concept_check import AlbumConceptCheck
 from engineering_influence.services.album_engrave_stage_executor import AlbumEngraveStageExecutor
 from engineering_influence.services.album_harmony_check import AlbumHarmonyCheck
@@ -167,6 +182,7 @@ from engineering_influence.services.album_melody_check import AlbumMelodyCheck
 from engineering_influence.services.album_melody_stage_executor import AlbumMelodyStageExecutor
 from engineering_influence.services.album_mix_stage_executor import AlbumMixStageExecutor
 from engineering_influence.services.album_output_checks import AlbumOutputChecks
+from engineering_influence.services.album_package_stage_executor import AlbumPackageStageExecutor
 from engineering_influence.services.album_polish_vocals_stage_executor import (
     AlbumPolishVocalsStageExecutor,
 )
@@ -279,6 +295,7 @@ from engineering_influence.services.quality_report import QualityReport
 from engineering_influence.services.range_checker import RangeChecker
 from engineering_influence.services.read_skill_tool import ReadSkillTool
 from engineering_influence.services.reference_parser import ReferenceParser
+from engineering_influence.services.release_papers import ReleasePapers
 from engineering_influence.services.render_screenplay_stage_executor import (
     RenderScreenplayStageExecutor,
 )
@@ -661,6 +678,16 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             self.audio_inspector(),
             self._mastering_gate(),
         )
+        artwork = AlbumArtworkStageExecutor(artifacts, document, self._album_cover())
+        package = AlbumPackageStageExecutor(
+            artifacts,
+            parser,
+            document,
+            self.release_encoder(),
+            self.album_tool_versions(),
+            ReleasePapers(),
+            __version__,
+        )
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
@@ -750,6 +777,8 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 AlbumPolishVocalsStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: polish}),
                 AlbumMixStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: mix}),
                 AlbumMasterStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: master}),
+                AlbumArtworkStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: artwork}),
+                AlbumPackageStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: package}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,
@@ -1087,6 +1116,35 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             environ=self._environment,
         )
 
+    def release_encoder(self) -> ReleaseEncoderInterface:
+        """ffmpeg, which encodes a master as FLAC, a dithered 16-bit WAV and an MP3 preview."""
+        return FfmpegReleaseEncoder(
+            ProcessRunner(),
+            self._ffmpeg_finder(),
+            command=self._ffmpeg(),
+            environ=self._environment,
+        )
+
+    def album_tool_versions(self) -> AlbumToolVersionsInterface:
+        """Asks ffmpeg, LilyPond and FluidSynth which versions they are, for the release manifest."""
+        finder = self._ffmpeg_finder()
+        return ProcessAlbumToolVersions(
+            ProcessRunner(),
+            finder,
+            {
+                "ffmpeg": (self._ffmpeg(), "-version"),
+                "lilypond": (
+                    self._environment.get("EI_LILYPOND", "").strip() or "lilypond",
+                    "--version",
+                ),
+                "fluidsynth": (
+                    self._environment.get("EI_FLUIDSYNTH", "").strip() or "fluidsynth",
+                    "--version",
+                ),
+            },
+            environ=self._environment,
+        )
+
     def loudness_meter(self) -> LoudnessMeterInterface:
         """ffmpeg's ebur128 filter, which reads the loudness and the true peak."""
         return FfmpegEbur128Meter(
@@ -1313,6 +1371,21 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         return httpx.Client(
             timeout=httpx.Timeout(self.SERVER_REQUEST_SECONDS, connect=self.CONNECT_TIMEOUT_SECONDS)
         )
+
+    @staticmethod
+    def _album_cover() -> AlbumCoverInterface:
+        """The album's cover painter, or one that says how to install Pillow in an install without it.
+
+        Pillow is imported here, when the stage executors are wired, so a worker that never makes an album still starts
+        without it (the ``publishing`` extra).
+        """
+        try:
+            from engineering_influence.infrastructure.covers.gradient_album_cover import (
+                GradientAlbumCover,
+            )
+        except ModuleNotFoundError:
+            return UnavailableAlbumCover()
+        return GradientAlbumCover()
 
     @staticmethod
     def _cover_maker() -> AudiobookCoverInterface | None:

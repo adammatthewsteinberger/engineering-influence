@@ -1,26 +1,29 @@
-# Albums: an idea to sheet music
+# Albums: an idea to a release package
 
-An album run turns one idea into a concept, a tracklist, the words and the score of every song, and engraved sheet music
-for each, with a songbook that binds them. **A run stops there.** The band's MIDI and its sound, and the singing, are built (see below), but
-no run reaches them yet: the release stages are designed but not all built, so a run needs
-`--no-release`, which stops it at the sheet music.
+An album run turns one idea into a concept, a tracklist, the words and the score of every song, engraved sheet music
+for each with a songbook that binds them, the band and the singing, a mix and a master of every song, a cover, and a
+release package of files and papers. **It uploads nothing.** The package is a folder for you to listen to, review and
+send to a distributor yourself. `--no-release` stops the run at the sheet music instead.
 
 ## Make one
 
 ```
 ei book create --kind album "a long drive from the city I grew up in" \
-  --genre pop --songs 8 --budget-usd 5 --out ./drive --profile author.toml --no-release
+  --genre pop --songs 8 --budget-usd 5 --out ./drive --profile author.toml
 ```
+
+Add `--no-release` to stop after the sheet music, which needs no voice, band or mastering tools.
 
 - `--genre` names a genre profile (`pop`, `indie_folk`, `gospel` and the rest; `EI_GENRE_PROFILES` adds more).
 - `--songs` is 1 to 20, default 10. `--album-minutes` sets the whole album's length. `--explicit` allows explicit lyrics.
 - `--voice` is a voice part, a style or a voice id (`lem_ds25:civet`). It only guides the cast stage today.
-- `--no-release` is required for now. Without it the run is refused before anything is saved or spent. Only `ei book create` can pass it: the REST API, MCP, ACP and `ei run create` have no such option yet, so they cannot start an album in this build.
+- `--no-release` ends the plan after the sheet music. Without it the run makes the whole album, so the tools below are checked first. Only `ei book create` can start an album with a release: the REST API, MCP, ACP and `ei run create` have no such option yet, so they can start an album only with no release.
 - `--profile` is still required, though an album does not use the author's details. The local runtime checks it for every
   kind of book; making it kind-aware is a separate change.
 
-Before anything is saved, three things are checked, so a mistake costs seconds and not a tracklist: the genre exists,
-LilyPond is installed, and at least one voice may sing an album of this kind. The brief's language must be English,
+Before anything is saved, these are checked, so a mistake costs seconds and not a tracklist: the genre exists,
+LilyPond is installed, and at least one voice may sing an album of this kind. A run with a release also checks
+FluidSynth with its SoundFont, DiffSinger and ffmpeg. The brief's language must be English,
 because the lyric rules read the English dictionary.
 
 ## What it makes
@@ -40,10 +43,12 @@ because the lyric rules read the English dictionary.
 | `polish_vocals` | your programs | `qc/polish_NN.json` for each song (whether a polished take replaced the guide, and the checks' numbers or the reasons it did not), and `stems/song_NN/vocal_polished.wav` only when it did |
 | `mix` | ffmpeg | `mix/song_NN.wav`: the voice and every part of the band, cut to the song's length |
 | `master` | ffmpeg | `masters/song_NN.wav` (24-bit, 44.1 kHz), `qc/master_NN.json` for each song and `qc/master_album.json` |
+| `artwork` | code | `release/cover.jpg`: a 3000 by 3000 pixel RGB JPEG, a gradient from the title with the title across it |
+| `package` | ffmpeg and code | `release/audio/song_NN.flac`, `release/audio/song_NN_16bit.wav`, `release/preview/song_NN.mp3`, `release/metadata.json`, `release/ai_disclosure.json` and `release/manifest.json` |
 
-The release stages (`artwork` and `package`) are in the plan but have no code yet. `arrange`, `render_band`, `sing`,
-`polish_vocals`, `mix` and `master` are built and tested, but no run reaches them: `--no-release` ends a run at
-`engrave`, and a run with a release is refused until the stages after them exist.
+`--no-release` ends a run at `engrave`. Every stage after it is built, and a run without that flag runs them all.
+The stages from `sing` on have only been tested against fakes and real ffmpeg: no run has yet sung a song with a real
+voicebank, so listen to the first album before you trust it.
 
 **The band is written by code, not a model.** Each of the genre's instruments is a part, named for its General MIDI family
 (`piano`, `guitar`, `bass`, `synth_pad`): a bass plays the chord's bass note and its fifth, an organ, strings or a pad hold
@@ -142,6 +147,40 @@ reference, a convention and not a rule, so missing it only warns.
 A blocking issue stops the run and names the song and every problem; the masters already made are kept, and nothing of
 the song that failed is stored. Warnings are written to the song's `qc/master_NN.json`. The levels and gate are
 this package's own first choices, to be set by listening.
+
+## The release package
+
+The `package` stage makes what a distributor asks for, from the masters, and lists it. All of it is in `release/`:
+
+- **Audio.** Each master as a FLAC (24-bit, tagged with the title, album, track number, genre and a comment that says the
+  lyrics, music and vocals are AI-generated), as a 16-bit WAV (dithered, the form some distributors want) and as a
+  30-second MP3 preview that starts 30 seconds in, fades in and out, and is 192 kbps.
+- **The cover.** `release/cover.jpg`, 3000 by 3000 pixels, painted from the title with Pillow (the `publishing` extra). The
+  same run gives the same cover. It is a plain gradient with the title: a distributor will accept it, and you may well
+  want to replace it with your own art.
+- **`metadata.json`.** The album and each track: title, genre, explicit flag, length, voice. **The UPC, the ISRC of every
+  track and the ISWC are `null`**: a distributor or a registry gives you those, and the package does not make them up.
+- **`ai_disclosure.json`.** The lyrics, music, vocals and artwork are recorded as AI-generated and the mixing and
+  mastering as automated, with the voice credits the voicebank licences require, and `human_listen_through` is `false`:
+  no person has heard it. Distributors ask for this (Spotify and DistroKid ask for AI disclosure; their policies are
+  moving), so say it when you upload.
+- **`manifest.json`.** Written last, so an album with a manifest is complete. It records the package version, the versions of
+  ffmpeg, LilyPond and FluidSynth (`unknown` for one it could not ask), the SHA-256 of every master, every file in
+  `release/` and every record in `qc/`, and the records themselves. `uploaded` is `false` and stays so.
+
+A run that was killed part way continues with `--resume`, and only what is missing is encoded again. A run that *failed* (ffmpeg could not encode a file, say) is final, as for every stage: fix the cause and start a new run.
+
+**What to know before you release it.**
+
+- **Nothing is uploaded.** Publishing is yours to do, and the package never contacts a distributor.
+- **Listen first.** The levels, the gate and the checks are first choices, and the mix is a fixed balance.
+- **The copyright position is weak.** In the United States, work made fully by a machine with no human authorship is not
+  protected; the Copyright Office's report says so, and the Supreme Court declined to hear the case that tested it on
+  2 March 2026. A fully automatic album is such a work unless a person shapes it. This is not legal advice: ask someone who
+  gives it.
+- **Read each voicebank's terms.** The catalog records what each licence allows, and the cast stage only picks a voice
+  that allows the use, but it is the licence you accepted that binds you.
+- **Not every outlet takes it.** Bandcamp prohibits music made wholly or substantially with AI.
 
 ## Voices and licences
 
