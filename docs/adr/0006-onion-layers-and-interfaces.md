@@ -102,7 +102,8 @@ Four things differ from the plan above, and the plan is left as written so the d
 
 - **The ratchets were retired.** The plan lowered counts in `tests/architecture/ratchet.json` until
   every rule reached zero. They did, so R11 deleted the file and `test_rules.py` now asserts that each
-  of nine metrics is zero everywhere and that none has been dropped. A violation fails the build; it
+  of nine metrics is zero everywhere and that none has been dropped (ten since ADR 0020 added
+  `gpl_library_imports_anywhere`). A violation fails the build; it
   is not recorded.
 - **The cover-plugin shims were removed in R11, with no deprecation window.** `publishing.covers.*` and
   `publishing.project_layout` re-exported the real classes for a time, then were deleted. ADR 0004

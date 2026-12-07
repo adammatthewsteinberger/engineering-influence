@@ -1,5 +1,7 @@
 # Album Kind, M9 The Kind Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** Make `album` a book kind a person can ask for: the enum value, a validated brief with album settings, the stage plan, the CLI flags, and the guards that keep an album out of the book publishing path. Starting an album run stays refused until its first stage executors exist.

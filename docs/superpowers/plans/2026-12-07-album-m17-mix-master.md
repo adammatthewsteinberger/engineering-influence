@@ -1,5 +1,7 @@
 # Album Kind, M17 Mix and Master Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** The `mix` stage sums each song's voice and band stems into one recording cut to the score's length. The `master` stage sets that recording to streaming loudness under a true-peak ceiling and checks it against the mastering gate. Both are registered; neither is reachable from a run yet, because `--no-release` stops at `engrave` and a release is refused until M18.

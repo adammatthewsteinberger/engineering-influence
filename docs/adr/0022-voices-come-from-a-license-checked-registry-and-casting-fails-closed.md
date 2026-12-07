@@ -1,6 +1,6 @@
 # ADR 0022: Voices come from a licence-checked registry, and casting fails closed
 
-Status: accepted
+Status: accepted. Amended 2026-12-07: see the amendment at the end.
 
 ## Context
 
@@ -29,3 +29,20 @@ political use, credit lines, the licence of the vocoder behind them) and change 
 - Counting each bank's singing modes gives 10 castable free voices; three paid banks make 13; a later `ei voices train`
   recipe lets users grow the bank from openly licensed corpora.
 - The registry is a record of what was true on the review date, not legal advice; the docs tell the user to read the terms.
+
+## Amendment (2026-12-07)
+
+What shipped differs from the decision above. Current behaviour is in [ALBUMS.md](../ALBUMS.md).
+
+- **Commands.** `ei voices list|show|attest|train`. There is no `install` or `add`, and nothing verifies a bank's files
+  against a checksum. `show` prints the terms page; a person gets the bank from its maker.
+- **Eligibility** (`services/voice_eligibility.py`). For a release, every bank needs a `terms_review` attestation whose hash
+  is the catalog's and which is dated on or after the catalog's `terms_retrieved`; a `paid_license` or `permission` bank
+  also needs a `license` attestation; a vocoder whose output is `unstated` needs a `vocoder` attestation; `forbidden`, or a
+  vocoder whose output is `no`, blocks for good. For every run, release or not, a content flag the album needs (religious,
+  political, explicit) must be `allowed`: any other value, `unstated` included, excludes the bank.
+- **Terms hashes.** The shipped catalog records no hash (`terms_sha256` is empty), so a person attests the terms as the
+  catalog records them. The package never fetches a terms page; a changed hash or retrieval date in the catalog is what
+  makes an old review stop counting.
+- **Credits** go to `cast.json` and `release/ai_disclosure.json`, not `metadata.json`.
+- **The catalog ships the four free banks only.** The paid banks are not in it.

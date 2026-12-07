@@ -32,3 +32,17 @@ All retrieved 2026-12-06 (primary: the developer's own pages).
 
 No bank is bundled or mirrored by this package. Most passing banks forbid re-upload; Lem's newer terms (`/lem-voicebank-tos` on its page) allow redistributing the whole bank unmodified, which we still do not do, so users accept the terms themselves. Lem's terms also ban NFT and crypto use. Torch checkpoints are pickles, so the registry
 refuses a checkpoint without a pinned sha256.
+
+## What the shipped catalog does (2026-12-07)
+
+- **The terms hash is empty.** No snapshot of a terms page was taken, so `terms_sha256` is empty for every bank in the
+  shipped catalog, and a person attests a terms review (`ei voices attest <bank> terms_review`) after reading the live
+  page. The package never fetches the page. A catalog entry whose hash or retrieval date changes needs a new review: an
+  older attestation stops counting.
+- **The vocoder attestation is still needed.** Spike A ([its results](album-spike-a-vocal-chain.md)) showed the Lotte V
+  banks render with the OpenVPI vocoder, whose output may be used commercially, but the catalog still records their
+  bundled vocoder, whose output terms are unstated. Until that changes, `hoshino_hanami_v1` and `leona_ds_beta` (and
+  `chiaki_v1_7`) need a `vocoder` attestation before a release.
+- **Checkpoint hashes are recorded, not checked.** The registry refuses a checkpoint listed without a sha256, but the
+  singer does not compare the files against it, and no shipped bank lists a checkpoint.
+- **The paid banks are not in the catalog.** Only the four free banks ship.

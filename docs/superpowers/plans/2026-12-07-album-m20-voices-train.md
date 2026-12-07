@@ -1,5 +1,7 @@
 # Album Kind, M20 `ei voices train` Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** `ei voices train` prints a recipe for training a voice from a singing corpus, ending in a catalog entry the voice registry reads and that fails closed.

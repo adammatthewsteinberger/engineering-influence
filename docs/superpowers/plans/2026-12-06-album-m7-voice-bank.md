@@ -1,5 +1,7 @@
 # Album Kind, M7 Voice Bank Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** Make voices a license-checked registry that casting reads, so a release can only be sung by a voice whose terms allow it and whose terms a person has said they read.

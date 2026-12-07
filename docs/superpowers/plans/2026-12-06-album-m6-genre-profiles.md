@@ -1,5 +1,7 @@
 # Album Kind, M6 Genre Profile Library Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** Make genres data: a validated `GenreProfile`, a TOML parser, and a library that ships twelve profiles in the wheel and reads more from user folders.

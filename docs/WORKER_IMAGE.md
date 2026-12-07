@@ -2,8 +2,8 @@
 
 **BLUF:** There are three images. The slim `runtime` image runs the API and the worker. The `worker-tex` image adds
 the TeX toolchain a book's last stage, `build`, needs to make the PDF and EPUB. The `worker-music` image adds the
-programs an album's stages run, for a process that has the rest of what a release needs. A slim worker still writes every
-chapter; only `build` fails, naming the missing tool, and what the earlier stages wrote stays in the run.
+programs an album's stages run, for `ei book create` run inside it: a worker never receives an album run. A slim worker
+still writes every chapter; only `build` fails, naming the missing tool, and what the earlier stages wrote stays in the run.
 
 ## A kitchen with no oven
 
@@ -34,9 +34,9 @@ The `Dockerfile` has three images, and `docker build` without a target makes the
 |---|---|---|---|
 | `runtime` (default) | `docker build -t engineering-influence:local .` | about 1.2 GB | the API and the worker, as `examples/docker-compose.yml` runs them. It adds `procps`, which provides `ps`: the worker measures each tool's memory with it, and the slim base image does not include it |
 | `worker-tex` | `docker build --target worker-tex -t engineering-influence:tex .` | about 2.9 GB | a worker that can build books: LuaLaTeX, latexmk, tex4ebook, pdftoppm, epubcheck, a Java runtime, zip and tidy |
-| `worker-music` | `docker build --target worker-music -t engineering-influence:music .` | about 2.4 GB | the album's programs: `ffmpeg`, `fluidsynth`, `fluid-soundfont-gm`, `lilypond` and `procps`. As a worker it makes sheet music only (see below) |
+| `worker-music` | `docker build --target worker-music -t engineering-influence:music .` | about 2.4 GB | the album's programs: `ffmpeg`, `fluidsynth`, `fluid-soundfont-gm`, `lilypond` and `procps`, for `ei book create` run in the image. As a worker it gets no album run (see below) |
 
-The TeX image has the same packages the CI toolchain job installs, plus `poppler-utils`, `zip` and `tidy` (the CI runners already have
+The TeX image has the same packages the CI toolchain job installs, plus `zip` and `tidy` (the CI runners already have
 `zip`, but `tex4ebook` needs it to pack an EPUB). Recommended TeX packages are not installed.
 
 ## The music image
@@ -50,10 +50,11 @@ sets `HOME=/tmp` and runs read-only like the TeX image.
 GPU or an Apple chip and a Python environment of their own, and a voicebank is a file its licence forbids the package to
 download or mirror. `ei` runs them as programs of its own process, so they have to be where `ei` runs.
 
-**What that means for a worker.** Only `ei book create` can start an album with a release; the API, MCP, ACP and
-`ei run create` start one only with no release (see [ALBUMS.md](ALBUMS.md)). So a worker started from this image, whose
-default command is `serve worker`, makes albums only as far as the sheet music, and FluidSynth, the SoundFont and ffmpeg sit
-unused. A whole album is made by `ei book create` where DiffSinger is installed and `EI_DIFFSINGER_HOME` and
+**What that means for a worker.** Only `ei book create` can start an album. The REST API, the SDK, the MCP and ACP
+servers and `ei run create` refuse every album brief with `RUN_KIND_UNSUPPORTED` (see [ALBUMS.md](ALBUMS.md)), so a
+worker started from any image, this one included (its default command is `serve worker`), never receives an album run,
+and its LilyPond, FluidSynth, SoundFont and ffmpeg sit unused. The programs in this image are for `ei book create` run
+inside it. A whole album is made by `ei book create` where DiffSinger is installed and `EI_DIFFSINGER_HOME` and
 `EI_DIFFSINGER_PYTHON` point at it: on the host, or in an image of your own built on this one. Without them that command
 is refused up front (`SINGER_NOT_FOUND`); `--no-release` still works in this image.
 
@@ -65,6 +66,8 @@ repository pins by hash. This image is not published with a release: build it yo
 **Checked in CI.** The `toolchain-music` job runs the album's toolchain tests against the real programs (Ubuntu's packages), fails if any
 was skipped, builds this image, and in it, with `--read-only --tmpfs /tmp --cap-drop ALL`, engraves a score to PDF and MIDI,
 plays the MIDI with the SoundFont and encodes the result as FLAC (Debian's packages). A whole album has not been made inside the image.
+Unlike the runtime image, neither this image nor `worker-tex` is scanned by Trivy in CI, and neither runs `apt-get upgrade`
+when it is built, so each has the Debian packages of its base image and the archive on the day it is built.
 
 ## Running it
 
@@ -88,7 +91,9 @@ A run's own book was built in this image too: the scripted rehearsal of the whol
 stage, which produced the interior PDF, the EPUB (checked by epubcheck), the ebook, paperback and hardcover covers, the
 listing and the release manifest. That check is `tests/toolchain/test_run_builds_book.py`, which the CI toolchain job runs.
 
-Not verified: a full-length book, and the two workflows that build this target (`nightly-eval.yml` and the release `images` job), which have never run.
+Not verified: a full-length book. The release `images` job has run: it built this target for v1.0.2, checked that
+`ei --version` reports the release, and published it to GHCR as `1.0.2-tex`. The other workflow that builds it,
+`nightly-eval.yml`, has never run.
 
 ## Running a stack whose worker builds books
 
@@ -103,8 +108,8 @@ docker compose -f examples/docker-compose.yml -f examples/docker-compose.tex.yml
 The worker also needs `EI_AUTHOR_PROFILE` pointing at a profile file mounted into the container, and neither compose
 file provides one: without it the assembled book does not build.
 
-A slim worker still does every writing stage. Only `build` fails (`BUILD_FAILED`), naming the missing tool, and what the
-earlier stages wrote stays in the run.
+A slim worker still does every writing stage of a book. Only `build` fails (`BUILD_FAILED`), naming the missing tool, and
+what the earlier stages wrote stays in the run. No worker, slim or not, is given an album run.
 
 ## The TeX cache
 

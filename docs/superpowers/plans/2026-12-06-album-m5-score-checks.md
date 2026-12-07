@@ -1,5 +1,7 @@
 # Album Kind, M5 Score Parsers and Checks Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** Turn a model's harmony and melody replies into one validated `Score`, and check that score for prosody, range, harmony and form with no model in the loop.

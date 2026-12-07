@@ -1,5 +1,7 @@
 # Album Kind, M3 Pronunciation, Stress and Rhyme Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** Give the lyric checks of M4 deterministic answers to three questions: how is this word pronounced, which syllables are stressed, and do these two words rhyme.

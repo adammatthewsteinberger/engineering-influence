@@ -3,7 +3,8 @@
 **BLUF:** These documents are also published as a website, from the same Markdown, so there is one copy to keep
 true. `scripts/build_docs_site.py` assembles the pages, ProperDocs builds them, and the build fails on any link that
 goes nowhere. It publishes only when you turn it on: set the repository variable `PUBLISH_DOCS` to `true` and switch
-GitHub Pages to "GitHub Actions". The site has no analytics and no tracking, and it has never been published yet.
+GitHub Pages to "GitHub Actions". The site is live at `https://adammatthewsteinberger.github.io/engineering-influence/`,
+and it has no analytics and no tracking.
 
 ## One source, two readers
 
@@ -33,7 +34,7 @@ GitHub Pages to "GitHub Actions". The site has no analytics and no tracking, and
 
 | Piece | What it does |
 |---|---|
-| `scripts/build_docs_site.py` | Copies each page into `.site-src/` under a clean address (`GETTING_STARTED.md` becomes `getting-started/`), rewrites its links, and builds the page that lists the decision records |
+| `scripts/build_docs_site.py` | Copies each page into `.site-src/` under a clean address (`GETTING_STARTED.md` becomes `getting-started/`), rewrites its links, and builds the page that lists the decision records. It copies `llms.txt` and `llms-full.txt` to the root of the site as they are, and writes a `robots.txt` that points at the sitemap |
 | `properdocs.yml` | The site's name, description, address and navigation. A page that is not in the navigation is an error |
 | `docs-site/site.css` | The few rules this site adds to the Vibey stylesheet: the scenes, and a readable width |
 | The Vibey stylesheet | Taken from the locked `vibey-engine` package at build time, so no copy of it is committed |
@@ -41,20 +42,23 @@ GitHub Pages to "GitHub Actions". The site has no analytics and no tracking, and
 | `.github/workflows/docs.yml` | On a pull request, builds strictly and publishes nothing. On `develop`, builds and, if `PUBLISH_DOCS` is `true`, publishes |
 
 The site shows the `develop` branch, which documents what is built today. Links to files that are not pages point at
-`develop` too, so they match the pages beside them.
+`develop` too, so they match the pages beside them. The pages are the root pages (README, CONTRIBUTING, SECURITY,
+SUPPORT, CODE_OF_CONDUCT, CHANGELOG), every `docs/*.md` and every decision record in `docs/adr/`. Folders below
+`docs/`, such as `docs/research/` and `docs/superpowers/`, are not pages: a link into them goes to the file on GitHub.
 
 ## Build it yourself
 
 ```bash
 uv sync --extra runtime
-uv run python scripts/build_docs_site.py --out .site-src
-uv run --with 'properdocs==1.6.7' --with 'properdocs-theme-mkdocs==1.6.7' properdocs build --strict
+uv run python scripts/build_docs_site.py --out .site-src --branch develop
+uv run --with 'properdocs==1.6.7' --with 'properdocs-theme-mkdocs==1.6.7' properdocs build --strict --config-file properdocs.yml --site-dir site
 uv run python scripts/inject_docs_meta.py --site-dir site
 python3 -m http.server --directory site 8000     # then open http://127.0.0.1:8000
 ```
 
-`.site-src/` and `site/` are not committed. Without the `runtime` extra the site builds with no Vibey stylesheet and
-says so.
+`.site-src/` and `site/` are not committed. These are the commands the **Docs** workflow runs. Without `--branch develop`
+the script points links at `main` (its default), which does not match the published site. Without the `runtime` extra
+the site builds with no Vibey stylesheet and says so.
 
 ## Publishing it
 
@@ -67,8 +71,6 @@ The `github-pages` environment may carry required reviewers, as the upload envir
 
 ## What is not verified
 
-- The workflow has never run on GitHub, and nothing is published. The build and the metadata step were run locally
-  against ProperDocs 1.6.7, and the pages were looked at in a browser; the deploy step has not been exercised.
 - There is no social preview image yet, so shared links show a title and description and no picture.
 - The site has not been checked with a screen reader, and its colours are the Vibey stylesheet's, not audited here.
 - The home page is the README, whose first screen is written for GitHub and PyPI.

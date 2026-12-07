@@ -38,18 +38,22 @@ problems privately through [SECURITY.md](SECURITY.md).
 | Layers point inward only | `lint-imports` and the layer matrix in `tests/architecture` |
 | Models import nothing effectful, only models, errors and the standard library | `tests/architecture` |
 | No `monkeypatch.setattr` of production code outside a short list of system-boundary calls | `tests/architecture/test_no_patching.py` (other ways of patching are not checked) |
+| No GPL library imported anywhere under `src/` | the rule `gpl_library_imports_anywhere` in `tests/architecture` |
+| Every source file carries the provenance header | `vibey-gh check` in the `pre-push` hook and the CI `provenance` job |
 | 100% line and branch coverage | `pytest --cov --cov-fail-under=100` |
 
 
 ## Set up
 
-You need Python 3.12 or newer, [`uv`](https://docs.astral.sh/uv/), and Docker for the smoke test.
+You need Python 3.12, 3.13 or 3.14 (what `pyproject.toml` allows and CI tests), [`uv`](https://docs.astral.sh/uv/), and
+Docker for the smoke test.
 
 ```bash
 git clone https://github.com/adammatthewsteinberger/engineering-influence
 cd engineering-influence
 uv sync --extra test --extra runtime --extra dev --extra publishing
-uv run vibey-gh install        # commit hooks: add the Made-With trailer, check subjects
+uv run vibey-gh install        # hooks: commit-msg adds the Made-With trailer and puts `chore: ` before a subject
+                               # that is not a Conventional Commit; pre-push checks the provenance headers
 ```
 
 ## The checks a pull request must pass
@@ -72,6 +76,18 @@ eval "$(sh tests/integration/stack.sh up)" && uv run pytest -m integration tests
 
 Coverage is 100% with branches. New code arrives with its tests.
 
+CI also runs suites that the default `pytest` run leaves out. Run the one that matches your change:
+
+```bash
+# the TeX toolchain: builds the fixture book with real LuaLaTeX, tex4ebook and epubcheck (docs/TESTING.md)
+uv run pytest -m toolchain --ignore-glob='tests/toolchain/test_album_*'
+# the album's programs: needs ffmpeg, fluidsynth, a General MIDI SoundFont and lilypond.
+# A missing program skips its test; in CI a skipped test fails the job.
+uv run pytest -m toolchain tests/toolchain/test_album_*.py -rs
+# when you add a file that ships in the package: checks the built wheel and sdist
+uv run pytest -m distribution --no-cov tests/e2e/test_distribution.py
+```
+
 The road to 1.0 is [ADR 0003](docs/adr/0003-definition-of-1-0.md); the compatibility and
 deprecation rules are [ADR 0004](docs/adr/0004-versioning-compatibility-and-deprecation.md).
 
@@ -84,7 +100,11 @@ interfaces, and adapters implement interfaces ([docs/ARCHITECTURE.md](docs/ARCHI
 - every class implements an interface, and interfaces live in sibling `interfaces/` folders;
 - layers point inward only (`lint-imports` runs a strict layers contract);
 - only `runtime/` composes concrete classes; everything else receives its collaborators (a convention that review holds, not a test);
-- tests pass fakes instead of patching production code.
+- tests pass fakes instead of patching production code;
+- no file under `src/` imports a GPL library (`cmudict`, `pronouncing`, `pedalboard`, `matchering`, `dawdreamer`,
+  `phonemizer`, `abjad`, `ly`, `mingus`, `espeakng`): a GPL program runs as a subprocess through
+  `ProcessRunnerInterface` ([ADR 0020](docs/adr/0020-gpl-tools-run-as-subprocesses-and-cmudict-data-is-vendored.md);
+  the rule `gpl_library_imports_anywhere` in `tests/architecture`).
 
 A new external integration needs an **interface**, an **adapter**, an **ADR** when the choice is
 architectural (`docs/adr/`), and failure and recovery tests. Every pipeline side effect must be
@@ -117,6 +137,9 @@ the text of one bullet (see `changelog.d/README.md` and `docs/adr/0005-release-f
 - Conventional Commit subjects (`feat:`, `fix:`, `docs:`, `ci:`, `chore:` …).
 - Every commit carries a `Made-With:` trailer; the installed `commit-msg` hook adds it.
   Pull requests Dependabot opens are exempt from that one check.
+- Every file under `src/` and `packages/*/src/` carries the provenance header (`.vibey-gh.toml`).
+  `uv run vibey-gh check --apply` adds a missing one; the `pre-push` hook and the CI `provenance` job refuse a file
+  without it.
 - Use your GitHub no-reply address if you want to keep your email out of history.
 - Restructuring commits that only move or rename files are listed in `.git-blame-ignore-revs`; GitHub honours it, and locally run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 

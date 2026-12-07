@@ -2,8 +2,9 @@
 
 **BLUF:** A release is a merge to `main`; a development build is a merge to `develop`. A merge to `main` creates
 the tag and a public GitHub release straight away. Uploading to PyPI, TestPyPI or GHCR happens only when its
-repository variable is `true`, and it waits for a person only if you gave that environment required reviewers. The
-two TestPyPI upload jobs have run for real; the PyPI, SDK-on-PyPI and image jobs have not, so nothing is on PyPI or GHCR yet.
+repository variable is `true`, and it waits for a person only if you gave that environment required reviewers. Every
+upload job has run for real: 1.0.1 and 1.0.2 are on PyPI, and the release of 1.0.2 ran the `pypi`, `pypi-sdk`, `images`
+and `github-release` jobs.
 
 Publishing is driven by the branch a commit lands on, and a person approves every upload.
 
@@ -47,9 +48,9 @@ to a merge to `main`.
    plain release version such as `0.1.0` or `0.1.0a2`, never a `.dev` one.
 2. Fold the changelog fragments into the new version's section and delete them:
    `uv run python scripts/fold_changelog.py <version>`. It turns every `changelog.d/*.md` into a
-   bullet under a new `## <version>` heading (keeping a fresh empty `## Unreleased` above it). Update
-   the status text that names the current alpha (`README.md`, `llms.txt`, `docs/GETTING_STARTED.md`)
-   in the same commit. `develop` does not claim a version until its release commit.
+   bullet under a new `## <version>` heading (keeping a fresh empty `## Unreleased` above it). Read the folded
+   section: a fragment written for one pull request can say something a later one made untrue. `develop` does not
+   claim a version until its release commit.
 3. Merge `develop` into `main` through a pull request. **That merge is the release.** The workflow
    starts by itself, the guard checks the version and the changelog, and the `pypi` environment waits
    for a reviewer.
@@ -178,9 +179,12 @@ One-time setup, before setting the variable:
 3. After the first push, open the package on GitHub and set its visibility. A new package starts private, and a private
    image cannot be pulled by the people who read this documentation.
 
-The workflow logs in with the run's own token, so no secret is stored. Not yet verified: the job has never run, so the
-build time (the TeX image is about 2.9 GB) and whether a hosted runner has the disk for both images are unknown, and the
-base image `python:3.13-slim` is a tag, not a digest, so two builds of one commit can differ.
+The workflow logs in with the run's own token, so no secret is stored. The base image `python:3.13-slim` is a tag, not a
+digest, so two builds of one commit can differ.
+
+The `worker-music` image (the worker with the album's programs) is not published. CI builds it and starts each of its
+programs in the `toolchain-music` job; the release builds and pushes only `runtime` and `worker-tex`. Build it yourself
+with `docker build --target worker-music .` ([WORKER_IMAGE.md](WORKER_IMAGE.md)).
 
 ## Checking a download
 
@@ -198,10 +202,8 @@ CI runs `actionlint` and `zizmor` (medium severity and above) on every workflow.
 
 ## What has not been exercised
 
-- Three of the five upload jobs have never run against a real index or registry: `pypi`, `pypi-sdk` and `images`. They need the trusted publishers, the environments and the variables described above. `testpypi` and `testpypi-sdk` have uploaded development builds.
-- The `github-release` job has not run in its new form, which creates the tag itself instead of reading one.
 - The guard is tested against its own script (`tests/e2e/test_release_guard.py`), and the development-build staging step against the real step (`tests/e2e/test_dev_build_stage.py`).
-  The upload jobs are tested only by their shape.
+  In the test suite the upload jobs are tested only by their shape; a real release is what exercises them.
 - `zizmor` reports two low-severity suggestions to write `./.github/workflows/…` as `$/…`.
   The documented `./` form is kept deliberately.
-- No container image has been published yet: the `images` job has never run, and stays off until `PUBLISH_IMAGES` is `true` and the `ghcr` environment is approved.
+- The `worker-music` image is built and checked by CI but never published.

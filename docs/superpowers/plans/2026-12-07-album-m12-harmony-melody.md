@@ -1,5 +1,7 @@
 # Album Kind, M12 Harmony and Melody Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** The `harmony` and `melody` stages run: for each song a model writes the chords, then the tune, programs check both, one repair is allowed each, and the checked result is stored as `harmony/song_NN.json`, then `score/song_NN.json` (the source of truth) and `score/song_NN.musicxml`.

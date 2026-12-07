@@ -1,9 +1,10 @@
 site_name: engineering-influence
 # The sentence a search result and an AI reader quote for the whole site: what it is, in a stranger's words.
 site_description: >-
-  engineering-influence writes a complete book, non-fiction or a novel, with nobody in the loop, and produces the
-  files Amazon KDP asks for: interior PDF, EPUB, covers, listing and a quality report. One command installs it and
-  one command writes a book, on a free local model by default.
+  engineering-influence turns an idea into a finished work with nobody in the loop: a book (non-fiction or a novel)
+  with the files Amazon KDP asks for and, by default, an audiobook; a screenplay; or an album with lyrics, a score
+  and sheet music and, with the music programs installed, mastered audio and a release package. One command
+  installs it and one command makes a work, on a free local model by default.
 site_url: https://adammatthewsteinberger.github.io/engineering-influence/
 # Shown in the footer of every page.
 copyright: '<a href="https://www.amazon.com/dp/B0HPWQFD3Y">Engineering Influence: A Playbook for the Remnant to Bring Christian Culture Back to America</a>'

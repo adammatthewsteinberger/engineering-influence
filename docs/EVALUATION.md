@@ -7,8 +7,8 @@ spends real money and refuses to start without `EI_ALLOW_PAID=1`. It has never b
 
 ADR 0003 defines 1.0 by criteria that can be measured. Two of them are measured by one command, `ei evaluate`:
 
-- **A5** — the pre-flight cost estimate is within 30% of what the books really cost.
-- **A6** — a judge's mean score is at least 3.5 of 5 on every rubric dimension, and no dimension falls by more than 0.2 from the previous release.
+- **A5**: the pre-flight cost estimate is within 30% of what the books really cost.
+- **A6**: a judge's mean score is at least 3.5 of 5 on every rubric dimension, and no dimension falls by more than 0.2 from the previous release.
 
 `ei evaluate` makes every book of a fixed set with the stack's own pipeline, has a separately configured model score each finished book, and applies the bar. **It spends real money**, on the writing model and on the judge.
 
@@ -51,6 +51,10 @@ The rubric's dimensions:
 | `structure`, `prose`, `voice` | both kinds |
 | `accuracy`, `usefulness` | non-fiction |
 | `continuity`, `character`, `pacing` | novels |
+
+The rubric covers non-fiction and novels only: no dimension applies to a screenplay, so a screenplay case would
+have nothing to be scored on. An album cannot be a case at all: a set that lists one is refused when it is read
+(`an evaluation case is a book; an album has no case yet`).
 
 The set is the benchmark. Changing an idea changes what is measured, so edit the set only together with a new baseline. The ideas are generic on purpose: this repository holds no author's own material.
 

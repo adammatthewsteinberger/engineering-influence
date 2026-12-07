@@ -14,17 +14,29 @@ ei book create --kind album "a long drive from the city I grew up in" \
 
 Add `--no-release` to stop after the sheet music, which needs no voice, band or mastering tools.
 
-- `--genre` names a genre profile (`pop`, `indie_folk`, `gospel` and the rest; `EI_GENRE_PROFILES` adds more).
-- `--songs` is 1 to 20, default 10. `--album-minutes` sets the whole album's length. `--explicit` allows explicit lyrics.
-- `--voice` is a voice part, a style or a voice id (`lem_ds25:civet`). It only guides the cast stage today.
-- `--no-release` ends the plan after the sheet music. Without it the run makes the whole album, so the tools below are checked first. Only `ei book create` can start an album with a release: the REST API, MCP, ACP and `ei run create` have no such option yet, so they can start an album only with no release.
+- `--genre` names a genre profile. Twelve ship: `blues`, `country`, `electronic_synthpop`, `gospel`, `hymn`,
+  `indie_folk`, `jazz_standard`, `pop`, `rnb_soul`, `rock`, `singer_songwriter` and `worship_ccm`. `EI_GENRE_PROFILES`
+  names folders of more (`*.toml` files; several folders are separated as in `PATH`), and a profile whose `name` matches a
+  shipped one replaces it.
+- `--songs` is 1 to 20, default 10. `--album-minutes` sets the whole album's length.
+- `--explicit` allows explicit lyrics, but no shipped voice may sing them: see [Voices and licences](#voices-and-licences).
+- `--voice` is a voice part (`tenor`), a style a bank has (`warm`) or a bank id (`lem_ds25`). A `bank:mode` such as
+  `lem_ds25:civet` limits casting to that bank, but the mode is not chosen: the first mode the catalog lists for the bank
+  (`civet` for `lem_ds25`) sings. Anything else stops the cast stage with `VOICEBANK_UNKNOWN`. It only guides the cast stage.
+- `--no-release` ends the plan after the sheet music. Without it the run makes the whole album, so the tools below are
+  checked first.
 - `--profile` is still required, though an album does not use the author's details. The local runtime checks it for every
   kind of book; making it kind-aware is a separate change.
 
+**Only `ei book create` can start an album**, with a release or without one. The REST API, the SDK, MCP, ACP and
+`ei run create` refuse every album brief with `RUN_KIND_UNSUPPORTED`, because the brief has no way to ask for no release.
+
 Before anything is saved, these are checked, so a mistake costs seconds and not a tracklist: the genre exists,
-LilyPond is installed, and at least one voice may sing an album of this kind. A run with a release also checks
-FluidSynth with its SoundFont, DiffSinger and ffmpeg. The brief's language must be English,
-because the lyric rules read the English dictionary.
+LilyPond is installed, and at least one voice may sing an album of this kind (for a release, that needs a person's
+attestation first: see [Voices and licences](#voices-and-licences)). A run with a release also checks FluidSynth with its
+SoundFont, DiffSinger's checkout and Python, and ffmpeg. Two things are not checked up front: a voicebank's files are
+looked for only at the `sing` stage, and the polish programs only at the `polish_vocals` stage, both after the songs are
+written. The brief's language must be English, because the lyric rules read the English dictionary.
 
 ## What it makes
 
@@ -50,6 +62,12 @@ because the lyric rules read the English dictionary.
 The stages from `sing` on have only been tested against fakes and real ffmpeg: no run has yet sung a song with a real
 voicebank, so listen to the first album before you trust it.
 
+**Where the files land.** `ei book create` writes every file the run stored under `<out>/run/`, with the names in the
+table: `<out>/run/sheets/`, `<out>/run/masters/`, `<out>/run/release/` and the rest. The command's last line says the
+finished files are in `<out>/run/book`; for an album that is wrong, and they are under `<out>/run/`. The run itself, its
+stems included, is kept in a SQLite file, `state.db`, in the state folder beside `--out` (`<out>.state` unless
+`--state-dir` names another). Nothing needs S3.
+
 **The band is written by code, not a model.** Each of the genre's instruments is a part, named for its General MIDI family
 (`piano`, `guitar`, `bass`, `synth_pad`): a bass plays the chord's bass note and its fifth, an organ, strings or a pad hold
 the chord, a guitar plays it as an arpeggio, and anything else strikes it on every beat. The drums play the genre's groove
@@ -63,6 +81,13 @@ back and checked: the syllables against a dictionary, the stress against the bea
 voice, the length against the plan. A song that fails is drafted once more with the problems quoted; if it fails again the
 run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 
+## Skills
+
+The album's model stages are `concept`, `tracklist`, `lyrics`, `harmony` and `melody`. Each reads the skill guidance the
+lock that `EI_SKILL_LOCK` names enables for it ([SKILLS.md](SKILLS.md)). The per-song stages (`lyrics`, `harmony` and
+`melody`) do not offer the `read_skill` tool, so a skill imported with `--reference` cannot be read there: import craft
+guidance for them as stage text, with `ei skills import ... --stage lyrics` and the like.
+
 ## The tools you install
 
 The sheet music is engraved by [LilyPond](https://lilypond.org), a separate program. Install it (`brew install lilypond`,
@@ -72,8 +97,11 @@ program and never imports it. Without it the run is refused up front (`ENGRAVER_
 The band is played to sound by [FluidSynth](https://www.fluidsynth.org), also a separate program (LGPL, so also only run,
 never imported), with a General MIDI SoundFont, a file of instrument sounds. Install FluidSynth (`brew install fluid-synth`,
 `apt install fluidsynth`) or set `EI_FLUIDSYNTH` to its path, and set `EI_SOUNDFONT` to a General MIDI `.sf2` file
-(`apt install fluid-soundfont-gm` puts one in `/usr/share/sounds/sf2`; the package bundles none). Without them a run that
-asks for the release is refused up front (`RENDERER_NOT_FOUND`).
+(`apt install fluid-soundfont-gm` puts one in `/usr/share/sounds/sf2`; the package bundles none). With `EI_SOUNDFONT`
+unset, the first of these that exists is used: `/usr/share/sounds/sf2/FluidR3_GM.sf2`,
+`/usr/share/soundfonts/default.sf2`, `/opt/homebrew/share/soundfonts/default.sf2` and
+`/usr/local/share/soundfonts/default.sf2`. Without FluidSynth or a SoundFont a run that asks for the release is refused
+up front (`RENDERER_NOT_FOUND`).
 
 The mix and master are done by [ffmpeg](https://ffmpeg.org), also a separate program (it may be built with GPL options, so it is only run,
 never imported). Install it (`brew install ffmpeg`, `apt install ffmpeg`), install the `audiobook` extra, which bundles one, or
@@ -82,15 +110,21 @@ Without it a run that asks for the release is refused up front (`MASTERING_NOT_C
 
 The vocals are sung by [DiffSinger](https://github.com/openvpi/DiffSinger) (Apache-2.0), run from a checkout of its own
 and a Python environment of its own, and never imported. Set `EI_DIFFSINGER_HOME` to the checkout and
-`EI_DIFFSINGER_PYTHON` to the environment's interpreter. A voicebank is installed by placing its acoustic experiment at
-`<checkout>/checkpoints/<bank id>` and its variance experiment (the model that predicts how long each phone lasts and how
-the pitch moves) at `<checkout>/checkpoints/<bank id>_variance`; that layout is this package's own. `ei voices show <id>`
-says where to get a bank, and the package never downloads one.
-Without them a run that asks for the release is refused up front (`SINGER_NOT_FOUND`).
+`EI_DIFFSINGER_PYTHON` to the environment's interpreter (unset, the first `python3` on `PATH` is used). A voicebank is
+installed by placing its acoustic experiment at `<checkout>/checkpoints/<bank id>` and its variance experiment (the model
+that predicts how long each phone lasts and how the pitch moves) at `<checkout>/checkpoints/<bank id>_variance`; that
+layout is this package's own. `ei voices show <id>` prints the bank's terms page, not a download link: get the bank from
+its maker. The package never downloads one.
+
+Up front, a run that asks for the release checks only that the checkout holds `scripts/infer.py` and that a Python is
+found, and is refused otherwise (`SINGER_NOT_FOUND`). **A voicebank whose files are not in place is found only at the
+`sing` stage**, after the songs are written and paid for, and stops the run there with `SINGER_NOT_FOUND`.
 
 **Singing is the first stage that can cost money.** `EI_RENDER_MICRO_USD_PER_SECOND` (0, a local engine, by default) prices
 each second still to sing. If the songs left do not fit the run's budget, the run stops before the first song is sung and
-waits for your consent to raise the cap, as the video stage does.
+waits for your consent to raise the cap, as the video stage does. Continue it with
+`ei book create --out DIR --resume --approve-spend`. The estimate `ei book create` prints before a run counts only the
+model stages: it does not include singing or polishing.
 
 **The singer's command line is not yet proven.** A song takes two runs of `infer.py`: `variance` (with `--predict dur
 --predict pitch`) fills in the script's lengths and pitch, and `acoustic` (with `--spk <mode>`) sings the result. DiffSinger's
@@ -103,13 +137,24 @@ The programs above (but not DiffSinger or the polish programs) are also in the `
 
 ## Polishing the vocals (optional)
 
-DiffSinger's take is the guide, and it is always kept. A song-generation engine such as ACE-Step may re-render it for realism,
-and its take replaces the guide only if three checks pass: at least 85% of the score's notes are within 50 cents (the median
-pitch of the middle 60% of each note), at most 15% of the lyric's words are heard wrong by a speech recogniser, and the voice
-is within a cosine distance of 0.25 of the guide's (a first guess, to be set by measurement). Otherwise the guide is the
-vocal, and `qc/polish_NN.json` says why. **Losing the polish costs realism, not correctness**, so an engine that fails, or checks that cannot run, never stop a run.
+**DiffSinger's take is the vocal.** No polish engine ships, and none is recommended: [Spike A](research/album-spike-a-vocal-chain.md)
+ran ACE-Step 1.5 cover mode on 10 songs with 3 seeds each, and 0 of 30 tries passed the checks below, so polish was deferred
+([ADR 0021](adr/0021-vocals-are-sung-by-diffsinger-and-polished-only-if-qc-passes.md)). The stage runs only a program you
+name in `EI_VOCAL_POLISH`.
 
-Neither engine ships. You point the package at two programs of your own, each run in a scratch folder, never imported:
+The guide is always kept. A polished take replaces it only if three checks pass: at least 85% of the score's notes are
+within 50 cents (the median pitch of the middle 60% of each note), at most 15% of the lyric's words are heard wrong by a
+speech recogniser, and the voice is within a cosine distance of 0.25 of the guide's. That 0.25 is a first guess, not a
+measured limit: Spike A's covers drifted 0.11 to 0.29 from their guide. Otherwise the guide is the vocal, and
+`qc/polish_NN.json` says why.
+
+**Losing the polish costs realism, not correctness.** A polish program that fails, runs past its time or memory limit,
+or cannot be started, and checks that cannot run on a take, keep the guide, say so in `qc/polish_NN.json`, and the run
+goes on. **A program that is named and not found stops the run** with `VOCAL_TOOL_NOT_FOUND` at the `polish_vocals` stage:
+`EI_VOCAL_POLISH` or `EI_VOCAL_QC` naming a program that is not there, or `EI_VOCAL_POLISH` set without `EI_VOCAL_QC`.
+This is not checked before the run starts, so it is found after the songs are sung.
+
+You point the package at two programs of your own, each run in a scratch folder, never imported:
 
 - `EI_VOCAL_POLISH` is run as `<program> --guide guide.wav --out polished.wav --lyrics lyrics.txt --style <text> --seed <number>`
   and must write `polished.wav`. `lyrics.txt` holds the song's words in lower case, one space apart, without punctuation.
@@ -117,11 +162,15 @@ Neither engine ships. You point the package at two programs of your own, each ru
   `{"step": <seconds between pitch frames>, "hertz": [<pitch of each frame, 0 for none>], "text": "<the words heard>", "voice": [<speaker embedding>]}`.
   It is run on the guide and on the polished take.
 
-Both programs get only an allow-listed environment (`PATH`, `HOME`, `LANG`, `TZ`, `TMP*` and `LC_*`), so a variable such as `HF_HOME`, `CUDA_VISIBLE_DEVICES` or `VIRTUAL_ENV` is dropped; make the program set what it needs itself. A program that runs past its time or memory limit, or cannot be started, is a failed polish, and the guide is kept.
+Both programs, like every tool an album runs (LilyPond, FluidSynth, DiffSinger, ffmpeg), get only an allow-listed
+environment: `PATH`, `HOME`, `LANG`, `TZ`, `TMPDIR`, `TEMP`, `TMP`, `SYSTEMROOT` and `JAVA_HOME`, and any variable whose
+name starts with `LC_`, `TEXMF`, `TEXINPUTS`, `OSFONTDIR`, `TEX4HT`, `LUAINPUTS` or `TTFONTS` (the list is shared with the
+TeX tools, and `shell_escape` is set to `f`). A variable such as `HF_HOME`, `CUDA_VISIBLE_DEVICES` or `VIRTUAL_ENV` is
+dropped; make the program set what it needs itself.
 
 With `EI_VOCAL_POLISH` unset, every song keeps its guide and nothing is spent. Polishing is priced like singing, by
 `EI_RENDER_MICRO_USD_PER_SECOND`, and waits for your consent before the first song if the budget does not cover it. The
-contract is this package's own: the spike that measures ACE-Step against the three limits writes the first programs.
+contract is this package's own.
 
 ## Mixing and mastering
 
@@ -136,8 +185,9 @@ The `master` stage measures the mix (ITU-R BS.1770 integrated loudness, by ffmpe
 reaches **-14 LUFS**, and runs a limiter set 1.5 dB under a **-1 dBTP** true-peak ceiling, at four times the sample rate so that a
 peak between two samples is seen. If the limiter took loudness back and left the master more than 0.3 LU off, the missing
 gain is added once more. It does not compress: it is a gain and a limiter that touches only peaks. The result is a 24-bit
-44.1 kHz stereo WAV. `EI_MASTER_LUFS` and `EI_MASTER_TRUE_PEAK` change the two numbers; -14 LUFS is Spotify's playback
-reference, a convention and not a rule, so missing it only warns.
+44.1 kHz stereo WAV. `EI_MASTER_LUFS` (-30 to -5) and `EI_MASTER_TRUE_PEAK` (-6 to 0) change the two numbers; a value
+outside its range, or not a number, stops with `MASTERING_NOT_CONFIGURED`. -14 LUFS is Spotify's playback reference, a
+convention and not a rule, so missing it only warns.
 
 | The gate | Stops the run | Only warns |
 |---|---|---|
@@ -162,10 +212,12 @@ The `package` stage makes what a distributor asks for, from the masters, and lis
   want to replace it with your own art.
 - **`metadata.json`.** The album and each track: title, genre, explicit flag, length, voice. **The UPC, the ISRC of every
   track and the ISWC are `null`**: a distributor or a registry gives you those, and the package does not make them up.
+  The artist, the label and the release date are `null` too, for you to fill in.
 - **`ai_disclosure.json`.** The lyrics, music, vocals and artwork are recorded as AI-generated and the mixing and
   mastering as automated, with the voice credits the voicebank licences require, and `human_listen_through` is `false`:
   no person has heard it. Distributors ask for this (Spotify and DistroKid ask for AI disclosure; their policies are
-  moving), so say it when you upload.
+  moving), so say it when you upload. **The artwork is recorded as `ai_generated` although the gradient cover is drawn
+  by code, not by a model**: correct that when you upload, or replace the cover with your own art.
 - **`manifest.json`.** Written last, so an album with a manifest is complete. It records the package version, the versions of
   ffmpeg, LilyPond and FluidSynth (`unknown` for one it could not ask), the SHA-256 of every master, every file in
   `release/` and every record in `qc/`, and the records themselves. `uploaded` is `false` and stays so.
@@ -213,11 +265,73 @@ for you to run, on a machine with a GPU, and the package has never run them.
 ## Voices and licences
 
 The package carries a catalog of what each voicebank's licence allows. It never downloads or bundles a voicebank. The cast
-stage picks only voices whose terms allow the use, and fails closed with `VOICEBANK_LICENSE_UNVERIFIED` or
-`NO_ELIGIBLE_VOICE` when none does. `ei voices list` shows them.
+stage picks only voices whose terms allow the use, and fails closed with `VOICEBANK_LICENSE_UNVERIFIED` (something a person
+can attest is missing) or `NO_ELIGIBLE_VOICE` (the terms rule it out) when none does. `ei voices list` shows them. Four
+banks ship, all `free` for commercial use, with ten voices between them (a voice is `bank:mode`):
+
+| Bank | Part | Voices (modes) | Vocoder output | Religious | Political | Explicit |
+|---|---|---|---|---|---|---|
+| `lem_ds25` | baritone | `civet`, `phascogale`, `quoll` | `yes` | `allowed` | `allowed` | `unstated` |
+| `hoshino_hanami_v1` | mezzo | `root`, `fragrance`, `nectar` | `unstated` | `no_proselytizing` | `banned` | `unstated` |
+| `leona_ds_beta` | mezzo | `core`, `catnip`, `catnap` | `unstated` | `no_proselytizing` | `banned` | `unstated` |
+| `chiaki_v1_7` | mezzo | `default` | `unstated` | `unstated` | `unstated` | `unstated` |
+
+**None of the four may sing a release until a person records an attestation.** The catalog holds no hash of any terms
+page (`terms_sha256` is empty), so every bank needs a `terms_review` attestation: you read the live terms page and say so.
+A bank whose vocoder output is `unstated` (all but `lem_ds25`) also needs a `vocoder` attestation. A `paid_license` or
+`permission` bank (none ships; a voice you train is one) also needs a `license` attestation. An attestation dated before
+the catalog's `terms_retrieved`, or a `terms_review` made against another hash, does not count, so a changed catalog entry
+needs a new review. Spike A found that the Lotte V banks also sing with the OpenVPI vocoder, whose output may be used
+commercially, but the catalog still records their bundled vocoder, so the `vocoder` attestation is still needed.
+
+Attestations are kept in the file `EI_VOICES_ATTESTATIONS` names. Without it `ei voices attest` refuses
+(`VOICEBANK_INVALID`) and a run sees no attestation. `--by` is required and kept with the record.
+
+```
+export EI_VOICES_ATTESTATIONS=~/ei-attestations.toml
+ei voices list
+ei voices show lem_ds25
+ei voices attest lem_ds25 terms_review --by "Your Name"
+ei voices attest chiaki_v1_7 terms_review --by "Your Name"
+ei voices attest chiaki_v1_7 vocoder --by "Your Name"
+```
+
+`ei voices` has four commands: `list`, `show`, `attest` and `train`. It exits 0, or 2 when a bank or corpus is unknown or
+an attestation cannot be kept. An attestation records only that a person checked; read the terms yourself first.
+
+**A run with `--no-release` needs no attestation**: the licence checks apply only to a release. The content checks apply
+to every run, and a flag the run needs must be `allowed` (`unstated` counts as no):
+
+- **Religious.** The genres `gospel`, `hymn` and `worship_ccm`, or a concept the model marks religious, can be sung only by
+  a bank whose religious terms are `allowed`. Of the shipped banks that is `lem_ds25` alone.
+- **Political.** A concept the model marks political can be sung only by `lem_ds25` among the shipped banks. This is
+  checked at the cast stage, after the concept is written.
+- **Explicit.** No shipped bank allows explicit songs, and the check runs before the run is saved, with `--no-release`
+  too. An album with `--explicit` needs a bank of your own, in a folder `EI_VOICE_CATALOGS` names, with
+  `explicit = "allowed"` (and, for a release, its attestations).
 
 ## What the output is
 
 The sheet music is a lead sheet: chord names above one melody line, with the words under it. The PDF is engraved fresh
 each run and is not byte for byte the same twice; the stored copy is the first one made. The songs are written by a model,
 so treat the result as a draft for a person to review, not as a finished work.
+
+## Decisions and research
+
+The decisions behind the album kind, each with a dated note where what shipped differs:
+
+- [ADR 0019](adr/0019-an-album-is-a-work-kind-written-score-first.md): an album is a work kind, written score-first.
+- [ADR 0020](adr/0020-gpl-tools-run-as-subprocesses-and-cmudict-data-is-vendored.md): GPL tools run as separate programs, and the CMUdict data is vendored.
+- [ADR 0021](adr/0021-vocals-are-sung-by-diffsinger-and-polished-only-if-qc-passes.md): vocals are sung by DiffSinger and polished only if the checks pass.
+- [ADR 0022](adr/0022-voices-come-from-a-license-checked-registry-and-casting-fails-closed.md): voices come from a licence-checked registry, and casting fails closed.
+
+The research they rest on:
+
+- [Lyric prosody, stress and rhyme](research/album-prosody-and-rhyme.md)
+- [Spike 0: can a language model write checkable melodies?](research/album-spike-0-llm-melody.md)
+- [Spike A: the vocal chain](research/album-spike-a-vocal-chain.md)
+- [Spike B: which engraver draws the lead sheet?](research/album-spike-b-engraving.md)
+- [Singing voicebank licences](research/singing-voicebank-licences.md)
+- [Vocal ranges, tessitura and singability](research/vocal-ranges.md)
+- [Mastering and release hygiene for streaming](research/mastering-for-streaming.md)
+- [Licences of the audio and notation tools](research/gpl-tool-licences.md)

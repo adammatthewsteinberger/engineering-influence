@@ -1,8 +1,9 @@
 # Research: web search and methodology skills
 
 **BLUF:** The research stage gives the model two tools: `web_search` and `fetch_url`. It is told to state a fact
-only if a page it read says it, and never to invent a source. That is an instruction, not a check: nothing yet
-compares a chapter with its sources. It needs a search provider: a SearXNG you run (free, and one ships in
+only if a page it read says it, and never to invent a source. That is an instruction, not a check. The check comes
+later, in the `fact_check` stage (ADR 0013): it searches for each chapter's claims itself, and keeps a claim only when
+a quotation of it is found word for word in a page the code fetched. Both stages need a search provider: a SearXNG you run (free, and one ships in
 `examples/searxng/`) or a Brave Search key. `ei doctor --search` sends one real query to each and tells you which
 answer.
 
@@ -26,12 +27,15 @@ The research stage of a non-fiction run reads the brief, the positioning and any
 >
 > **Daniel:** And the page itself could be nonsense.
 >
-> **Professor Feynman:** It could. And notice what I said: told, not forced. A librarian can check your bag at
-> the door; nothing here checks the notes against the pages. That is the limit, and it is why a person still reads
-> the book. A claim checker that compares a sentence with the page it cites is built (ADR 0013): it accepts only a quotation the code found on that page.
+> **Professor Feynman:** It could. And notice what I said: told, not forced. At this stage nothing checks the notes
+> against the pages. The librarian checks your bag at the door later: after the chapters are written, the
+> `fact_check` stage searches for each claim itself and keeps it only if it finds the claim's quotation on a page
+> it fetched. The limit is that a quotation on a page is not proof the page is right, which is why a person still
+> reads the book.
 >
-> **Daniel:** So the model has real pages in front of it and firm instructions, the checking is still mine, and
-> I should confirm a search works before the run with `ei doctor --search`.
+> **Daniel:** So the model has real pages in front of it and firm instructions, a later stage checks the claims
+> against pages, the judging is still mine, and I should confirm a search works before the run with
+> `ei doctor --search`.
 
 ## 1. A search that answers
 
@@ -107,5 +111,6 @@ itself has only been run against local servers written for the tests (the adapte
 ## What is not built
 
 - A fact tracker across chapters (the research notes list "Not found" claims for a person to source).
-- Search for any stage but research. The metadata stage could look for comparable titles; that is a separate decision.
+- Search for any stage but `research` and `fact_check`. The metadata stage could look for comparable titles; that is a
+  separate decision.
 - Any check of how good a methodology skill makes the notes.

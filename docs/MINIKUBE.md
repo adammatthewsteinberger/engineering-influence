@@ -1,11 +1,13 @@
 # Running the stack on minikube
 
 This runs the API, the worker, the schema migration, Postgres, RabbitMQ and SeaweedFS on a local minikube cluster, with
-the image built on your machine. Nothing leaves the machine.
+the image built on your machine, together with a dev-mode OpenBao for the secrets and Prometheus, Grafana, Loki, Alloy
+and Tempo for metrics, logs and traces. Nothing leaves the machine.
 
 ## Prerequisites
 
-Docker, minikube, kubectl and Helm. Start a cluster with enough memory for the five pods:
+Docker, minikube, kubectl and Helm. `up.sh` runs eleven pods (the API, the worker, Postgres, RabbitMQ, SeaweedFS, OpenBao,
+Prometheus, Grafana, Loki, Alloy and Tempo) plus the migration and bucket Jobs. Start a cluster with enough memory for them:
 
 ```bash
 minikube start --driver=docker --cpus=4 --memory=6144
@@ -23,8 +25,11 @@ helm install external-secrets external-secrets/external-secrets --version 2.15.0
 
 ## Admission policies (optional, Kyverno)
 
-Kyverno, installed cluster-wide, refuses pods in the labelled namespaces that run as root or are privileged, and reports
-containers without a memory limit. `deploy/kyverno/policies.yaml` holds them; `up.sh` applies them when Kyverno is present.
+Kyverno, installed cluster-wide, refuses pods in the labelled namespaces that run as root or are privileged, and app pods
+(the API, the worker and the migration) with a container that has no memory limit. It also reports, without refusing,
+any other container without a memory limit and any app image the release workflow did not sign (see
+[DEPLOYMENT.md](DEPLOYMENT.md#signed-images-and-admission-policies)). The local image built below is unsigned, so it is
+reported, not refused. `deploy/kyverno/policies.yaml` holds the policies; `up.sh` applies them when Kyverno is present.
 
 ```bash
 helm repo add kyverno https://kyverno.github.io/kyverno/
@@ -72,6 +77,18 @@ The values themselves are in OpenBao's `secret/ei` path; OpenBao runs in dev mod
 its contents do not survive a restart. Production runs its own OpenBao with storage and unsealing.
 
 Remove the whole stack, its data included, with `sh deploy/minikube/down.sh`.
+
+**Runs need a stage executor that works in the pod.** `up.sh` does not set `EI_STAGE_EXECUTOR`, so the worker uses its
+default, `local`, a model at `127.0.0.1`, which inside the pod is the pod itself, and a run fails when its first stage
+calls the model. To try runs with no model, set the deterministic placeholder (it writes each stage from the brief at no
+cost), or set `config.EI_LOCAL_URL` and `config.EI_SEARXNG_URL` to a model and a search the pod can reach:
+
+```bash
+helm upgrade ei deploy/helm/engineering-influence -n ei --reuse-values --set config.EI_STAGE_EXECUTOR=deterministic
+```
+
+An album never reaches the worker: the API refuses every album brief (`RUN_KIND_UNSUPPORTED`), and only `ei book create`
+starts one, in its own process.
 
 ## Metrics and dashboards
 

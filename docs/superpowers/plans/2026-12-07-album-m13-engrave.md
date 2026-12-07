@@ -1,5 +1,7 @@
 # Album Kind, M13 Engrave Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** The `engrave` stage runs: every stored `score/song_NN.json` becomes a LilyPond lead sheet, a PDF and an SVG preview, and the PDFs are bound into one songbook. An album run can now be created (with `--no-release`), so it runs from the idea to the sheet music.

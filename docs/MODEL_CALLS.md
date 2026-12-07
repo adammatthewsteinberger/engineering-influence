@@ -60,6 +60,9 @@ whether it is `complete`, the `issues` if it is not, and what it cost.
   what to do (a later stage can step down a `DegradeLadder`, or the run records the section as missing).
 - **Both issues are blocking**, so `--strict-release` refuses a book with a cut-off or missing section.
   An autonomous run still finishes and says what is wrong.
+- **An album's song stages do not carry on.** `lyrics`, `harmony` and `melody` ask once per song, and an answer
+  that comes back incomplete or empty after `AskModel`'s attempts stops the run with `STAGE_ANSWER_UNUSABLE`
+  (`song N: the model's answer is incomplete or empty`), because a song cannot be built from half an answer.
 - **A resumed run does not pay twice.** Before any live call, `AskModel` looks for a complete answer at
   every output cap it could have reached, so a run that already has its answer replays it for nothing,
   without re-paying the cut-off attempts that led to it. An incomplete answer is never replayed: a resume
@@ -121,7 +124,9 @@ the next request carries.
 ### The tools that exist
 
 The runtime registers `web_search` and `fetch_url` (model-backed runs only), and only the research stage
-names them. A run given a tool lock (`EI_TOOL_LOCK`) also registers the tools of each locked MCP server as
+names them. A run given a skill lock (`EI_SKILL_LOCK`) also registers the read-only `read_skill`, and a stage is
+offered it only when a skill with reference sections is enabled for that stage ([SKILLS.md](SKILLS.md)). An album's
+song calls (`lyrics`, `harmony`, `melody`) offer no tools at all, not even `read_skill`. A run given a tool lock (`EI_TOOL_LOCK`) also registers the tools of each locked MCP server as
 `<server>__<tool>`, and a stage is offered one only if the lock grants it that stage ([TOOL_LOCK.md](TOOL_LOCK.md#in-a-run)).
 
 - **`web_search`** lists titles and links, best first, with no page text (a hit carries no snippet), so

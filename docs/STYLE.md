@@ -2,8 +2,8 @@
 
 **BLUF:** Every teaching page here has three layers, in this order: the bottom line up front, a short scene in
 which Professor Feynman teaches his student Daniel the one idea the page turns on, and then the exact reference.
-A test (`tests/unit/test_docs_match_code.py`) fails a page that breaks the pattern, a link that goes nowhere, or
-a command the code does not have.
+A test (`tests/unit/test_docs_match_code.py`) fails a page that breaks the pattern, a link that goes nowhere, and a
+reference that leaves out a command, flag, MCP tool or setting the code has.
 
 ## The three layers
 
@@ -43,8 +43,10 @@ to, the physicist Richard Feynman.
 ## Rules for every page
 
 - **True to the code.** Say what is built, what is built and unproven, and what is not built. Never round up.
-- **Commands are copied from a run**, not from memory, and the command tree and the environment variables are
-  checked against the code by the test.
+- **Commands are copied from a run**, not from memory. The test checks the reference against the code in part:
+  `docs/INTERACTIONS.md` must show every command, flag and MCP tool the code has, and the index in
+  `docs/CONFIGURATION.md` must list every `EI_*` variable the code reads and none that nothing reads. It does not
+  fail a page that names a command the code does not have, so check that by hand.
 - **Scannable.** Short paragraphs, a table where there are three or more of the same kind of thing, a code block
   for anything to be typed.
 - **A hook, not hype.** The first line may be punchy. It may not claim anything the code does not do.
@@ -56,7 +58,14 @@ Some pages are read under pressure, or by a program, or as a record of a decisio
 helps and no scene:
 
 - `docs/adr/`, `CHANGELOG.md` and `changelog.d/`: decisions and history
-- `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, `LICENSE` and [THREAT_MODEL.md](THREAT_MODEL.md)
-- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt` and `llms-full.txt`: read by models, which do best with
-  direct instructions
+- `SECURITY.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md` and [THREAT_MODEL.md](THREAT_MODEL.md)
+- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `llms.txt`, `llms-full.txt` and the Claude Code skill
+  (`examples/claude-code/engineering-influence/SKILL.md`): read by models, which do best with direct instructions
+- the documentation index ([README.md](README.md)), [DEPLOYMENT.md](DEPLOYMENT.md), [MINIKUBE.md](MINIKUBE.md) and
+  [TEST_PERFORMANCE.md](TEST_PERFORMANCE.md): reference and operations pages
+- [AUDIOBOOKS.md](AUDIOBOOKS.md), [SCREENPLAYS.md](SCREENPLAYS.md), [ALBUMS.md](ALBUMS.md) and
+  [WEBHOOKS.md](WEBHOOKS.md): reference pages for one feature each
+- the SDK's own README (`packages/engineering-influence-sdk/README.md`)
 - this page
+
+The list the test reads is `PLAIN` in `tests/unit/test_docs_match_code.py`; a page there must carry no scene.

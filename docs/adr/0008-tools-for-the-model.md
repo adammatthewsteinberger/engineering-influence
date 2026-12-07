@@ -1,6 +1,7 @@
 # ADR 0008: The model gets tools, each stage gets only the ones it names
 
-Status: accepted. The open question on the sandbox for stdio MCP servers is still open (`THREAT_MODEL.md`, gap 6).
+Status: accepted. The open question on the sandbox for stdio MCP servers was answered on 2026-11-27 (#248); see the
+amendment of 2026-12-07 at the end.
 
 ## Context
 
@@ -298,3 +299,15 @@ Recorded on 2026-11-22 while building the second part of slice 6 ([PLUGINS.md](.
   conservative result of a changed tool list.
 - Not decided here: giving a run a resource as an *input* (a person's choice at the start of a run), and MCP prompts and OAuth.
 
+## Amendment of 2026-12-07: stdio servers run in a native sandbox, or not at all
+
+Recorded on 2026-12-07; the change shipped on 2026-11-27 (#248). It answers the first open question and replaces the
+slice 4b line "It is not sandboxed".
+
+- **A locked stdio server runs inside this system's native sandbox**: `sandbox-exec` on macOS, bubblewrap (`bwrap`) on
+  Linux, found on the path (`McpServerSandbox` in `infrastructure/tools/`). The sandbox denies the network, lets the
+  server write only in its own working directory, and hides the home directory except for the folders its interpreter
+  and its files live in. The details are in [TOOL_LOCK.md](../TOOL_LOCK.md).
+- **It fails closed.** Where neither program is found, the server is refused with `SANDBOX_UNAVAILABLE` and not
+  started unconfined.
+- The environment allow-list, the throwaway home and the time, memory and disk limits of slice 4b still apply inside it.

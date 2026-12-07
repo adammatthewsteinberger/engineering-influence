@@ -1,5 +1,7 @@
 # Album Kind, M4 Lyric Parser and Checker Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** Read the lyrics a model writes and check them with rules and the dictionary, so M11's `lyrics` stage can redraft once with findings.

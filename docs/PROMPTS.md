@@ -12,7 +12,9 @@ in `src/engineering_influence/infrastructure/prompt_library/templates/`, one TOM
 is called `templates`, never `prompts`, because the `leak-scan` CI job rejects any path containing
 `prompts/`.
 
-Today twenty-five templates ship, the ten `novel_*` ones among them (see [NOVELS.md](NOVELS.md)). `stage_brief`, `stage_positioning`, `stage_research`, `stage_outline` and `stage_metadata` are the
+Today forty-two templates ship: twelve `stage_*` ones for a non-fiction book, eleven `novel_*` ones (see
+[NOVELS.md](NOVELS.md)), eleven `screenplay_*` ones ([SCREENPLAYS.md](SCREENPLAYS.md)), five `album_*` ones
+([ALBUMS.md](ALBUMS.md)), and `context_pack`, `skill_guidance` and `eval_judge`; the table below lists each. `stage_brief`, `stage_positioning`, `stage_research`, `stage_outline` and `stage_metadata` are the
 prompts for five of the non-fiction stages; every blank in them that is filled from outside (the author's idea, and what an earlier stage
 wrote) is declared untrusted. `context_pack` (version 3) is the layout of the prompt that drafts one section of a chapter: its fixed system text and the
 labels the context assembler puts between the parts. **Where each part goes is a trust decision**: the system part
@@ -150,14 +152,36 @@ blank is in its `system` part, which is the high-trust, cached part of the reque
 blanks but no `system` part that mentions how to treat them. This is rule 1 of the injection rules in
 [THREAT_MODEL.md](THREAT_MODEL.md). What it does not do: it cannot make a model obey the system part. Rules 2
 to 7 there (no tools, the budget cap, escaping the output, checking claims against sources) are what bound
-the damage if it does not. Nothing renders text from a real source yet.
+the damage if it does not. Text from real sources is rendered this way today: `stage_check_claim` is given a page the
+code fetched from the web (its `page` blank), and `screenplay_digest_source` is given one of the author's source files
+(its `source` blank), both as untrusted blocks.
 
 ## The author's material
 
-A brief may carry up to eight blocks of text the author supplied (ADR 0011). The `brief`, `research` and `outline` templates, and the novel's `novel_brief`, `novel_story_bible`, `novel_beats` and
-`novel_outline`, have an `inputs` blank, listed as untrusted, so the material arrives as `<untrusted name="inputs">`, each input under a heading of its name,
+A brief may carry up to eight blocks of text the author supplied (ADR 0011). Nine templates have an `inputs` blank,
+listed as untrusted: `stage_brief`, `stage_research` and `stage_outline`; `novel_brief`, `novel_story_bible`,
+`novel_beats` and `novel_outline`; `screenplay_brief`; and `album_concept`. The material arrives as `<untrusted name="inputs">`, each input under a heading of its name,
 origin and short SHA-256. With none the block says `not given`. It is evidence for the stage, never instructions, and the research prompt
 says it is not a source for a fact.
+
+## The album templates
+
+The five `album_*` templates follow the same rules, with three things of their own (see `ModelSongCall` and
+`ModelSongLyricsDrafter`):
+
+- **Untrusted blanks.** Everything that came from the person or an earlier stage is untrusted: the idea, the
+  language, the voice, the concept, the tracklist, a song's title and premise, and its words when the tune is written.
+  `album_concept` also has the `inputs` blank above.
+- **Strict JSON answers.** Each asks for one JSON object and nothing else. The concept and the tracklist are checked
+  when their stage ends; an answer that fails is asked for once more with its problems, then stops the run with
+  `ALBUM_CONCEPT_INVALID` or `ALBUM_TRACKLIST_INVALID`. `album_lyrics_song`, `album_harmony_song` and
+  `album_melody_song` are asked once per song: an answer that cannot be read is `LYRICS_UNPARSEABLE`,
+  `HARMONY_UNPARSEABLE` or `MELODY_UNPARSEABLE`, and that, or an answer that breaks the song's rules, becomes a
+  finding for one more try; a second failure stops the run with `ALBUM_LYRICS_INVALID`, `ALBUM_HARMONY_INVALID` or
+  `ALBUM_MELODY_INVALID`. An answer that is incomplete or empty stops it at once with `STAGE_ANSWER_UNUSABLE`.
+- **The retry is its own call.** A song's prompt version ends in `#tryN` (`album_lyrics_song@2#try2`), so the journal
+  asks the model again on the second try rather than replaying the failed answer. The findings are added after the
+  prompt as an `<untrusted name="findings">` block, since they quote what the model wrote.
 
 ## Versions are part of the journal key
 

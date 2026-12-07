@@ -1,7 +1,9 @@
 # engineering-influence: everything an agent needs to drive it
 
-engineering-influence writes a complete book (non-fiction or a novel) with nobody in the loop and produces a
-package for Amazon KDP: interior PDF, EPUB, covers, listing and a quality report. A person reviews and uploads.
+engineering-influence turns an idea into a finished work with nobody in the loop: a book (non-fiction or a novel)
+packaged for Amazon KDP (interior PDF, EPUB, covers, listing and a quality report) with an audiobook by default; a
+screenplay adapted from the author's source files; or an album with lyrics, a score and sheet music and, with the
+music programs installed, mastered audio and a release package. A person reviews and uploads; nothing is uploaded.
 This file is for an AI agent that has a shell. It is plain instructions with no narrative. The human-facing
 pages are indexed in llms.txt.
 
@@ -22,8 +24,10 @@ trouble. Do not start a run while a check fails.
 
 ## Write a book
 
-Ask the user for: the idea; the kind (`nonfiction` or `novel`); the path to their author profile (TOML with
-`author`, `publisher`, `edition`, `author_bio`); a budget in dollars. Never write an author profile yourself.
+Ask the user for: the idea; the kind (`nonfiction`, `novel`, `screenplay` or `album`); the path to their author
+profile (TOML with `author`, `publisher`, `edition`, `author_bio`); a budget in dollars. Never write an author profile
+yourself. A screenplay also needs `--source DIR`, the user's folder of `.md` or `.txt` files it adapts. An album also
+needs `--genre` (see "Make an album" below).
 
     ei book create --kind KIND "IDEA" --budget-usd N --out ./BOOK --profile PROFILE > ./BOOK.log 2>&1
 
@@ -32,15 +36,39 @@ required even with the free local model, where it is only a cap.
 
 Optional flags: `--title TEXT`, `--audience TEXT`, `--target-words N`, `--trim-size 5x8|5.5x8.5|6x9`,
 `--strict-release` (needs a `[pricing]` table in the profile), `--state-dir DIR` (default `OUT.state`),
-`--ignore-estimate` (start even when the budget is below the estimate; only with the user's agreement).
+`--ignore-estimate` (start even when the budget is below the estimate; only with the user's agreement),
+`--no-audiobook` (skip the audiobook a finished book gets by default), `--mode audiobook` (narrate a finished
+manuscript given with `--source`, one chapter per file), `--source DIR`, `--bible DIR` (a screenplay's bible cards),
+`--stop-after STAGE` (stop after this stage), `--previous-lock FILE` and `--previous-script FILE` (a screenplay's
+earlier lock and script), `--revision N`, `--revision-date YYYY-MM-DD`, `--no-keep-awake` (do not hold the computer
+awake).
+
+## Make an album
+
+    ei book create --kind album "IDEA" --genre pop --budget-usd 5 --out ./ALBUM --profile PROFILE > ./ALBUM.log 2>&1
+
+Album flags: `--genre NAME` (required; `pop`, `indie_folk`, `gospel` and the rest), `--songs N` (1 to 20, default 10),
+`--voice BANK[:MODE]`, `--album-minutes N`, `--explicit`, `--no-release` (stop after the sheet music).
+
+- With `--no-release` the run needs LilyPond and stops at the sheet music.
+- Without it the run makes the whole album and also needs FluidSynth with a SoundFont (`EI_SOUNDFONT`), DiffSinger
+  (`EI_DIFFSINGER_HOME`) with a voicebank the user installed and attested, and ffmpeg. The installer adds none of
+  these, and `ei doctor --ready` checks none of them. `ei voices list` shows which voices may sing a released album.
+- Before anything is spent the run checks the genre, the programs it needs and a voice that may sing; a failure
+  exits 2.
+- Only `ei book create` can start an album. The REST API, the SDK, MCP `create_run`, ACP and `ei run create` refuse
+  an album brief with `RUN_KIND_UNSUPPORTED`.
 
 ## Exit codes of `ei book create`
 
-    0  the book is written. Files: ./BOOK/run/book/  Report: ./BOOK/run/quality-report.json
+    0  the work is written. Files: ./BOOK/run/book/  Report: ./BOOK/run/quality-report.json
+       For an album the files are in ./ALBUM/run/sheets/ and ./ALBUM/run/release/: ignore the run/book path the
+       last line names.
     1  the run failed, or an extra is missing. A failed run is final: --resume does not retry it. What it made
        is still in ./BOOK/. Read the `issue:` lines.
     2  it could not start: a missing idea, kind, budget or profile; a bad profile; a state folder that
-       already exists without --resume; no run to resume; a budget below the estimate.
+       already exists without --resume; no run to resume; a budget below the estimate; for an album, an unknown
+       genre, a missing music program, or no voice that may sing it.
     3  it stopped to ask for more budget. Nothing is lost and nothing more is spent.
 
 On 3, ask the user. Only if they agree:
@@ -68,8 +96,20 @@ files with checksums, and a `spend` block.
     BOOK/run/book/listing.md                   title, subtitle, description, keywords
     BOOK/run/book/MANIFEST.json                the bundle's contents and checksums
     BOOK/run/quality-report.json               the result
+    BOOK/run/audiobook/chapters/NN-title.mp3   the audiobook, one MP3 per chapter, when the narrator is installed
+    BOOK/run/audiobook/retail-sample.mp3       the retail sample
+    BOOK/run/audiobook/<title>.m4b             the whole audiobook, made only when every chapter was narrated
     BOOK/src/chapter_NN.md, BOOK/books/*.toml  the manuscript and its settings
     BOOK.state/                                the run's memory, read by --resume; leave it alone
+
+For an album:
+
+    ALBUM/run/sheets/song_NN.pdf               each song's sheet music (also .ly and .svg)
+    ALBUM/run/sheets/songbook.pdf              every song bound in tracklist order
+    ALBUM/run/release/cover.jpg                the cover (not made with --no-release)
+    ALBUM/run/release/audio/song_NN.flac       each master as FLAC, and song_NN_16bit.wav
+    ALBUM/run/release/preview/song_NN.mp3      a 30-second preview
+    ALBUM/run/release/metadata.json, ai_disclosure.json, manifest.json   the release papers
 
 ## Rules
 
@@ -88,6 +128,10 @@ files with checksums, and a `spend` block.
     ei run grant RUN_ID [--micro-usd N], ei run deny RUN_ID    book runs on a running stack
     ei serve api|worker|mcp, ei db upgrade, ei acp             the stack's processes
     ei tools …, ei skills …, ei plugins …                     tool servers, skills and plugin bundles
+    ei voices list|show|attest|train                          which voices may sing an album; attest only what the
+                                                              user says they did
+    ei evaluate --out DIR --budget-usd N --judge-budget-usd N  spends real money; only when the user asks
+    ei pipeline start --slug S --title T --postulate P         validates a project and prints it; plans only, queues nothing
 
 ## With a running stack: MCP
 
@@ -97,7 +141,7 @@ files with checksums, and a `spend` block.
     claude mcp add engineering-influence --env EI_DATABASE_URL=... --env EI_RABBITMQ_URL=... -- ei serve mcp
 
 Tools: `create_run` (a brief: `{"schema_version": 1, "kind": "nonfiction", "idea": "...",
-"budget_micro_usd": 5000000}`), `get_run`, `list_runs`, `resume_run`, `cancel_run`, `read_artifact` (files up
+"budget_micro_usd": 5000000}`; an album brief is refused), `get_run`, `list_runs`, `resume_run`, `cancel_run`, `read_artifact` (files up
 to 1 MiB), `start_pipeline` (the older stage pipeline), and `grant_run` and `deny_run` only when the operator
 set `EI_MCP_ALLOW_SPEND`. A run started over MCP may be given at most `EI_MCP_MAX_RUN_BUDGET_MICRO_USD`
 (5,000,000 by default). Nothing is pushed: poll `get_run`.

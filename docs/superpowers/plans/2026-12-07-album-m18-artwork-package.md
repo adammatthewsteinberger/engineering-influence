@@ -1,5 +1,7 @@
 # Album Kind, M18 Artwork and Package Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** The `artwork` stage paints the album's cover. The `package` stage encodes every master for a distributor, writes the papers (metadata, AI disclosure) and, last, a manifest. The release gate opens: `ei book create --kind album` without `--no-release` makes a whole album. The package uploads nothing.

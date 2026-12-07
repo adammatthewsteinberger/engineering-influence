@@ -1,5 +1,7 @@
 # Plan: Album kind — idea → lyrics → score → sheet music → sung, mastered album
 
+Status: historical design, 2026-12-06. What shipped differs; [docs/ALBUMS.md](../../ALBUMS.md) and ADRs 0019 to 0022 are current. Not built: `ei voices install` and `ei voices add` (the commands are `list`, `show`, `attest` and `train`), `ei doctor --music`, `examples/album/`, `runtime/music_tool_selector.py`, the `music` extra, a Verovio preview (LilyPond draws the SVG), `scripts/music/`, `EI_SINGER`, `EI_VOICES_DIR`, `EI_ACESTEP_HOME`, `EI_ACESTEP_PYTHON`, `EI_VOCAL_QC_PYTHON`, `EI_RENDER_MAX_SECONDS`, `lyric_tells.toml`, the paid catalog entries, the S3 or file store requirement (an album is kept in the local SQLite state file), a git commit in the manifest, and starting an album from the REST API, MCP, ACP or `ei run create` (only `ei book create` can). ACE-Step polish was deferred by Spike A.
+
 ## Context
 
 The user wants `ei` to take a single album idea and produce a complete, Spotify-release-ready album:
