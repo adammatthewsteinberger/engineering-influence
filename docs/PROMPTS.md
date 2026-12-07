@@ -1,6 +1,6 @@
 # Prompts
 
-**BLUF:** The prompts are code: forty-one versioned TOML templates, generic, with no author's voice in them. Change
+**BLUF:** The prompts are code: forty-two versioned TOML templates, generic, with no author's voice in them. Change
 one word and its version must go up, which a locked test enforces. Every blank that takes free text from outside
 (your idea, a web page, an earlier stage's output) is declared untrusted and reaches the model fenced off as data,
 never as instructions. The exceptions are checked numbers and levels, and the skills a person installed, which are
@@ -94,7 +94,7 @@ its shape (`BookMetadata`). Em and en dashes in it are rewritten before it is re
 | `album_concept` | 2 | Writes the concept of an album from its idea: the arc, themes, sound palette, sequencing and whether it touches religion or politics (a JSON object) |
 | `album_harmony_song` | 1 | Writes the chords of one song of an album from its plan and its words: the whole form bar by bar, in the song's key, with a cadence at the end of each section (a JSON object) |
 | `album_lyrics_song` | 2 | Writes the words of one song of an album from its plan: the sung sections in order, with syllable breaks, a title in the chorus and rhymes the dictionary can check (a JSON object) |
-| `album_melody_song` | 1 | Writes the tune of one song of an album from its words and chords: one note for each syllable, stress on the strong beats, inside the cast voice's range (a JSON object) |
+| `album_melody_song` | 2 | Writes the tune of one song of an album from its words and chords: one note for each syllable, stress on the strong beats, inside the cast voice's range (a JSON object) |
 | `album_tracklist` | 2 | Plans every song of an album from its concept: title, premise, form, key, tempo, meter, length, arousal and the voice it asks for (a JSON object) |
 | `screenplay_anchors` | 5 | Writes the anchors of a screenplay: spine, opening and closing images, All Is Lost, what can and cannot be lost, and the structural mode |
 | `screenplay_audit` | 1 | Audits a novel for its screenplay: a verdict on each source file, how each character is internalized, the source each beat comes from, and what the film adds |

@@ -385,3 +385,13 @@ def test_one_spend_guard_serves_every_song_and_repair(
     go(drafter, stocked(3), real_pronunciations, make_bank, check=Check((), ("x",)))
     assert len(GUARDS) == 1 and len(drafter.asked) == 4
     assert len({id(g) for g in drafter.guards}) == 1
+
+
+def test_a_sheet_left_by_a_run_that_stopped_before_the_score_is_kept_not_rewritten(
+    real_pronunciations: PronunciationsInterface, make_bank: Callable[..., Voicebank]
+) -> None:
+    store = stocked(1)
+    store.put("run-1", "score/song_01.musicxml", b"<older sheet/>")
+    go(Drafter(tune()), store, real_pronunciations, make_bank, run_for(brief(songs=1)))
+    assert store.get("run-1", "score/song_01.musicxml") == b"<older sheet/>"
+    assert "score/song_01.json" in store.names("run-1")

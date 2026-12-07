@@ -12,6 +12,7 @@ from engineering_influence.models.music.lyric_sheet import LyricSheet
 from engineering_influence.models.music.song_plan import SongPlan
 from engineering_influence.models.music.voice_profile import VoiceProfile
 from engineering_influence.services.form_checker import FormChecker
+from engineering_influence.services.interfaces.metric_grid_interface import MetricGridInterface
 from engineering_influence.services.interfaces.model_song_call_interface import (
     ModelSongCallInterface,
 )
@@ -29,13 +30,16 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
 
     TEMPLATE: ClassVar[str] = "album_melody_song"
     STAGE: ClassVar[str] = "melody"
-    MAX_OUTPUT_TOKENS: ClassVar[int] = 12_000
+    MAX_OUTPUT_TOKENS: ClassVar[int] = 16_000
     STEPWISE: ClassVar[float] = 0.4
 
-    def __init__(self, call: ModelSongCallInterface, chart: SongChartInterface) -> None:
-        """Ask through `call`, and lay out the words and chords with `chart`."""
+    def __init__(
+        self, call: ModelSongCallInterface, chart: SongChartInterface, metric: MetricGridInterface
+    ) -> None:
+        """Ask through `call`, lay out the words and chords with `chart`, and name the strong beats with `metric`."""
         self._call = call
         self._chart = chart
+        self._metric = metric
 
     def draft(
         self,
@@ -62,6 +66,7 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
             "bpm": str(plan.bpm),
             "meter": plan.meter,
             "beats_per_bar": f"{plan.time.ticks_per_bar / Duration.PPQ:g}",
+            "strong_beats": self._strong(plan),
             "melody_profile": self._profile(profile),
             "lyrics": self._chart.lyrics(sheet),
             "harmony": self._chart.harmony(harmony, plan.time),
@@ -71,9 +76,16 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
             "hard_low": voice.hard_low.name,
             "hard_high": voice.hard_high.name,
             "last": str(syllables - 1),
-            "entry_beats": f"{FormChecker.MAX_ENTRY * plan.bpm / 60:g}",
+            "entry_beats": f"{round(FormChecker.MAX_ENTRY * plan.bpm / 60, 1):g}",
         }
         return self._call.ask(run, guard, plan.number, values, try_number, findings)
+
+    def _strong(self, plan: SongPlan) -> str:
+        """The strong beats of a bar in quarter notes from its start, as the prosody check counts them."""
+        time = plan.time
+        ticks = range(0, time.ticks_per_bar, Duration.PPQ // 4)
+        strong = [t / Duration.PPQ for t in ticks if self._metric.weight(time, t) == 2]
+        return ", ".join(f"{beat:g}" for beat in strong)
 
     def _profile(self, profile: GenreProfile) -> str:
         habit = (

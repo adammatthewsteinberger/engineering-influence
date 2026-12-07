@@ -79,3 +79,8 @@ def test_a_bar_of_an_uneven_meter_is_counted_in_quarter_notes(chart: SongChart) 
 def test_a_bar_with_no_chord_is_shown_empty(chart: SongChart) -> None:
     harmony = Harmony((FormSection(SectionLabel.VERSE, 2),), chords("C"))
     assert "bar 2, beat 4: \n" in chart.harmony(harmony, TimeSignature(4, 4)) + "\n"
+
+
+def test_a_secondary_stress_is_marked_too(chart: SongChart) -> None:
+    sheet = LyricSheet("Pay", (LyricSection(SectionLabel.VERSE, (line("pay-backs"),)),))
+    assert chart.lyrics(sheet) == "verse:\n  [0]PAY-[1]BACKS"

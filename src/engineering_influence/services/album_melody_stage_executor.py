@@ -124,6 +124,10 @@ class AlbumMelodyStageExecutor(StageExecutorInterface):
                 run, guard, album, plan, sheet, harmony, voice, profile
             )
             for suffix, text in ((".musicxml", sheet_music), (".json", score)):
+                if (
+                    name + suffix in stored
+                ):  # a run that stopped between the two puts keeps the sheet it wrote
+                    continue
                 await asyncio.to_thread(
                     self._artifacts.put, run.run_id, name + suffix, text.encode("utf-8")
                 )

@@ -39,6 +39,9 @@
 - Ruling: the fallback melody search the spec names as a risk mitigation (stress and chord-tone search when the model fails twice) is not built; a song that fails twice stops the run. It waits for the spike data.
 - Ruling: no `.ds` or LilyPond file is written here; M13 and M15 write them from `score/song_NN.json`.
 
+- Ruling: review fixes. The chart marks secondary stress too (the prosody check counts it); the melody prompt names the strong beats from `MetricGrid` (a compound meter has one), tells the model to leave an intro without notes, and asks for one note per line; the cap is 16,000 tokens; a resume keeps a `.musicxml` left by a run that stopped before the score.
+- Ruling: deferred. A melody cut off at the token cap stops the run with `STAGE_ANSWER_UNUSABLE` and no repair (the same for the lyrics and harmony drafters). Nothing ties a song's syllables to its section bars, so a tune that sings over an intro is only a late-entry warning. The harmony prompt forbids three chords to a bar in every meter, which is stricter than 3/4 and 6/8 need. Borrowed chords are counted by distinct chord text, not root.
+
 ## Tasks
 
 - [x] `SongPlan.time` and `.tempo`, `ScoreAssembler.syllables`, `SongChart`, `HarmonyJson`, `ScoreJson`, tests first.
@@ -46,4 +49,4 @@
 - [x] Templates, `ModelSongHarmonyDrafter`, `ModelSongMelodyDrafter`.
 - [x] `AlbumHarmonyStageExecutor`, `AlbumMelodyStageExecutor`, estimator, runtime wiring.
 - [x] Error codes, docs, snapshots, registration, changelog.
-- [ ] Gates under the CI command, review, push, open the PR stacked on #309.
+- [x] Gates under the CI command, review, push, open the PR stacked on #309.

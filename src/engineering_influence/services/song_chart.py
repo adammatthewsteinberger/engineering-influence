@@ -13,7 +13,7 @@ from engineering_influence.services.interfaces.song_chart_interface import SongC
 
 class SongChart(SongChartInterface):
     """The numbers are the ones the score assembler checks, so a model that follows the chart sings every syllable once.
-    A primary stress is written in upper case (``[4]WA-[5]ter``) from the same stress the prosody check reads, so the
+    A stressed syllable, primary or secondary, is written in upper case (``[4]WA-[5]ter``) from the same stress the prosody check reads, so the
     model sees what the check will see."""
 
     def __init__(self, assembler: ScoreAssemblerInterface) -> None:
@@ -32,7 +32,7 @@ class SongChart(SongChartInterface):
                 for word in line.words:
                     parts: list[str] = []
                     for part in word.parts:
-                        text = part.upper() if syllables[number].stress == 1 else part
+                        text = part.upper() if syllables[number].stress else part
                         parts.append(f"[{number}]{text}")
                         number += 1
                     words.append("-".join(parts))

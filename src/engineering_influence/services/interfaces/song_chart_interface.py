@@ -19,7 +19,7 @@ class SongChartInterface(ABC):
 
     @abstractmethod
     def lyrics(self, sheet: LyricSheet) -> str:
-        """The words with every syllable numbered from 0 through the whole song and a primary stress in upper case."""
+        """The words with every syllable numbered from 0 through the whole song and each stressed syllable in upper case."""
 
     @abstractmethod
     def outline(self, sheet: LyricSheet) -> str:

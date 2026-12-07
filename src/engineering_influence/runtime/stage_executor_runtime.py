@@ -539,6 +539,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                     ModelSongMelodyDrafter.MAX_OUTPUT_TOKENS,
                 ),
                 chart,
+                metric,
             ),
             sheets,
             harmonies,
