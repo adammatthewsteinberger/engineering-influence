@@ -86,6 +86,12 @@ def test_the_wheel_ships_the_typing_marker_the_assets_and_their_licenses(dist: P
     pronunciation = "engineering_influence/infrastructure/pronunciation/assets/"
     for needed in ("cmudict.dict", "CMUDICT-LICENSE.txt", "CMUDICT-SOURCE.txt"):
         assert pronunciation + needed in names, needed
+    genres = "engineering_influence/infrastructure/music_profiles/genres/"
+    for needed in (
+        "blues", "country", "electronic_synthpop", "gospel", "hymn", "indie_folk",
+        "jazz_standard", "pop", "rnb_soul", "rock", "singer_songwriter", "worship_ccm",
+    ):  # fmt: skip
+        assert genres + needed + ".toml" in names, needed
     templates = "engineering_influence/infrastructure/prompt_library/templates/"
     assert templates + "context_pack.toml" in names
     assert templates + "skill_guidance.toml" in names

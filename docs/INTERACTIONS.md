@@ -144,6 +144,8 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `EVALUATION_OUT_NOT_EMPTY` | 409 |
 | `EXPORT_NAME_CLASH` | 500 |
 | `EXPORT_TARGET_NOT_EMPTY` | 409 |
+| `GENRE_PROFILE_INVALID` | 400 |
+| `GENRE_UNKNOWN` | 404 |
 | `HARMONY_UNPARSEABLE` | 422 |
 | `INVALID_JOB_PAYLOAD` | 422 |
 | `JUDGE_ANSWER_INVALID` | 502 |

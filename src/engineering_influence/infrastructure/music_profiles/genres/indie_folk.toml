@@ -1,0 +1,25 @@
+# Genre profile: Indie and folk. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "indie_folk"
+title = "Indie and folk"
+forms = [
+  ["verse", "verse", "chorus", "verse", "chorus", "bridge", "chorus"],
+  ["intro", "verse", "verse", "bridge", "verse", "outro"],
+]
+min_seconds = 150
+max_seconds = 270
+first_chorus_min = 40
+first_chorus_max = 70
+tempo_min = 80
+tempo_max = 120
+meters = ["4/4", "3/4", "6/8"]
+harmony_style = "functional"
+max_borrowed = 2
+step_inertia = 0.51
+max_mean_interval = 3.0
+hook_low = 4
+hook_high = 9
+swing = 0.0
+instrumentation = [25, 24, 33, 22]
+drum_groove = "folk_pulse"
+voice_styles = ["breathy", "intimate"]
+singalong = true
