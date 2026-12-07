@@ -45,6 +45,11 @@ def test_invalid_json_is_refused() -> None:
         JsonObjectReader().read("{nope}")
 
 
-def test_json_nested_too_deeply_is_refused() -> None:
+def test_json_nested_too_deeply_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Python 3.14 parses very deep JSON without raising, so the interpreter's limit is simulated
+    def too_deep(text: str) -> object:
+        raise RecursionError
+
+    monkeypatch.setattr("engineering_influence.services.json_object_reader.json.loads", too_deep)
     with pytest.raises(ValueError, match="nested too deeply"):
-        JsonObjectReader().read('{"a": ' + "[" * 100000 + "]" * 100000 + "}")
+        JsonObjectReader().read('{"a": [[[]]]}')
