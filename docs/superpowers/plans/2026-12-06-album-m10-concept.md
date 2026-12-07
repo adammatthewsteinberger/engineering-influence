@@ -28,6 +28,12 @@
 - Ruling: the brief's `voice` is a part (`tenor`), else a style, else a bank id (`lem_ds25` or `lem_ds25:civet`) that limits casting to that bank. A mode is not forced: `VoiceCaster` picks among the bank's modes.
 - Ruling: release means the plan holds `package`; religious and political come from the concept's own flags, and a religious genre profile (`worship_ccm`, `hymn`, `gospel`) is religious whatever the concept says.
 - Ruling: the circle-of-fifths and arousal-arc checks are warnings in the spec, and a stage check can only block, so they wait for a place to report warnings.
+- Ruling: review fix. A voice preference that names nothing (not a part, not a style any bank has, not a bank or bank mode) is refused with `VOICEBANK_UNKNOWN` (422) instead of silently falling back, so a typo never casts the wrong singer.
+- Ruling: review fix. The tracklist prompt now carries the genre profile's forms, tempo and meters (`GenreProfile.summary()`), and `language` is untrusted in the concept prompt. Both templates are version 2.
+- Ruling: deferred, not forgotten. `CreateRun` built by the API, MCP and CLI does not yet receive the genre library, and creation does not pre-check casting eligibility. Both are latent while albums cannot be created (M13 opens the plan) and are listed for M13.
+- Ruling: deferred. The religious genre list (`worship_ccm`, `hymn`, `gospel`) is code, not profile data; moving it onto `GenreProfile` waits for a second user of the flag.
+- Ruling: deferred. A worker-level test with an injected plan, `examples/album/skills.sh`, the skill-to-stage map and `ei doctor --music` were in the spec's M10 and are not delivered here; the stages still run without a skill lock.
+- Ruling: `ALBUM_CONCEPT_INVALID` and `ALBUM_TRACKLIST_INVALID` have `docs/INTERACTIONS.md` rows but no `TROUBLESHOOTING.md` rows, because `final_code` returns them as dynamic constants and the documentation test only accepts literal `code=` values there.
 
 ## Tasks
 

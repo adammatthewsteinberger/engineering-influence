@@ -42,12 +42,13 @@ class TracklistParser(TracklistParserInterface):
         key = str(self._field(item, "key")).split()
         if len(key) != 2:
             raise ValueError("the key is a tonic and a mode, such as 'Bb minor'")
+        tonic = key[0].replace("♭", "b").replace("♯", "#")
         return SongPlan(
             number=number,
             title=self._field(item, "title"),
             premise=self._field(item, "premise"),
             form=self._field(item, "form"),
-            key=KeySignature(key[0], key[1].lower()),
+            key=KeySignature(tonic[:1].upper() + tonic[1:], key[1].lower()),
             bpm=self._field(item, "bpm"),
             meter=self._field(item, "meter"),
             seconds=self._field(item, "seconds"),

@@ -2,12 +2,12 @@
 # Regenerate with EI_UPDATE_PROMPT_LOCK=1 (see tests/unit/test_prompt_template_lock.py).
 
 [album_concept]
-version = 1
-fingerprint = "9f95b56df52e2daa5740d0f9be586fe806c1ef819bdd114257032e5a5b6eb24f"
+version = 2
+fingerprint = "08cc937d2fdc9a2a79be79cd1eacd60593418017bb287a0d9616b752ca161fad"
 
 [album_tracklist]
-version = 1
-fingerprint = "ba84b684d8cbe086b877f4ba4ee836984a94875af6330dec57116957b060cdff"
+version = 2
+fingerprint = "b5c94cd0c07a4149851f0bdf12bea7f186f5e940a67a5d139572fef9589d5d16"
 
 [context_pack]
 version = 3

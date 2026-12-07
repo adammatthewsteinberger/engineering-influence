@@ -93,3 +93,34 @@ def test_a_later_bank_is_found_after_earlier_ones_are_passed_over(
 ) -> None:
     assert run(Bank([make_bank(id="a_bank"), make_bank(id="b_bank")]), "show", "b_bank") == 0
     assert capsys.readouterr().out.startswith("b_bank:")
+
+
+def test_a_terms_review_says_what_it_attests(
+    make_bank: Callable[..., Voicebank], capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(Bank([make_bank()]), "attest", "lem_ds25", "terms_review", "--by", "Ada")
+    out = capsys.readouterr().out
+    assert "https://bank.example/terms, read 2026-12-06, sha256 not recorded" in out
+    assert "Read the live page yourself first" in out
+    run(
+        Bank([make_bank(terms_sha256="a" * 64)]),
+        "attest",
+        "lem_ds25",
+        "terms_review",
+        "--by",
+        "Ada",
+    )
+    assert "sha256 " + "a" * 64 in capsys.readouterr().out
+    run(Bank([make_bank()]), "attest", "lem_ds25", "license", "--by", "Ada")
+    assert "Read the live page" not in capsys.readouterr().out
+
+
+def test_catalog_text_cannot_inject_control_characters_or_run_on(
+    make_bank: Callable[..., Voicebank], capsys: pytest.CaptureFixture[str]
+) -> None:
+    hostile = "Vocal: X\x1b[2J\x07\nsecond line " + "y" * 400
+    run(Bank([make_bank(credit=hostile)]), "show", "lem_ds25")
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("credit: "))
+    assert "\x1b" not in line and "\x07" not in line
+    assert line.startswith("credit: Vocal: X [2J second line yyy")
+    assert line.endswith("…") and len(line) <= len("credit: ") + 120

@@ -327,7 +327,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `VIDEO_REJECTED` | 502 |
 | `VOICEBANK_INVALID` | 400 |
 | `VOICEBANK_LICENSE_UNVERIFIED` | 422 |
-| `VOICEBANK_UNKNOWN` | 404 |
+| `VOICEBANK_UNKNOWN` | 404, 422 |
 | `WEBHOOK_TARGET_REJECTED` | 400 |
 
 ## REST API

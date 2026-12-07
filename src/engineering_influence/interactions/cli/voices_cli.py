@@ -71,25 +71,27 @@ class VoicesCli(VoicesCliInterface):
             print(f"{bank.id}  {bank.range.part.value}  {bank.commercial}  {status}")
             print(f"    voices: {voices}")
             for reason in (*verdict.blocked, *verdict.unverified):
-                print(f"    - {reason}")
+                print(f"    - {self._safe(reason, 300)}")
         return 0
 
     def _show(self, bank: Voicebank) -> int:
         verdict = self._eligibility.check(
             bank, self._bank.attestations(), CastingNeed(release=True)
         )
-        print(f"{bank.id}: {bank.name} {bank.version}, by {bank.developer}")
-        print(f"terms: {bank.terms_url} (read {bank.terms_retrieved})")
+        print(
+            f"{bank.id}: {self._safe(bank.name)} {self._safe(bank.version)}, by {self._safe(bank.developer)}"
+        )
+        print(f"terms: {self._safe(bank.terms_url)} (read {self._safe(bank.terms_retrieved)})")
         print(
             f"commercial: {bank.commercial}; vocoder output commercial: {bank.vocoder_output_commercial}"
         )
         print(
             f"religious: {bank.religious}; political: {bank.political}; explicit: {bank.explicit}"
         )
-        print(f"credit: {bank.credit or 'none required'}")
+        print(f"credit: {self._safe(bank.credit) or 'none required'}")
         print(f"voices: {', '.join(voice.id for voice in bank.voices())}")
         for reason in (*verdict.blocked, *verdict.unverified):
-            print(f"- {reason}")
+            print(f"- {self._safe(reason, 300)}")
         return 0
 
     def _attest(self, arguments: argparse.Namespace) -> int:
@@ -98,8 +100,20 @@ class VoicesCli(VoicesCliInterface):
         self._bank.attest(
             Attestation(bank.id, arguments.kind, hashed, arguments.by, self._today.isoformat())
         )
-        print(f"recorded: {arguments.by} checked {arguments.kind} for {bank.id}")
+        print(f"recorded: {self._safe(arguments.by)} checked {arguments.kind} for {bank.id}")
+        if arguments.kind == "terms_review":
+            print(
+                f"this attests the terms as the catalog records them: {self._safe(bank.terms_url)}, "
+                f"read {self._safe(bank.terms_retrieved)}, sha256 {bank.terms_sha256 or 'not recorded'}. "
+                "Read the live page yourself first; a changed page needs a new review."
+            )
         return 0
+
+    @staticmethod
+    def _safe(text: str, limit: int = 120) -> str:
+        """Catalog text on one line: anything not printable becomes a space, and long text is cut."""
+        flat = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+        return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
     def _find(self, bank_id: str) -> Voicebank:
         for bank in self._bank.banks():

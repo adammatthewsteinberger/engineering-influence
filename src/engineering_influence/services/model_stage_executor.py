@@ -7,6 +7,9 @@ from dataclasses import replace
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.genre_profile_library_interface import (
+    GenreProfileLibraryInterface,
+)
 from engineering_influence.interfaces.prompt_library_interface import PromptLibraryInterface
 from engineering_influence.interfaces.stage_executor_interface import StageExecutorInterface
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
@@ -82,6 +85,7 @@ class ModelStageExecutor(StageExecutorInterface):
         checks: StageOutputCheckInterface,
         guards: Callable[[Budget], SpendGuardInterface],
         activator: ServerActivatorInterface | None = None,
+        genres: GenreProfileLibraryInterface | None = None,
     ) -> None:
         """Remember the recipes, prompts, artifacts, tool loop and tools each model stage uses."""
         self._activator = activator
@@ -94,6 +98,7 @@ class ModelStageExecutor(StageExecutorInterface):
         self._guidance = guidance
         self._checks = checks
         self._guards = guards
+        self._genres = genres
 
     async def execute(self, run: BookRun, attempt: int) -> StageReport:
         """Ask for the stage's answer and store it, or raise to stop the run."""
@@ -245,6 +250,9 @@ class ModelStageExecutor(StageExecutorInterface):
             "voice": self.UNSET if album is None or album.voice is None else album.voice,
             "minutes": self.UNSET if album is None or album.minutes is None else str(album.minutes),
             "explicit": self.UNSET if album is None else ("yes" if album.explicit else "no"),
+            "genre_profile": self.UNSET
+            if album is None or self._genres is None
+            else self._genres.get(album.genre).summary(),
         }
 
     @staticmethod

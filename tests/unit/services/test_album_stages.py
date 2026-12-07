@@ -6,13 +6,16 @@ import json
 from collections.abc import Sequence
 
 import pytest
-from album_fixtures import GENRES, concept, tracklist
+from album_fixtures import GENRES, POP, concept, tracklist
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.infrastructure.in_memory_artifact_store import InMemoryArtifactStore
 from engineering_influence.infrastructure.in_memory_journal import InMemoryJournal
 from engineering_influence.infrastructure.prompt_library.toml_prompt_library import (
     TomlPromptLibrary,
+)
+from engineering_influence.interfaces.genre_profile_library_interface import (
+    GenreProfileLibraryInterface,
 )
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.book_brief import BookBrief
@@ -85,7 +88,11 @@ def run_at(stage: str, album: BookBrief | None = None, release: bool = True) -> 
     return BookRun("run-1", album or brief(), plan, Budget(cap=CAP), stage=stage)
 
 
-def model_stage(store: InMemoryArtifactStore, answers: Answers) -> ModelStageExecutor:
+def model_stage(
+    store: InMemoryArtifactStore,
+    answers: Answers,
+    genres: GenreProfileLibraryInterface | None = None,
+) -> ModelStageExecutor:
     registry = ToolRegistry(())
     limits = ToolLoopLimits()
     return ModelStageExecutor(
@@ -98,6 +105,7 @@ def model_stage(store: InMemoryArtifactStore, answers: Answers) -> ModelStageExe
         NoStageGuidance(),
         CHECKS,
         lambda budget: SpendGuard(Budget(cap=CAP)),
+        genres=genres,
     )
 
 
@@ -150,6 +158,25 @@ def test_an_unknown_genre_is_not_repaired() -> None:
         asyncio.run(model_stage(store, answers).execute(run_at("tracklist", odd), 1))
     assert stopped.value.code == "GENRE_UNKNOWN"
     assert len(answers.requests) == 1
+
+
+def test_the_tracklist_prompt_carries_the_genres_numbered_forms_and_limits() -> None:
+    from engineering_influence.models.music.album_spec import AlbumSpec  # noqa: F401
+
+    store, answers = InMemoryArtifactStore(), Answers(tracklist(3))
+    store.put("run-1", "concept.md", concept().encode())
+    stage = model_stage(store, answers, GENRES)
+    asyncio.run(stage.execute(run_at("tracklist"), 1))
+    prompt = answers.requests[0].prompt
+    assert "form 0: " in prompt and "form 1: " in prompt
+    assert f"tempo: {POP.tempo_min} to {POP.tempo_max} bpm" in prompt
+    assert f"meters: {', '.join(POP.meters)}" in prompt
+
+
+def test_the_concept_prompt_marks_the_language_untrusted() -> None:
+    store, answers = InMemoryArtifactStore(), Answers(concept())
+    asyncio.run(model_stage(store, answers).execute(run_at("concept"), 1))
+    assert '<untrusted name="language">' in answers.requests[0].prompt
 
 
 def test_the_checks_say_which_stages_are_repaired_and_other_stages_pass() -> None:
@@ -217,6 +244,16 @@ def test_the_brief_may_name_a_bank_a_part_or_a_style(make_bank) -> None:  # type
     ):
         cast = cast_of(caster(reviewed(banks)), run_at("cast", brief(voice=preference)))
         assert cast["voices"][0]["voice"] == expected  # type: ignore[index]
+
+
+def test_a_voice_that_is_no_part_style_or_bank_is_refused_not_guessed_at(make_bank) -> None:  # type: ignore[no-untyped-def]
+    for preference in ("lem_ds52", "nosuchbank:civet", "lem_ds25:nomode", "warmish"):
+        with pytest.raises(ApplicationError) as refused:
+            cast_of(caster(reviewed([make_bank()])), run_at("cast", brief(voice=preference)))
+        assert refused.value.code == "VOICEBANK_UNKNOWN"
+    assert cast_of(caster(reviewed([make_bank()])), run_at("cast", brief(voice="lem_ds25:quoll")))[
+        "credits"
+    ]
 
 
 def test_a_religious_genre_is_cast_as_religious(make_bank) -> None:  # type: ignore[no-untyped-def]

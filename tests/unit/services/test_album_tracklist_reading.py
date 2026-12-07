@@ -27,7 +27,7 @@ def test_json_is_found_in_a_fence_and_amid_prose() -> None:
     [
         ("no object here", "no JSON object"),
         ("} {", "no JSON object"),
-        ('{"a": }', "does not parse"),
+        ('{"a": }', "no JSON object that parses"),
     ],
 )
 def test_an_answer_without_usable_json_says_what_is_wrong(text: str, message: str) -> None:
@@ -128,5 +128,22 @@ def test_a_concept_with_a_missing_or_empty_field_is_named(
 
 def test_a_concept_that_is_not_json_is_one_problem() -> None:
     assert AlbumConceptCheck(DOCUMENT).problems("just words") == (
-        "the answer holds no JSON object",
+        "the answer holds no JSON object that parses",
     )
+
+
+def test_json_is_found_after_stray_braces_and_among_fences() -> None:
+    assert DOCUMENT.load('Here is the plan {as asked}: {"a": 1} Enjoy.') == {"a": 1}
+    assert DOCUMENT.load('{"a": 1} :} {"b": 2}') == {"a": 1}
+    assert DOCUMENT.load('```text\nnot json\n```\n```json\n{"a": 3}\n```') == {"a": 3}
+    assert DOCUMENT.load('[1, 2] {"a": 4}') == {"a": 4}
+
+
+def test_a_key_may_use_flat_and_sharp_signs_and_lowercase() -> None:
+    for spelling, tonic in (
+        ("B♭ minor", "Bb"),
+        ("bb minor", "Bb"),
+        ("F♯ major", "F#"),
+        ("e♭ Major", "Eb"),
+    ):
+        assert PARSER.parse(tracklist(1, key=spelling)).songs[0].key.tonic == tonic

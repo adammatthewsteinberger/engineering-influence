@@ -455,6 +455,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             AlbumOutputChecks(parser, AlbumConceptCheck(document), TracklistCheck(), self.genres()),
             SpendGuard,
             activator,
+            self.genres(),
         )
         cast = CastStageExecutor(
             artifacts, document, parser, self.voice_bank(), VoiceCaster(VoiceEligibility())

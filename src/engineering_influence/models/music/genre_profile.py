@@ -113,6 +113,18 @@ class GenreProfile(GenreProfileInterface):
             return "singalong is true or false"
         return ""
 
+    def summary(self) -> str:
+        """The limits a tracklist is checked against, as text for a prompt: the numbered forms, tempo, meters and length."""
+        forms = "\n".join(
+            f"form {number}: {', '.join(section.value for section in form)}"
+            for number, form in enumerate(self.forms)
+        )
+        return (
+            f"{forms}\ntempo: {self.tempo_min} to {self.tempo_max} bpm\n"
+            f"meters: {', '.join(self.meters)}\n"
+            f"song length: {self.min_seconds} to {self.max_seconds} seconds"
+        )
+
     @classmethod
     def _meter(cls, text: object) -> bool:
         found = cls.METER.fullmatch(text) if isinstance(text, str) else None

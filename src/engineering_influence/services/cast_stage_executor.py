@@ -29,8 +29,8 @@ class CastStageExecutor(StageExecutorInterface):
 
     The run is a release when its plan holds ``package``; the concept says whether the album is religious or political,
     and a religious genre profile is religious whatever the concept says. The brief's ``voice`` is a part (``tenor``), a
-    bank id (``lem_ds25``, or ``lem_ds25:civet``, which limits casting to that bank) or else a style. It fills in what a
-    song's own request leaves open."""
+    style a bank has, or else a bank id (``lem_ds25``, or ``lem_ds25:civet``, which limits casting to that bank); anything
+    else is refused with ``VOICEBANK_UNKNOWN`` rather than guessed at. It fills in what a song's own request leaves open."""
 
     STAGE: ClassVar[str] = AlbumRecipes.CAST_STAGE
     OUTPUT: ClassVar[str] = "cast.json"
@@ -100,12 +100,20 @@ class CastStageExecutor(StageExecutorInterface):
         banks = self._bank.banks()
         if preference is None:
             return banks, None, None
-        named = tuple(bank for bank in banks if bank.id == preference.split(":")[0])
-        if named:
-            return named, None, None
         if preference in {part.value for part in VoicePart}:
             return banks, VoicePart(preference), None
-        return banks, None, preference
+        if any(preference in bank.styles for bank in banks):
+            return banks, None, preference
+        bank_id, _, mode = preference.partition(":")
+        named = tuple(b for b in banks if b.id == bank_id and (not mode or mode in b.modes))
+        if not named:
+            raise ApplicationError(
+                code="VOICEBANK_UNKNOWN",
+                message=f"the brief's voice {preference!r} is not a voice part, a bank's style or a "
+                "voicebank (ei voices list shows them)",
+                http_status=422,
+            )
+        return named, None, None
 
     async def _read(self, run: BookRun, name: str) -> str:
         data = await asyncio.to_thread(self._artifacts.get, run.run_id, name)

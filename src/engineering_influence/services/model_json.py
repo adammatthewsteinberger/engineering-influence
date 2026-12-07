@@ -9,22 +9,20 @@ from engineering_influence.services.interfaces.model_json_interface import Model
 
 
 class ModelJson(ModelJsonInterface):
-    """A model often wraps its JSON in a code fence or a sentence. The object is what sits between the first brace and
-    the last, inside the first fence when there is one."""
+    """A model often wraps its JSON in a code fence or a sentence. The object is the first one that parses, tried at
+    every opening brace, inside each code fence before the whole text."""
 
     FENCE: ClassVar[re.Pattern[str]] = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
 
     def load(self, text: str) -> dict[str, Any]:
-        """The JSON object in the answer. Raise ValueError saying what is wrong when there is none."""
-        fenced = self.FENCE.search(text)
-        body = fenced.group(1) if fenced else text
-        start, end = body.find("{"), body.rfind("}")
-        if start < 0 or end < start:
-            raise ValueError("the answer holds no JSON object")
-        try:
-            data: dict[str, Any] = json.loads(body[start : end + 1])
-        except json.JSONDecodeError as error:
-            raise ValueError(
-                f"the JSON does not parse: {error.msg} at line {error.lineno}"
-            ) from error
-        return data
+        """The first JSON object in the answer, looking inside code fences first. Raise ValueError when there is none."""
+        decoder = json.JSONDecoder()
+        bodies = [fenced.group(1) for fenced in self.FENCE.finditer(text)] + [text]
+        for body in bodies:
+            for brace in re.finditer(r"\{", body):
+                try:
+                    value, _ = decoder.raw_decode(body, brace.start())
+                except json.JSONDecodeError:
+                    continue
+                return dict(value)  # a value that starts at "{" is always an object
+        raise ValueError("the answer holds no JSON object that parses")
