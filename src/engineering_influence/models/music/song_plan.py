@@ -5,8 +5,11 @@ import re
 from dataclasses import dataclass
 from typing import ClassVar
 
+from engineering_influence.models.music.duration import Duration
 from engineering_influence.models.music.interfaces.song_plan_interface import SongPlanInterface
 from engineering_influence.models.music.key_signature import KeySignature
+from engineering_influence.models.music.tempo import Tempo
+from engineering_influence.models.music.time_signature import TimeSignature
 from engineering_influence.models.music.voice_request import VoiceRequest
 
 
@@ -45,3 +48,19 @@ class SongPlan(SongPlanInterface):
             raise ValueError("a song runs from 90 to 360 seconds")
         if not 1 <= self.arousal <= 5:
             raise ValueError("a song's arousal is from 1 to 5")
+
+    @property
+    def time(self) -> TimeSignature:
+        """The meter as a time signature."""
+        numerator, denominator = self.meter.split("/")
+        return TimeSignature(int(numerator), int(denominator))
+
+    @property
+    def tempo(self) -> Tempo:
+        """The tempo as a ``Tempo``."""
+        return Tempo(self.bpm)
+
+    @property
+    def bars(self) -> int:
+        """About how many bars the song's length comes to at its tempo and meter."""
+        return max(1, round(self.seconds * self.bpm / 60 * Duration.PPQ / self.time.ticks_per_bar))

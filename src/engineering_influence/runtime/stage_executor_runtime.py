@@ -123,8 +123,14 @@ from engineering_influence.runtime.interfaces.stage_executor_runtime_interface i
 from engineering_influence.runtime.narrator_selector import NarratorSelector
 from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
 from engineering_influence.services.album_concept_check import AlbumConceptCheck
+from engineering_influence.services.album_harmony_check import AlbumHarmonyCheck
+from engineering_influence.services.album_harmony_stage_executor import (
+    AlbumHarmonyStageExecutor,
+)
 from engineering_influence.services.album_lyrics_check import AlbumLyricsCheck
 from engineering_influence.services.album_lyrics_stage_executor import AlbumLyricsStageExecutor
+from engineering_influence.services.album_melody_check import AlbumMelodyCheck
+from engineering_influence.services.album_melody_stage_executor import AlbumMelodyStageExecutor
 from engineering_influence.services.album_output_checks import AlbumOutputChecks
 from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.ask_model import AskModel
@@ -159,10 +165,14 @@ from engineering_influence.services.fact_claim_parser import FactClaimParser
 from engineering_influence.services.fallback_search_provider import FallbackSearchProvider
 from engineering_influence.services.fetch_url_tool import FetchUrlTool
 from engineering_influence.services.fitting_model import FittingModel
+from engineering_influence.services.form_checker import FormChecker
 from engineering_influence.services.fountain_answer_screen import FountainAnswerScreen
 from engineering_influence.services.fountain_page_estimate import FountainPageEstimate
 from engineering_influence.services.fountain_parser import FountainParser
 from engineering_influence.services.genre_profile_parser import GenreProfileParser
+from engineering_influence.services.harmony_checker import HarmonyChecker
+from engineering_influence.services.harmony_json import HarmonyJson
+from engineering_influence.services.harmony_parser import HarmonyParser
 from engineering_influence.services.interfaces.cost_estimator_interface import (
     CostEstimatorInterface,
 )
@@ -184,13 +194,19 @@ from engineering_influence.services.manuscript_project import ManuscriptProject
 from engineering_influence.services.mcp_client_factory import McpClientFactory
 from engineering_influence.services.mcp_server_launcher import McpServerLauncher
 from engineering_influence.services.mcp_tool_factory import McpToolFactory
+from engineering_influence.services.melody_parser import MelodyParser
 from engineering_influence.services.metadata_parser import MetadataParser
+from engineering_influence.services.metric_grid import MetricGrid
 from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.model_scene_drafter import ModelSceneDrafter
 from engineering_influence.services.model_scene_reviser import ModelSceneReviser
+from engineering_influence.services.model_song_call import ModelSongCall
+from engineering_influence.services.model_song_harmony_drafter import ModelSongHarmonyDrafter
 from engineering_influence.services.model_song_lyrics_drafter import ModelSongLyricsDrafter
+from engineering_influence.services.model_song_melody_drafter import ModelSongMelodyDrafter
 from engineering_influence.services.model_source_digester import ModelSourceDigester
 from engineering_influence.services.model_stage_executor import ModelStageExecutor
+from engineering_influence.services.music_xml_writer import MusicXmlWriter
 from engineering_influence.services.narration_gate import NarrationGate
 from engineering_influence.services.narration_stage_executor import NarrationStageExecutor
 from engineering_influence.services.narration_text import NarrationText
@@ -198,12 +214,16 @@ from engineering_influence.services.no_stage_guidance import NoStageGuidance
 from engineering_influence.services.nonfiction_output_checks import NonfictionOutputChecks
 from engineering_influence.services.nonfiction_recipes import NonfictionRecipes
 from engineering_influence.services.nonfiction_revision_passes import NonfictionRevisionPasses
+from engineering_influence.services.note_splitter import NoteSplitter
 from engineering_influence.services.novel_draft_checks import NovelDraftChecks
 from engineering_influence.services.novel_output_checks import NovelOutputChecks
 from engineering_influence.services.novel_recipes import NovelRecipes
 from engineering_influence.services.novel_revision_passes import NovelRevisionPasses
 from engineering_influence.services.outline_parser import OutlineParser
+from engineering_influence.services.pitch_speller import PitchSpeller
+from engineering_influence.services.prosody_checker import ProsodyChecker
 from engineering_influence.services.quality_report import QualityReport
+from engineering_influence.services.range_checker import RangeChecker
 from engineering_influence.services.read_skill_tool import ReadSkillTool
 from engineering_influence.services.reference_parser import ReferenceParser
 from engineering_influence.services.render_screenplay_stage_executor import (
@@ -220,6 +240,8 @@ from engineering_influence.services.rhyme_scheme_finder import RhymeSchemeFinder
 from engineering_influence.services.run_tool_loop import RunToolLoop
 from engineering_influence.services.scene_card_list import SceneCardList
 from engineering_influence.services.scene_pass_stage_executor import ScenePassStageExecutor
+from engineering_influence.services.score_assembler import ScoreAssembler
+from engineering_influence.services.score_json import ScoreJson
 from engineering_influence.services.screenplay_assemble_stage_executor import (
     ScreenplayAssembleStageExecutor,
 )
@@ -254,6 +276,7 @@ from engineering_influence.services.shooting_revision_marks import ShootingRevis
 from engineering_influence.services.shooting_script_renderer import ShootingScriptRenderer
 from engineering_influence.services.shot_list_builder import ShotListBuilder
 from engineering_influence.services.skill_lock_verifier import SkillLockVerifier
+from engineering_influence.services.song_chart import SongChart
 from engineering_influence.services.source_digest_stage_executor import SourceDigestStageExecutor
 from engineering_influence.services.speech_normalizer import SpeechNormalizer
 from engineering_influence.services.spend_guard import SpendGuard
@@ -476,11 +499,65 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             artifacts, document, parser, self.voice_bank(), VoiceCaster(VoiceEligibility())
         )
         pronunciations = CmuDictPronunciations()
+        reader, labels = JsonObjectReader(), SectionLabelReader()
+        sheets = LyricSheetParser(reader, labels)
+        harmonies = HarmonyParser(reader, labels)
+        assembler = ScoreAssembler(SyllableStress(pronunciations))
+        chart = SongChart(assembler)
+        metric = MetricGrid()
+        harmony = AlbumHarmonyStageExecutor(
+            artifacts,
+            parser,
+            ModelSongHarmonyDrafter(
+                ModelSongCall(
+                    prompts,
+                    loop,
+                    guidance,
+                    ModelSongHarmonyDrafter.TEMPLATE,
+                    ModelSongHarmonyDrafter.STAGE,
+                    ModelSongHarmonyDrafter.MAX_OUTPUT_TOKENS,
+                ),
+                chart,
+            ),
+            sheets,
+            harmonies,
+            AlbumHarmonyCheck(),
+            HarmonyJson(),
+            self.genres(),
+            SpendGuard,
+        )
+        melody = AlbumMelodyStageExecutor(
+            artifacts,
+            parser,
+            ModelSongMelodyDrafter(
+                ModelSongCall(
+                    prompts,
+                    loop,
+                    guidance,
+                    ModelSongMelodyDrafter.TEMPLATE,
+                    ModelSongMelodyDrafter.STAGE,
+                    ModelSongMelodyDrafter.MAX_OUTPUT_TOKENS,
+                ),
+                chart,
+            ),
+            sheets,
+            harmonies,
+            MelodyParser(reader),
+            assembler,
+            AlbumMelodyCheck(
+                ProsodyChecker(metric), RangeChecker(), HarmonyChecker(metric), FormChecker()
+            ),
+            ScoreJson(),
+            MusicXmlWriter(NoteSplitter(), PitchSpeller()),
+            self.genres(),
+            self.voice_bank(),
+            SpendGuard,
+        )
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
             ModelSongLyricsDrafter(prompts, loop, guidance),
-            LyricSheetParser(JsonObjectReader(), SectionLabelReader()),
+            sheets,
             AlbumLyricsCheck(
                 LyricChecker(
                     SyllableStress(pronunciations),
@@ -554,6 +631,8 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             {
                 CastStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: cast}),
                 AlbumLyricsStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: lyrics}),
+                AlbumHarmonyStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: harmony}),
+                AlbumMelodyStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: melody}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,

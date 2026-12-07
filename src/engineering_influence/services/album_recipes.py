@@ -21,14 +21,16 @@ class AlbumRecipes(StageRecipesInterface):
 
     CAST_STAGE: ClassVar[str] = "cast"
     LYRICS_STAGE: ClassVar[str] = "lyrics"
+    HARMONY_STAGE: ClassVar[str] = "harmony"
+    MELODY_STAGE: ClassVar[str] = "melody"
     ENGRAVE_STAGE: ClassVar[str] = "engrave"
     STAGES: ClassVar[tuple[str, ...]] = (
         "concept",
         "tracklist",
         CAST_STAGE,
         LYRICS_STAGE,
-        "harmony",
-        "melody",
+        HARMONY_STAGE,
+        MELODY_STAGE,
         ENGRAVE_STAGE,
         "arrange",
         "render_band",
