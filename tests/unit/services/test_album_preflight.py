@@ -1,0 +1,131 @@
+"""The album pre-flight: what can be known before any money is spent, checked when the run is created."""
+
+from collections.abc import Sequence
+
+import pytest
+from album_fixtures import GENRES
+
+from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.interfaces.engraver_interface import EngraverInterface
+from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
+from engineering_influence.models.book_brief import BookBrief
+from engineering_influence.models.book_kind import BookKind
+from engineering_influence.models.music.album_spec import AlbumSpec
+from engineering_influence.models.music.attestation import Attestation
+from engineering_influence.models.music.casting_need import CastingNeed
+from engineering_influence.models.music.sheet_engraving import SheetEngraving
+from engineering_influence.models.music.voice import Voice
+from engineering_influence.models.music.voice_request import VoiceRequest
+from engineering_influence.models.music.voicebank import Voicebank
+from engineering_influence.services.album_preflight import AlbumPreflight
+from engineering_influence.services.interfaces.voice_caster_interface import VoiceCasterInterface
+
+
+class Bank(VoiceBankInterface):
+    def banks(self) -> tuple[Voicebank, ...]:
+        return ()
+
+    def attestations(self) -> tuple[Attestation, ...]:
+        return ()
+
+    def attest(self, attestation: Attestation) -> None:
+        raise AssertionError("pre-flight never writes")
+
+
+class Caster(VoiceCasterInterface):
+    """Records the need it is asked about, and refuses when told to."""
+
+    def __init__(self, refuse: bool = False) -> None:
+        self.refuse = refuse
+        self.needs: list[CastingNeed] = []
+        self.requests: list[Sequence[VoiceRequest]] = []
+
+    def cast(
+        self,
+        banks: Sequence[Voicebank],
+        attestations: Sequence[Attestation],
+        need: CastingNeed,
+        requests: Sequence[VoiceRequest],
+    ) -> tuple[Voice, ...]:
+        self.needs.append(need)
+        self.requests.append(requests)
+        if self.refuse:
+            raise ApplicationError(
+                code="NO_ELIGIBLE_VOICE", message="no voice may sing", http_status=422
+            )
+        return ()
+
+
+class Engraver(EngraverInterface):
+    def __init__(self, installed: bool = True) -> None:
+        self.installed = installed
+        self.located = 0
+
+    def locate(self) -> str:
+        self.located += 1
+        if not self.installed:
+            raise ApplicationError(
+                code="ENGRAVER_NOT_FOUND", message="no LilyPond", http_status=500
+            )
+        return "/usr/bin/lilypond"
+
+    def engrave(self, source: str) -> SheetEngraving:
+        raise AssertionError("pre-flight never engraves")
+
+
+def album(genre: str = "pop", **settings: object) -> BookBrief:
+    return BookBrief(
+        BookKind.ALBUM,
+        "a long drive",
+        5_000_000,
+        album=AlbumSpec(genre, **settings),  # type: ignore[arg-type]
+    )
+
+
+def preflight(caster: Caster | None = None, engraver: Engraver | None = None) -> AlbumPreflight:
+    return AlbumPreflight(GENRES, Bank(), caster or Caster(), engraver or Engraver())
+
+
+def test_an_album_that_can_be_made_passes() -> None:
+    preflight().check(album(), release=False)
+
+
+def test_the_casting_probe_asks_for_any_voice_that_may_sing_a_pop_album() -> None:
+    caster = Caster()
+    preflight(caster).check(album(), release=False)
+    assert caster.needs == [CastingNeed(release=False, religious=False, explicit=False)]
+    assert caster.requests == [(VoiceRequest(None, None),)]
+
+
+def test_a_release_an_explicit_album_and_a_religious_genre_are_part_of_the_need() -> None:
+    caster = Caster()
+    preflight(caster).check(album("gospel", explicit=True), release=True)
+    assert caster.needs == [CastingNeed(release=True, religious=True, explicit=True)]
+
+
+def test_an_unknown_genre_is_refused_before_the_casting_and_the_engraver_are_asked() -> None:
+    caster, engraver = Caster(), Engraver()
+    with pytest.raises(ApplicationError) as refused:
+        preflight(caster, engraver).check(album("polka"), release=False)
+    assert refused.value.code == "GENRE_UNKNOWN"
+    assert caster.needs == [] and engraver.located == 0
+
+
+def test_a_missing_engraver_is_refused_before_casting() -> None:
+    caster = Caster()
+    with pytest.raises(ApplicationError) as refused:
+        preflight(caster, Engraver(installed=False)).check(album(), release=False)
+    assert refused.value.code == "ENGRAVER_NOT_FOUND"
+    assert caster.needs == []
+
+
+def test_a_casting_that_cannot_succeed_is_refused_with_the_casters_error() -> None:
+    with pytest.raises(ApplicationError) as refused:
+        preflight(Caster(refuse=True)).check(album(), release=False)
+    assert refused.value.code == "NO_ELIGIBLE_VOICE"
+
+
+def test_a_book_that_is_not_an_album_has_nothing_to_check() -> None:
+    caster, engraver = Caster(), Engraver()
+    preflight(caster, engraver).check(BookBrief(BookKind.NOVEL, "a heist", 5_000_000), release=True)
+    assert caster.needs == [] and engraver.located == 0

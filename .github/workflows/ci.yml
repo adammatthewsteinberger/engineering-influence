@@ -192,6 +192,11 @@ jobs:
             echo "download attempt $attempt stalled; trying again" >&2
           done
           sudo apt-get "${options[@]}" install -y --no-install-recommends "${packages[@]}"
+      # The album's sheet music is engraved by LilyPond. It is installed on its own, not with the TeX packages, because
+      # the TeX image is documented as holding exactly those packages.
+      - name: Install LilyPond
+        timeout-minutes: 10
+        run: sudo apt-get install -y --no-install-recommends lilypond
       - run: uv sync --locked --extra test --extra runtime --extra publishing
       - run: uv run pytest -m toolchain -p no:cacheprovider -v
         env:

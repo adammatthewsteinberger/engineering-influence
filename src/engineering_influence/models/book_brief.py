@@ -71,6 +71,10 @@ class BookBrief(BookBriefInterface):
         for label, value in (("target words", self.target_words), ("trim size", self.trim_size)):
             if value is not None:
                 raise ValueError(f"an album has no {label}")
+        if self.language.strip().lower().replace("_", "-").split("-")[0] not in ("en", "english"):
+            raise ValueError(
+                "an album is written in English: the lyric rules read the English dictionary"
+            )
 
     def _check_levels(self) -> None:
         for label, level, levels in (

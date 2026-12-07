@@ -26,6 +26,10 @@ from engineering_influence.infrastructure.canon.command_canon_check import Comma
 from engineering_influence.infrastructure.deterministic_stage_executor import (
     DeterministicStageExecutor,
 )
+from engineering_influence.infrastructure.engraving.lilypond_engraver import LilyPondEngraver
+from engineering_influence.infrastructure.engraving.pypdf_songbook_binder import (
+    PypdfSongbookBinder,
+)
 from engineering_influence.infrastructure.epub.epubcheck_runner import EpubcheckRunner
 from engineering_influence.infrastructure.epub.temporary_screenplay_epub_writer import (
     TemporaryScreenplayEpubWriter,
@@ -46,6 +50,7 @@ from engineering_influence.infrastructure.music_profiles.toml_genre_profile_libr
 )
 from engineering_influence.infrastructure.narration.ffmpeg_audio_encoder import FfmpegAudioEncoder
 from engineering_influence.infrastructure.narration.pronunciation_file import PronunciationFile
+from engineering_influence.infrastructure.process.process_runner import ProcessRunner
 from engineering_influence.infrastructure.prompt_library.toml_prompt_library import (
     TomlPromptLibrary,
 )
@@ -77,6 +82,7 @@ from engineering_influence.infrastructure.tools.interfaces.mcp_server_sandbox_in
     McpServerSandboxInterface,
 )
 from engineering_influence.infrastructure.tools.mcp_server_sandbox import McpServerSandbox
+from engineering_influence.infrastructure.tools.path_executable_finder import PathExecutableFinder
 from engineering_influence.infrastructure.tools.sha256_file_hasher import Sha256FileHasher
 from engineering_influence.infrastructure.tools.stdio_mcp_transport_factory import (
     StdioMcpTransportFactory,
@@ -93,6 +99,7 @@ from engineering_influence.infrastructure.voice_bank.toml_voice_bank import Toml
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
 from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.book_publisher_interface import BookPublisherInterface
+from engineering_influence.interfaces.engraver_interface import EngraverInterface
 from engineering_influence.interfaces.genre_profile_library_interface import (
     GenreProfileLibraryInterface,
 )
@@ -123,6 +130,7 @@ from engineering_influence.runtime.interfaces.stage_executor_runtime_interface i
 from engineering_influence.runtime.narrator_selector import NarratorSelector
 from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
 from engineering_influence.services.album_concept_check import AlbumConceptCheck
+from engineering_influence.services.album_engrave_stage_executor import AlbumEngraveStageExecutor
 from engineering_influence.services.album_harmony_check import AlbumHarmonyCheck
 from engineering_influence.services.album_harmony_stage_executor import (
     AlbumHarmonyStageExecutor,
@@ -132,6 +140,7 @@ from engineering_influence.services.album_lyrics_stage_executor import AlbumLyri
 from engineering_influence.services.album_melody_check import AlbumMelodyCheck
 from engineering_influence.services.album_melody_stage_executor import AlbumMelodyStageExecutor
 from engineering_influence.services.album_output_checks import AlbumOutputChecks
+from engineering_influence.services.album_preflight import AlbumPreflight
 from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.ask_model import AskModel
 from engineering_influence.services.assemble_stage_executor import AssembleStageExecutor
@@ -173,6 +182,9 @@ from engineering_influence.services.genre_profile_parser import GenreProfilePars
 from engineering_influence.services.harmony_checker import HarmonyChecker
 from engineering_influence.services.harmony_json import HarmonyJson
 from engineering_influence.services.harmony_parser import HarmonyParser
+from engineering_influence.services.interfaces.album_preflight_interface import (
+    AlbumPreflightInterface,
+)
 from engineering_influence.services.interfaces.cost_estimator_interface import (
     CostEstimatorInterface,
 )
@@ -181,6 +193,7 @@ from engineering_influence.services.interfaces.tool_server_fleet_interface impor
 )
 from engineering_influence.services.json_object_reader import JsonObjectReader
 from engineering_influence.services.kind_stage_executor import KindStageExecutor
+from engineering_influence.services.lily_pond_source import LilyPondSource
 from engineering_influence.services.local_default_model import LocalDefaultModel
 from engineering_influence.services.lock_shooting_script_stage_executor import (
     LockShootingScriptStageExecutor,
@@ -296,6 +309,7 @@ from engineering_influence.services.voice_caster import VoiceCaster
 from engineering_influence.services.voice_eligibility import VoiceEligibility
 from engineering_influence.services.voicebank_parser import VoicebankParser
 from engineering_influence.services.web_search_tool import WebSearchTool
+from engineering_influence.services.word_grouper import WordGrouper
 
 
 class StageExecutorRuntime(StageExecutorRuntimeInterface):
@@ -554,6 +568,14 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             self.voice_bank(),
             SpendGuard,
         )
+        engrave = AlbumEngraveStageExecutor(
+            artifacts,
+            parser,
+            ScoreJson(),
+            LilyPondSource(NoteSplitter(), PitchSpeller(), WordGrouper()),
+            self.engraver(),
+            PypdfSongbookBinder(),
+        )
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
@@ -634,6 +656,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 AlbumLyricsStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: lyrics}),
                 AlbumHarmonyStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: harmony}),
                 AlbumMelodyStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: melody}),
+                AlbumEngraveStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: engrave}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,
@@ -935,6 +958,23 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 Path(named) if named else None,
             )
         return self._voices
+
+    def album_preflight(self) -> AlbumPreflightInterface:
+        """The checks an album gets before its run is saved: its genre, LilyPond and a voice that may sing it."""
+        return AlbumPreflight(
+            self.genres(), self.voice_bank(), VoiceCaster(VoiceEligibility()), self.engraver()
+        )
+
+    def engraver(self) -> EngraverInterface:
+        """LilyPond, found on ``PATH`` or at the path ``EI_LILYPOND`` names; it runs as a subprocess, never imported."""
+        named = self._environment.get("EI_LILYPOND", "").strip()
+        return LilyPondEngraver(
+            ProcessRunner(),
+            PathExecutableFinder(),
+            PypdfPdfInspector(),
+            command=named or "lilypond",
+            environ=self._environment,
+        )
 
     def _folders(self, name: str) -> tuple[Path, ...]:
         """The folders a variable lists, separated as a PATH is."""

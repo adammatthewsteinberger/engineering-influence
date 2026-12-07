@@ -191,7 +191,7 @@ def test_the_planner_grades_a_brief_against_the_estimate() -> None:
     assert free.grade() == "ample"
 
 
-def test_an_album_has_no_estimate_until_it_has_a_plan() -> None:
+def test_an_album_has_no_estimate_in_a_build_with_no_plan_for_one() -> None:
     import pytest
 
     from engineering_influence.errors.application_error import ApplicationError
@@ -199,7 +199,7 @@ def test_an_album_has_no_estimate_until_it_has_a_plan() -> None:
 
     album = BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop"))
     with pytest.raises(ApplicationError) as refused:
-        estimator().estimate(album)
+        CostEstimator(PRICED, {}, {}).estimate(album)
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
     assert refused.value.message == "this build has no plan for album runs yet"
 

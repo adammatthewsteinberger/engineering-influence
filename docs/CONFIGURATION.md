@@ -210,6 +210,7 @@ when this index names one nothing uses. The two `compose only` rows are read by 
 | `EI_NARRATOR_SPEED` | how fast the ONNX narrator reads, a number (default `0.97`) | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_GENRE_PROFILES` | folders of genre profile TOML files, separated as a PATH is, read after the profiles shipped with the package; a file with a shipped profile's name replaces it | [INTERACTIONS.md](INTERACTIONS.md) |
 | `EI_VOICE_CATALOGS` | folders of voicebank TOML files, separated as a PATH is, read after the catalog shipped with the package; a bank with a shipped bank's id replaces it | [INTERACTIONS.md](INTERACTIONS.md) |
+| `EI_LILYPOND` | the path of the `lilypond` program that engraves an album's sheet music; default is `lilypond` on `PATH`. It runs as a separate program and is never imported | [ALBUMS.md](ALBUMS.md) |
 | `EI_VOICES_ATTESTATIONS` | the TOML file where a person's licence attestations for voicebanks are kept; the package ships none | [INTERACTIONS.md](INTERACTIONS.md) |
 | `EI_NARRATOR_PRONUNCIATIONS` | a TOML file with a `[pronunciations]` table of words and how to say them, applied to every audiobook | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_AUDIOBOOK_GROUP_MINUTES` | pack consecutive short chapters into one retail MP3 of up to this many minutes (0 to 120; default `0`, one file a chapter) | [AUDIOBOOKS.md](AUDIOBOOKS.md) |

@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""An album run: refused by default until its stages exist, and with a plan injected it stops where the options say."""
+"""An album run: the sheet music can be made now, the release stages cannot yet, and the run stops where the options say."""
 
 import hashlib
 
@@ -15,28 +15,90 @@ from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.source_entry import SourceEntry
 from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.create_run import CreateRun
+from engineering_influence.services.interfaces.album_preflight_interface import (
+    AlbumPreflightInterface,
+)
+from engineering_influence.services.novel_recipes import NovelRecipes
 
 ALBUM = BookBrief(BookKind.ALBUM, "a long drive", 5_000_000, album=AlbumSpec("pop"))
 NOVEL = BookBrief(BookKind.NOVEL, "a heist", 5_000_000)
 PLANS = {BookKind.ALBUM: AlbumRecipes().plan()}
 
 
-def creator(runs: InMemoryRunRepository | None = None) -> CreateRun:
+class Preflight(AlbumPreflightInterface):
+    """Records what it is asked and refuses when told to."""
+
+    def __init__(self, refuse: bool = False) -> None:
+        self.refuse = refuse
+        self.asked: list[tuple[BookBrief, bool]] = []
+
+    def check(self, brief: BookBrief, release: bool) -> None:
+        self.asked.append((brief, release))
+        if self.refuse:
+            raise ApplicationError(code="GENRE_UNKNOWN", message="no such genre", http_status=422)
+
+
+def creator(
+    runs: InMemoryRunRepository | None = None, preflight: Preflight | None = None
+) -> CreateRun:
+    """A build whose album plan is injected and whose release stages are taken to exist."""
     return CreateRun(
         runs or InMemoryRunRepository(),
         InMemoryQueue(),
         plans=PLANS,
         artifacts=InMemoryArtifactStore(),
+        preflight=preflight,
+        album_release=True,
     )
 
 
-def test_this_build_cannot_start_an_album_yet() -> None:
+def test_a_build_with_no_album_plan_cannot_start_an_album() -> None:
+    runs = InMemoryRunRepository()
+    with pytest.raises(ApplicationError) as refused:
+        CreateRun(runs, InMemoryQueue(), plans={}).create(ALBUM)
+    assert refused.value.code == "RUN_KIND_UNSUPPORTED"
+    assert refused.value.message == "this build cannot start an album book"
+    assert list(runs.run_ids()) == []
+
+
+def test_the_default_build_makes_an_album_up_to_the_sheet_music() -> None:
+    run = CreateRun(InMemoryRunRepository(), InMemoryQueue()).create(ALBUM, release=False)
+    assert run.plan.stages == AlbumRecipes.STAGES[:7] and run.stage == "concept"
+
+
+def test_the_default_build_refuses_a_release_because_its_stages_are_not_built() -> None:
     runs = InMemoryRunRepository()
     with pytest.raises(ApplicationError) as refused:
         CreateRun(runs, InMemoryQueue()).create(ALBUM)
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
-    assert refused.value.message == "this build cannot start an album book"
+    assert "--no-release" in refused.value.message
     assert list(runs.run_ids()) == []
+
+
+def test_the_pre_flight_is_asked_about_the_brief_and_whether_it_is_a_release() -> None:
+    preflight = Preflight()
+    creator(preflight=preflight).create(ALBUM, release=False)
+    creator(preflight=preflight).create(ALBUM)
+    assert preflight.asked == [(ALBUM, False), (ALBUM, True)]
+
+
+def test_a_pre_flight_that_refuses_stops_the_run_before_anything_is_saved() -> None:
+    runs = InMemoryRunRepository()
+    with pytest.raises(ApplicationError) as refused:
+        creator(runs, Preflight(refuse=True)).create(ALBUM)
+    assert refused.value.code == "GENRE_UNKNOWN"
+    assert list(runs.run_ids()) == []
+
+
+def test_a_book_that_is_not_an_album_is_not_pre_flighted() -> None:
+    preflight = Preflight()
+    CreateRun(
+        InMemoryRunRepository(),
+        InMemoryQueue(),
+        plans={BookKind.NOVEL: NovelRecipes().plan()},
+        preflight=preflight,
+    ).create(NOVEL)
+    assert preflight.asked == []
 
 
 def test_an_album_run_keeps_the_whole_plan_by_default() -> None:
@@ -94,24 +156,3 @@ def test_an_album_cannot_be_narrated() -> None:
     with pytest.raises(ApplicationError) as refused:
         creator().create(ALBUM, mode="audiobook")
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
-
-
-def test_an_unknown_genre_is_refused_before_anything_is_saved() -> None:
-    from engineering_influence.infrastructure.music_profiles.toml_genre_profile_library import (
-        TomlGenreProfileLibrary,
-    )
-    from engineering_influence.services.genre_profile_parser import GenreProfileParser
-
-    runs = InMemoryRunRepository()
-    polka = BookBrief(BookKind.ALBUM, "a dance", 5_000_000, album=AlbumSpec("polka"))
-    guarded = CreateRun(
-        runs,
-        InMemoryQueue(),
-        plans=PLANS,
-        genres=TomlGenreProfileLibrary(GenreProfileParser()),
-    )
-    with pytest.raises(ApplicationError) as refused:
-        guarded.create(polka)
-    assert refused.value.code == "GENRE_UNKNOWN"
-    assert list(runs.run_ids()) == []
-    assert guarded.create(ALBUM).stage == "concept"

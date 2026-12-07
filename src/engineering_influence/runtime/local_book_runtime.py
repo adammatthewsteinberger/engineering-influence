@@ -76,7 +76,7 @@ class LocalBookRuntime(LocalBookCreatorInterface):
         queue = InMemoryQueue()
         executor = self._stages.build(artifacts, journal)
         self._book = LocalBookRun(
-            CreateRun(runs, queue, artifacts=artifacts, genres=self._stages.genres()),
+            CreateRun(runs, queue, artifacts=artifacts, preflight=self._stages.album_preflight()),
             AdvanceRun(runs, journal, executor, queue, FailureClassifier()),
             ResumeRun(runs, queue),
             ResolveSpendConsent(runs, queue),
