@@ -95,3 +95,32 @@ def test_an_unusable_profile_is_refused(change: dict[str, object], message: str)
 def test_the_refusal_names_the_profile() -> None:
     with pytest.raises(ValueError, match="genre profile 'pop'"):
         replace(POP, swing=2)
+
+
+def test_a_profile_summarises_its_forms_tempo_meters_and_length_for_a_prompt() -> None:
+    from engineering_influence.infrastructure.music_profiles.toml_genre_profile_library import (
+        TomlGenreProfileLibrary,
+    )
+    from engineering_influence.services.genre_profile_parser import GenreProfileParser
+
+    pop = TomlGenreProfileLibrary(GenreProfileParser()).get("pop")
+    text = pop.summary()
+    assert text.splitlines()[0].startswith("form 0: ")
+    assert f"tempo: {pop.tempo_min} to {pop.tempo_max} bpm" in text
+    assert f"song length: {pop.min_seconds} to {pop.max_seconds} seconds" in text
+
+
+def test_every_groove_a_profile_may_name_is_known() -> None:
+    assert "backbeat" in GenreProfile.GROOVES and "none" in GenreProfile.GROOVES
+    for groove in GenreProfile.GROOVES:
+        assert replace(POP, drum_groove=groove).drum_groove == groove
+
+
+def test_a_groove_nobody_wrote_is_refused() -> None:
+    with pytest.raises(ValueError, match="drum_groove is one of"):
+        replace(POP, drum_groove="polka")
+
+
+def test_a_band_of_more_than_fifteen_instruments_is_refused() -> None:
+    with pytest.raises(ValueError, match="at most 15"):
+        replace(POP, instrumentation=(0,) * 16)

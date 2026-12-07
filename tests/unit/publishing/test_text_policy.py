@@ -34,3 +34,8 @@ def test_a_novel_may_use_em_dashes_print_scene_breaks_and_quote_the_word_draft()
 def test_an_unknown_kind_is_refused_with_the_valid_ones_named(name: str) -> None:
     with pytest.raises(ManuscriptError, match="'nonfiction', 'novel' or 'screenplay'"):
         TextPolicy.for_name(name)
+
+
+def test_an_album_is_not_a_manuscript_kind() -> None:
+    with pytest.raises(ManuscriptError, match="an album has no manuscript"):
+        TextPolicy.for_name("album")

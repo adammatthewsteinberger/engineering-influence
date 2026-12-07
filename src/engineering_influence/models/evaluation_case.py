@@ -33,6 +33,8 @@ class EvaluationCase(EvaluationCaseInterface):
         """Validate the case's name and kind when it is built."""
         if not self.NAME.fullmatch(self.name):
             raise ValueError("a case's name is lowercase letters, digits and hyphens")
+        if self.kind is BookKind.ALBUM:
+            raise ValueError("an evaluation case is a book; an album has no case yet")
         if not self.idea.strip():
             raise ValueError(f"case {self.name} needs an idea")
         if self.target_words is not None and (
