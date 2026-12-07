@@ -106,9 +106,7 @@ skill costs a prompt a line for each section until the model reads one.
   characters (so it is never cut), a skill has at most 64 sections and 200,000 characters of them, and a title is one line of at most
   100 characters with no angle brackets.
 - `read_skill` is offered in drafting and the editing passes as well as the earlier stages, and only when the skill is enabled for that stage.
-- **Not in an album's song stages.** `lyrics`, `harmony` and `melody` ask the model once per song with no tools at all, so
-  a reference skill enabled for one of them adds its index to the prompt but `read_skill` is not offered: the model is
-  shown sections it cannot open. Give those stages stage text (`[parts]`) instead.
+- An album's song stages (`lyrics`, `harmony` and `melody`) are offered it too, on each song's call, and no other tool.
 
 Reading is strict. Any other key (a misspelt one, `command`, `tools`, `url`, `untrusted`) is refused and
 named. The file must name itself the same as its file name. A file is at most 256 KiB, a skill at most 32

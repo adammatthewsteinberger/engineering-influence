@@ -6,12 +6,14 @@ from typing import ClassVar
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.prompt_library_interface import PromptLibraryInterface
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
+from engineering_influence.interfaces.tool_registry_interface import ToolRegistryInterface
 from engineering_influence.models.book_run import BookRun
 from engineering_influence.models.model_request import ModelRequest
 from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.music.genre_profile import GenreProfile
 from engineering_influence.models.music.song_plan import SongPlan
 from engineering_influence.models.prompt_template import PromptTemplate
+from engineering_influence.models.tool_definition import ToolDefinition
 from engineering_influence.services.album_lyrics_check import AlbumLyricsCheck
 from engineering_influence.services.interfaces.model_song_lyrics_drafter_interface import (
     ModelSongLyricsDrafterInterface,
@@ -23,8 +25,9 @@ from engineering_influence.services.interfaces.spend_guard_interface import Spen
 class ModelSongLyricsDrafter(ModelSongLyricsDrafterInterface):
     """The idea, the concept, the tracklist and the song's title and premise go into the prompt as untrusted blanks. A
     retry has a different prompt version, so the journal asks the model again rather than replaying the failed answer.
-    Skill text a person enabled for the ``lyrics`` stage is added after the prompt and its identity joins the version. An
-    answer cut off at the model's limit, or empty, stops the stage rather than reaching the checks."""
+    Skill text a person enabled for the ``lyrics`` stage is added after the prompt, its identity joins the version, and
+    the tools it names are offered. An answer cut off at the model's limit, or empty, stops the stage rather than
+    reaching the checks."""
 
     TEMPLATE: ClassVar[str] = "album_lyrics_song"
     STAGE: ClassVar[str] = "lyrics"
@@ -41,11 +44,13 @@ class ModelSongLyricsDrafter(ModelSongLyricsDrafterInterface):
         prompts: PromptLibraryInterface,
         loop: RunToolLoopInterface,
         guidance: StageGuidanceInterface,
+        tools: ToolRegistryInterface,
     ) -> None:
-        """Remember the prompts, the tool loop and the skills for each song's draft."""
+        """Remember the prompts, the tool loop, the skills and the tools their text names for each song's draft."""
         self._prompts = prompts
         self._loop = loop
         self._guidance = guidance
+        self._tools = tools
 
     def draft(
         self,
@@ -89,6 +94,7 @@ class ModelSongLyricsDrafter(ModelSongLyricsDrafterInterface):
         if not guidance.empty():
             prompt = f"{prompt}\n\n{guidance.text}"
             version = f"{template.identifier()}+{guidance.identity}#try{try_number}"
+        offered = self._offered(guidance.tools)
         if findings:
             prompt = f"{prompt}\n\n{self.REPAIR}\n\n{PromptTemplate.frame('findings', findings)}"
         request = ModelRequest(
@@ -96,6 +102,7 @@ class ModelSongLyricsDrafter(ModelSongLyricsDrafterInterface):
             prompt=prompt,
             max_output_tokens=self.MAX_OUTPUT_TOKENS,
             prompt_version=version,
+            tools=offered,
         )
         outcome = self._loop.run(guard, run.run_id, self.STAGE, self.STAGE_ATTEMPT, request)
         if not outcome.complete or not outcome.text.strip():
@@ -105,6 +112,14 @@ class ModelSongLyricsDrafter(ModelSongLyricsDrafterInterface):
                 http_status=502,
             )
         return outcome.text.strip()
+
+    def _offered(self, names: tuple[str, ...]) -> tuple[ToolDefinition, ...]:
+        try:
+            return self._tools.definitions(names)
+        except ValueError as error:
+            raise ApplicationError(
+                code="STAGE_TOOL_UNKNOWN", message=str(error), http_status=500
+            ) from error
 
     @staticmethod
     def _render(template: PromptTemplate, part: str, values: dict[str, str]) -> str:

@@ -82,6 +82,7 @@ def test_show_prints_the_terms_and_facts(
     assert run(Bank([make_bank(credit="")]), "show", "lem_ds25") == 0
     out = capsys.readouterr().out
     assert "terms: https://bank.example/terms (read 2026-12-06)" in out
+    assert "get it from: https://bank.example\n" in out  # where SINGER_NOT_FOUND sends you
     assert "credit: none required" in out and "voices: lem_ds25:civet" in out
 
 

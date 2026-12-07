@@ -588,6 +588,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                     prompts,
                     loop,
                     guidance,
+                    tools,
                     ModelSongHarmonyDrafter.TEMPLATE,
                     ModelSongHarmonyDrafter.STAGE,
                     ModelSongHarmonyDrafter.MAX_OUTPUT_TOKENS,
@@ -609,6 +610,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                     prompts,
                     loop,
                     guidance,
+                    tools,
                     ModelSongMelodyDrafter.TEMPLATE,
                     ModelSongMelodyDrafter.STAGE,
                     ModelSongMelodyDrafter.MAX_OUTPUT_TOKENS,
@@ -691,7 +693,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
-            ModelSongLyricsDrafter(prompts, loop, guidance),
+            ModelSongLyricsDrafter(prompts, loop, guidance, tools),
             sheets,
             AlbumLyricsCheck(
                 LyricChecker(

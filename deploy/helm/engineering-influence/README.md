@@ -2,7 +2,8 @@
 
 The chart runs the API and the worker, plus the optional services they use. Each dependency is either in the chart or
 provided from outside it, and every choice is one value. The defaults deploy nothing extra and expect a Secret you
-create, `existingSecret`, that holds the app's settings. See `docs/DEPLOYMENT.md` for the full install.
+create, `existingSecret`, that holds the app's settings; list any key of it beyond the chart's own (a model key, a
+search key) in `extraSecretKeys`, or it never reaches a pod. See `docs/DEPLOYMENT.md` for the full install.
 
 ## Components and how to swap each
 

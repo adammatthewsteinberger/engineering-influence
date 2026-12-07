@@ -125,8 +125,8 @@ the next request carries.
 
 The runtime registers `web_search` and `fetch_url` (model-backed runs only), and only the research stage
 names them. A run given a skill lock (`EI_SKILL_LOCK`) also registers the read-only `read_skill`, and a stage is
-offered it only when a skill with reference sections is enabled for that stage ([SKILLS.md](SKILLS.md)). An album's
-song calls (`lyrics`, `harmony`, `melody`) offer no tools at all, not even `read_skill`. A run given a tool lock (`EI_TOOL_LOCK`) also registers the tools of each locked MCP server as
+offered it only when a skill with reference sections is enabled for that stage ([SKILLS.md](SKILLS.md)); an album's
+song calls (`lyrics`, `harmony`, `melody`) are offered it the same way, and no other tool. A run given a tool lock (`EI_TOOL_LOCK`) also registers the tools of each locked MCP server as
 `<server>__<tool>`, and a stage is offered one only if the lock grants it that stage ([TOOL_LOCK.md](TOOL_LOCK.md#in-a-run)).
 
 - **`web_search`** lists titles and links, best first, with no page text (a hit carries no snippet), so

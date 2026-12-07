@@ -17,6 +17,7 @@ class RecordingRunner(ProcessRunnerInterface):
     def __init__(self, status: int = 0, stdout: str = "", stderr: str = "") -> None:
         self._result = (status, stdout, stderr)
         self.calls: list[tuple[list[str], Path | None]] = []
+        self.envs: list[object] = []
 
     def run(
         self,
@@ -27,6 +28,7 @@ class RecordingRunner(ProcessRunnerInterface):
         watch: Path | None = None,
     ) -> tuple[int, str, str]:
         self.calls.append((command, cwd))
+        self.envs.append(env)
         return self._result
 
 
@@ -62,3 +64,33 @@ def test_the_output_is_stdout_and_stderr_together() -> None:
         1,
         "ERROR a: [r] one\nWARN b: [r] two\n",
     )
+
+
+def test_the_command_gets_an_allow_listed_environment_and_none_of_the_workers_secrets() -> None:
+    runner = RecordingRunner()
+    check = CommandCanonCheck.from_environment(
+        {
+            "EI_SCREENPLAY_CANON_CHECK": "python3 check.py",
+            "EI_SCREENPLAY_CANON_FOLDER": "/author/folder",
+            "PATH": "/usr/bin",
+            "HOME": "/home/author",
+            "LC_ALL": "C.UTF-8",
+            "EI_OPENROUTER_API_KEY": "sk-secret",
+            "EI_DATABASE_URL": "postgresql://user:pw@db/ei",
+        },
+        runner,
+    )
+    assert check is not None
+    check.run()
+    env = runner.envs[0]
+    assert isinstance(env, dict)
+    assert (
+        env["PATH"] == "/usr/bin" and env["HOME"] == "/home/author" and env["LC_ALL"] == "C.UTF-8"
+    )
+    assert not any("KEY" in name or "DATABASE" in name for name in env)
+
+
+def test_a_check_built_directly_still_never_inherits_the_whole_environment() -> None:
+    runner = RecordingRunner()
+    CommandCanonCheck(["check"], Path("/f"), runner, {"PATH": "/bin", "SECRET_TOKEN": "x"}).run()
+    assert runner.envs[0] == {"PATH": "/bin", "shell_escape": "f"}

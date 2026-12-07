@@ -6,9 +6,11 @@ from typing import ClassVar
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.prompt_library_interface import PromptLibraryInterface
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
+from engineering_influence.interfaces.tool_registry_interface import ToolRegistryInterface
 from engineering_influence.models.book_run import BookRun
 from engineering_influence.models.model_request import ModelRequest
 from engineering_influence.models.prompt_template import PromptTemplate
+from engineering_influence.models.tool_definition import ToolDefinition
 from engineering_influence.services.interfaces.model_song_call_interface import (
     ModelSongCallInterface,
 )
@@ -19,7 +21,8 @@ from engineering_influence.services.interfaces.spend_guard_interface import Spen
 class ModelSongCall(ModelSongCallInterface):
     """Fills the template with the values it names (any other value is ignored) and sends it. A retry has a different
     prompt version, so the journal asks the model again rather than replaying the failed answer. Skill text a person
-    enabled for the stage is added after the prompt and its identity joins the version. Findings from a failed check
+    enabled for the stage is added after the prompt and its identity joins the version, and the tools that text names
+    (``read_skill``, for a skill's reference sections) are offered with it. Findings from a failed check
     go in an untrusted block after a sentence that asks for the whole answer again. An answer cut off at the model's
     limit, or empty, stops the stage rather than reaching the checks."""
 
@@ -34,6 +37,7 @@ class ModelSongCall(ModelSongCallInterface):
         prompts: PromptLibraryInterface,
         loop: RunToolLoopInterface,
         guidance: StageGuidanceInterface,
+        tools: ToolRegistryInterface,
         template: str,
         stage: str,
         max_output_tokens: int,
@@ -42,6 +46,7 @@ class ModelSongCall(ModelSongCallInterface):
         self._prompts = prompts
         self._loop = loop
         self._guidance = guidance
+        self._tools = tools
         self._template = template
         self._stage = stage
         self._max_output_tokens = max_output_tokens
@@ -63,6 +68,7 @@ class ModelSongCall(ModelSongCallInterface):
         if not guidance.empty():
             prompt = f"{prompt}\n\n{guidance.text}"
             version = f"{template.identifier()}+{guidance.identity}#try{try_number}"
+        offered = self._offered(guidance.tools)
         if findings:
             prompt = f"{prompt}\n\n{self.REPAIR}\n\n{PromptTemplate.frame('findings', findings)}"
         request = ModelRequest(
@@ -70,6 +76,7 @@ class ModelSongCall(ModelSongCallInterface):
             prompt=prompt,
             max_output_tokens=self._max_output_tokens,
             prompt_version=version,
+            tools=offered,
         )
         outcome = self._loop.run(guard, run.run_id, self._stage, self.STAGE_ATTEMPT, request)
         if not outcome.complete or not outcome.text.strip():
@@ -79,6 +86,14 @@ class ModelSongCall(ModelSongCallInterface):
                 http_status=502,
             )
         return outcome.text.strip()
+
+    def _offered(self, names: tuple[str, ...]) -> tuple[ToolDefinition, ...]:
+        try:
+            return self._tools.definitions(names)
+        except ValueError as error:
+            raise ApplicationError(
+                code="STAGE_TOOL_UNKNOWN", message=str(error), http_status=500
+            ) from error
 
     @staticmethod
     def _render(template: PromptTemplate, part: str, values: dict[str, str]) -> str:

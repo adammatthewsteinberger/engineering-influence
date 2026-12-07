@@ -82,7 +82,7 @@ A book is **release-ready** only when every audit passes. The report ends with
 
 ## What is built, and what is not
 
-Be exact about today's state (version `1.0.2`):
+Be exact about today's state (version `1.0.3`):
 
 | | Status |
 |---|---|

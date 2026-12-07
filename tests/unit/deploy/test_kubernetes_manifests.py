@@ -86,3 +86,55 @@ def test_the_overlays_name_every_object_the_base_names() -> None:
         for doc in objects(run("kubectl", "kustomize", "deploy/kustomize/overlays/dev"))
     }
     assert base == dev
+
+
+def secret_env(container: dict[str, Any]) -> dict[str, tuple[str, str]]:
+    return {
+        e["name"]: (e["valueFrom"]["secretKeyRef"]["name"], e["valueFrom"]["secretKeyRef"]["key"])
+        for e in container.get("env", [])
+        if "secretKeyRef" in e.get("valueFrom", {})
+    }
+
+
+@needs_tools
+def test_an_extra_secret_key_reaches_every_pod_that_runs_the_app() -> None:
+    docs = objects(
+        run(
+            "helm", "template", "ei", "deploy/helm/engineering-influence",
+            "--set", "existingSecret=ei-secrets",
+            "--set", "extraSecretKeys={EI_OPENROUTER_API_KEY,BRAVE_SEARCH_API_KEY}",
+        )
+    )  # fmt: skip
+    pods = [
+        *by_kind(docs, "Deployment").values(),
+        *by_kind(docs, "Job").values(),
+    ]
+    app = [
+        c
+        for doc in pods
+        for c in doc["spec"]["template"]["spec"]["containers"]
+        if "EI_DATABASE_URL" in secret_env(c)
+    ]
+    assert len(app) >= 3  # the API, the worker and the migration job
+    for container in app:
+        env = secret_env(container)
+        assert env["EI_OPENROUTER_API_KEY"] == ("ei-secrets", "EI_OPENROUTER_API_KEY")
+        assert env["BRAVE_SEARCH_API_KEY"] == ("ei-secrets", "BRAVE_SEARCH_API_KEY")
+
+
+@needs_tools
+@pytest.mark.parametrize(
+    ("key", "reason"),
+    [("lower-case", "is not an environment variable name"), ("EI_API_KEYS", "is set already")],
+)
+def test_an_extra_secret_key_that_is_not_a_name_or_is_set_already_is_refused(
+    key: str, reason: str
+) -> None:
+    refused = subprocess.run(
+        [
+            "helm", "template", "ei", "deploy/helm/engineering-influence",
+            "--set", "existingSecret=ei-secrets", "--set", f"extraSecretKeys={{{key}}}",
+        ],
+        capture_output=True, text=True, cwd=ROOT, check=False,
+    )  # fmt: skip
+    assert refused.returncode != 0 and reason in refused.stderr

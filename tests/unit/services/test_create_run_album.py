@@ -71,7 +71,10 @@ def test_the_default_build_refuses_a_release_because_its_tools_are_not_checked()
     with pytest.raises(ApplicationError) as refused:
         CreateRun(runs, InMemoryQueue()).create(ALBUM)
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
-    assert "ei book create" in refused.value.message
+    assert "only ``ei book create`` can start an album" in refused.value.message
+    assert (
+        "any other entry point can start one" not in refused.value.message
+    )  # none can: no brief asks for no release
     assert list(runs.run_ids()) == []
 
 

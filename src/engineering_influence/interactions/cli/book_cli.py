@@ -427,8 +427,9 @@ class BookCli(BookCliInterface):
         for issue in run.issues:
             print(f"issue: {issue.code}: {issue.detail}", file=sys.stderr)
         if run.status is RunStatus.COMPLETED:
+            work, finished = self._finished(run)
             print(
-                f"the book is written to {out} ({done.files} files; the finished files are in {out}/run/book); {spent}"
+                f"the {work} is written to {out} ({done.files} files; the finished files are in {out}/{finished}); {spent}"
             )
             return 0
         print(
@@ -436,6 +437,16 @@ class BookCli(BookCliInterface):
             file=sys.stderr,
         )
         return 1
+
+    @staticmethod
+    def _finished(run: BookRun) -> tuple[str, str]:
+        """Name the kind of work and the folder under the output where its finished files are."""
+        kind = run.brief.kind
+        if kind is BookKind.SCREENPLAY:
+            return "screenplay", "run"
+        if kind is BookKind.ALBUM:
+            return "album", "run/release" if "package" in run.plan.stages else "run/sheets"
+        return "book", "run/book"
 
     def _brief(self, arguments: argparse.Namespace) -> BookBrief:
         for name, value in (

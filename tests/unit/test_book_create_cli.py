@@ -28,6 +28,7 @@ from engineering_influence.models.budget import Budget
 from engineering_influence.models.budget_plan import BudgetPlan
 from engineering_influence.models.cost_estimate import CostEstimate
 from engineering_influence.models.export_summary import ExportSummary
+from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.quality_issue import QualityIssue
 from engineering_influence.models.run_status import RunStatus
 from engineering_influence.models.source_entry import SourceEntry
@@ -685,3 +686,31 @@ def test_an_album_is_not_told_about_an_audiobook(
     harness = Harness(run_in(RunStatus.COMPLETED))
     assert harness.run("a record", *album(tmp_path), "--genre", "pop") == 0
     assert "audiobook:" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("plan", "said"),
+    [
+        (PLAN, "the book is written to {out} (14 files; the finished files are in {out}/run/book)"),
+        (
+            StagePlan(BookKind.SCREENPLAY, ("brief", "build_screenplay_pdf")),
+            "the screenplay is written to {out} (14 files; the finished files are in {out}/run)",
+        ),
+        (
+            StagePlan(BookKind.ALBUM, ("concept", "engrave", "package")),
+            "the album is written to {out} (14 files; the finished files are in {out}/run/release)",
+        ),
+        (
+            StagePlan(BookKind.ALBUM, ("concept", "engrave")),
+            "the album is written to {out} (14 files; the finished files are in {out}/run/sheets)",
+        ),
+    ],
+)
+def test_the_last_line_names_where_this_kind_of_work_leaves_its_finished_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], plan: StagePlan, said: str
+) -> None:
+    album = AlbumSpec("pop") if plan.kind is BookKind.ALBUM else None
+    brief = BookBrief(plan.kind, "bees", 5_000_000, album=album)
+    harness = Harness(run_in(RunStatus.COMPLETED, brief=brief, plan=plan, stage=plan.stages[-1]))
+    assert harness.run("an idea", *create(tmp_path)) == 0
+    assert said.format(out=tmp_path / "out") in capsys.readouterr().out

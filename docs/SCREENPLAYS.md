@@ -10,8 +10,8 @@ ei book create --kind screenplay "the harbour film" --source ./manuscript --bibl
 
 A screenplay run is written from two folders the author keeps: the source folder, which it needs, and the bible folder,
 which it may have. Neither is committed to this repository. The files it makes are exported under `run/` in the
-`--out` folder (for example `run/screenplay.pdf`), not under `run/book/`, although the command's closing line names
-`run/book` for every kind.
+`--out` folder (for example `run/screenplay.pdf`), not under `run/book/`, and the command's closing line names
+`run`.
 
 ## The source folder (ADR 0017)
 
