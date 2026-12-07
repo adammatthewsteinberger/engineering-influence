@@ -28,3 +28,15 @@ def test_stress_must_be_a_whole_number(stress: object) -> None:
 def test_function_word_must_be_a_bool() -> None:
     with pytest.raises(ValueError, match="function_word"):
         Syllable("sky", 1, function_word=1)  # type: ignore[arg-type]
+
+
+def test_word_and_line_flags_default_to_a_word_start_inside_a_line() -> None:
+    syllable = Syllable("sky", 1)
+    assert syllable.starts_word is True
+    assert syllable.ends_line is False
+
+
+@pytest.mark.parametrize("field", ["starts_word", "ends_line"])
+def test_word_and_line_flags_must_be_bools(field: str) -> None:
+    with pytest.raises(ValueError, match="starts_word"):
+        Syllable("sky", 1, **{field: 1})  # type: ignore[arg-type]

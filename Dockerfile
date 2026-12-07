@@ -3,6 +3,7 @@
 #
 #   docker build -t engineering-influence:local .                  # the slim image (default)
 #   docker build --target worker-tex -t engineering-influence:tex . # the worker with the TeX toolchain
+#   docker build --target worker-music -t engineering-influence:music . # the worker image with the album's programs
 #
 # The TeX image is large (the TeX Live packages alone are over a gigabyte). It does what the slim image
 # does, plus the tools a book build calls: lualatex, latexmk, tex4ebook, pdftoppm, epubcheck and a Java runtime.
@@ -35,6 +36,26 @@ COPY --from=build /app/.venv /app/.venv
 # PDFs and EPUBs here. Other cache directories (a subfolder of /tmp, or a separate tmpfs) did not.
 ENV PATH="/app/.venv/bin:${PATH}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     HOME=/tmp TEXMFVAR=/tmp TEXMFCACHE=/tmp
+USER app
+ENTRYPOINT ["ei"]
+CMD ["serve", "worker"]
+
+# The music worker: what an album's stages run as separate programs. LilyPond engraves the sheet music, FluidSynth
+# plays the band with a General MIDI SoundFont, and ffmpeg mixes, masters and encodes. DiffSinger and the vocal polish
+# programs are not here: they need a GPU or an Apple chip and a voicebank the licence says the package may not
+# download, so a release run needs `ei` started where they are (docs/ALBUMS.md). The SoundFont is Debian's FluidR3 package,
+# whose licence is in its copyright file; the notice below points at each package's licence and at where Debian keeps
+# its source. HOME is /tmp because the
+# filesystem is read-only and LilyPond and fontconfig keep caches under the home directory.
+FROM python:3.13-slim AS worker-music
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ffmpeg fluidsynth fluid-soundfont-gm lilypond procps \
+ && rm -rf /var/lib/apt/lists/*
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+COPY --from=build /app/.venv /app/.venv
+COPY deploy/docker/music-notice.txt /usr/share/doc/engineering-influence-music/NOTICE
+ENV PATH="/app/.venv/bin:${PATH}" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
 USER app
 ENTRYPOINT ["ei"]
 CMD ["serve", "worker"]

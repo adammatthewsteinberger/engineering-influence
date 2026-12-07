@@ -1,0 +1,25 @@
+# Genre profile: Singer-songwriter. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "singer_songwriter"
+title = "Singer-songwriter"
+forms = [
+  ["verse", "verse", "chorus", "verse", "bridge", "chorus"],
+  ["intro", "verse", "chorus", "verse", "chorus", "outro"],
+]
+min_seconds = 150
+max_seconds = 300
+first_chorus_min = 40
+first_chorus_max = 80
+tempo_min = 70
+tempo_max = 120
+meters = ["4/4", "3/4", "6/8"]
+harmony_style = "functional"
+max_borrowed = 3
+step_inertia = 0.4
+max_mean_interval = 3.5
+hook_low = 4
+hook_high = 9
+swing = 0.0
+instrumentation = [0, 25]
+drum_groove = "sparse"
+voice_styles = ["intimate", "warm"]
+singalong = true

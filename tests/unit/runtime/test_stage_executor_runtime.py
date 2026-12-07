@@ -813,3 +813,38 @@ def test_a_placeholder_or_unknown_executor_has_no_model_to_hand_over(kind: str) 
     with pytest.raises(ApplicationError) as error:
         rt.model()
     assert error.value.code == "STAGE_EXECUTOR_UNKNOWN" and error.value.http_status == 503
+
+
+def test_the_genre_profiles_and_voice_bank_come_from_the_package_then_the_named_folders(
+    tmp_path: Path,
+) -> None:
+    import os
+
+    genres = tmp_path / "genres"
+    genres.mkdir()
+    shipped = runtime({}).genres().get("pop")
+    (genres / "pop2.toml").write_text(
+        (
+            Path(__file__).resolve().parents[3]
+            / "src/engineering_influence/infrastructure/music_profiles/genres/pop.toml"
+        )
+        .read_text(encoding="utf-8")
+        .replace('name = "pop"', 'name = "pop2"')
+    )
+    voices = tmp_path / "voices"
+    voices.mkdir()
+    rt = runtime(
+        {
+            "EI_GENRE_PROFILES": os.pathsep.join([str(genres), ""]),
+            "EI_VOICE_CATALOGS": str(voices),
+            "EI_VOICES_ATTESTATIONS": str(tmp_path / "attestations.toml"),
+        }
+    )
+    assert shipped.name == "pop" and "pop2" in rt.genres().names()
+    assert rt.genres() is rt.genres() and rt.voice_bank() is rt.voice_bank()
+    assert rt.voice_bank().attestations() == () and len(rt.voice_bank().banks()) >= 4
+
+
+def test_with_no_variables_the_shipped_catalogs_are_read() -> None:
+    rt = runtime({})
+    assert "pop" in rt.genres().names() and rt.voice_bank().attestations() == ()

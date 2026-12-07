@@ -1,0 +1,25 @@
+# Genre profile: Blues. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "blues"
+title = "Blues"
+forms = [
+  ["intro", "verse", "verse", "verse", "bridge", "verse", "outro"],
+  ["verse", "verse", "verse", "verse"],
+]
+min_seconds = 120
+max_seconds = 270
+first_chorus_min = 25
+first_chorus_max = 70
+tempo_min = 60
+tempo_max = 120
+meters = ["4/4", "12/8"]
+harmony_style = "functional"
+max_borrowed = 6
+step_inertia = 0.15
+max_mean_interval = 3.5
+hook_low = 4
+hook_high = 9
+swing = 0.5
+instrumentation = [27, 33, 22, 16]
+drum_groove = "shuffle"
+voice_styles = ["raspy", "gritty"]
+singalong = false

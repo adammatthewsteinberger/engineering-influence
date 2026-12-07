@@ -201,6 +201,21 @@
           "arguments": [
             {
               "choices": null,
+              "default": null,
+              "dest": "album_minutes",
+              "flags": [
+                "--album-minutes"
+              ],
+              "name": "--album-minutes",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "takes_value": true,
+              "type": "int"
+            },
+            {
+              "choices": null,
               "default": false,
               "dest": "approve_spend",
               "flags": [
@@ -262,6 +277,36 @@
             {
               "choices": null,
               "default": false,
+              "dest": "explicit",
+              "flags": [
+                "--explicit"
+              ],
+              "name": "--explicit",
+              "nargs": 0,
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "takes_value": false,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "dest": "genre",
+              "flags": [
+                "--genre"
+              ],
+              "name": "--genre",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": false,
               "dest": "ignore_estimate",
               "flags": [
                 "--ignore-estimate"
@@ -276,6 +321,7 @@
             },
             {
               "choices": [
+                "album",
                 "nonfiction",
                 "novel",
                 "screenplay"
@@ -334,6 +380,21 @@
                 "--no-keep-awake"
               ],
               "name": "--no-keep-awake",
+              "nargs": 0,
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "takes_value": false,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": false,
+              "dest": "no_release",
+              "flags": [
+                "--no-release"
+              ],
+              "name": "--no-release",
               "nargs": 0,
               "positional": false,
               "repeatable": false,
@@ -449,6 +510,21 @@
             {
               "choices": null,
               "default": null,
+              "dest": "songs",
+              "flags": [
+                "--songs"
+              ],
+              "name": "--songs",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "takes_value": true,
+              "type": "int"
+            },
+            {
+              "choices": null,
+              "default": null,
               "dest": "source",
               "flags": [
                 "--source"
@@ -544,6 +620,21 @@
                 "--trim-size"
               ],
               "name": "--trim-size",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "dest": "voice",
+              "flags": [
+                "--voice"
+              ],
+              "name": "--voice",
               "nargs": null,
               "positional": false,
               "repeatable": false,
@@ -2197,6 +2288,150 @@
               "positional": true,
               "repeatable": false,
               "required": false,
+              "takes_value": true,
+              "type": null
+            }
+          ]
+        }
+      }
+    },
+    "voices": {
+      "arguments": [],
+      "command_required": true,
+      "commands": {
+        "attest": {
+          "arguments": [
+            {
+              "choices": null,
+              "default": null,
+              "dest": "by",
+              "flags": [
+                "--by"
+              ],
+              "name": "--by",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "dest": "bank",
+              "flags": [],
+              "name": "bank",
+              "nargs": null,
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": [
+                "license",
+                "terms_review",
+                "vocoder"
+              ],
+              "default": null,
+              "dest": "kind",
+              "flags": [],
+              "name": "kind",
+              "nargs": null,
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            }
+          ]
+        },
+        "list": {
+          "arguments": []
+        },
+        "show": {
+          "arguments": [
+            {
+              "choices": null,
+              "default": null,
+              "dest": "bank",
+              "flags": [],
+              "name": "bank",
+              "nargs": null,
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            }
+          ]
+        },
+        "train": {
+          "arguments": [
+            {
+              "choices": null,
+              "default": null,
+              "dest": "by",
+              "flags": [
+                "--by"
+              ],
+              "name": "--by",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "dest": "corpus",
+              "flags": [
+                "--corpus"
+              ],
+              "name": "--corpus",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": [
+                "alto",
+                "baritone",
+                "bass",
+                "mezzo",
+                "soprano",
+                "tenor"
+              ],
+              "default": null,
+              "dest": "part",
+              "flags": [
+                "--part"
+              ],
+              "name": "--part",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "dest": "bank",
+              "flags": [],
+              "name": "bank",
+              "nargs": null,
+              "positional": true,
+              "repeatable": false,
+              "required": true,
               "takes_value": true,
               "type": null
             }
