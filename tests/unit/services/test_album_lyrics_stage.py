@@ -26,6 +26,7 @@ from engineering_influence.services.json_object_reader import JsonObjectReader
 from engineering_influence.services.lyric_checker import LyricChecker
 from engineering_influence.services.lyric_sheet_json import LyricSheetJson
 from engineering_influence.services.lyric_sheet_parser import LyricSheetParser
+from engineering_influence.services.lyric_syllabifier import LyricSyllabifier
 from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.novel_recipes import NovelRecipes
 from engineering_influence.services.rhyme_classifier import RhymeClassifier
@@ -91,6 +92,7 @@ def executor(
         TracklistParser(ModelJson()),
         drafter,
         LyricSheetParser(JsonObjectReader(), SectionLabelReader()),
+        LyricSyllabifier(SyllableStress(pronunciations)),
         AlbumLyricsCheck(checker),
         LyricSheetJson(),
         GENRES,
@@ -257,3 +259,14 @@ def test_the_stored_title_is_the_tracklists_even_when_case_differs(
     store = stocked(1)
     go(Drafter(words("rain  FALLS!")), store, real_pronunciations, run_for(brief(songs=1)))
     assert json.loads(store.get("run-1", "lyrics/song_01.json"))["title"] == "Rain Falls"  # type: ignore[arg-type]
+
+
+def test_a_word_the_lyricist_left_whole_is_split_by_the_dictionary_and_stored_split(
+    real_pronunciations: PronunciationsInterface,
+) -> None:
+    whole = words().replace("the clouds drift by", "the water drifts by")
+    store, drafter = stocked(1), Drafter(whole)
+    go(drafter, store, real_pronunciations, run_for(brief(songs=1)))
+    assert [a[:2] for a in drafter.asked] == [(1, 1)]
+    saved = json.loads(store.get("run-1", "lyrics/song_01.json"))  # type: ignore[arg-type]
+    assert "the wa-ter drifts by" in saved["sections"][0]["lines"]

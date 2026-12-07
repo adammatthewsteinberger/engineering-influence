@@ -27,6 +27,9 @@ from engineering_influence.services.interfaces.lyric_sheet_json_interface import
 from engineering_influence.services.interfaces.lyric_sheet_parser_interface import (
     LyricSheetParserInterface,
 )
+from engineering_influence.services.interfaces.lyric_syllabifier_interface import (
+    LyricSyllabifierInterface,
+)
 from engineering_influence.services.interfaces.model_song_lyrics_drafter_interface import (
     ModelSongLyricsDrafterInterface,
 )
@@ -37,7 +40,8 @@ from engineering_influence.services.interfaces.tracklist_parser_interface import
 
 
 class AlbumLyricsStageExecutor(StageExecutorInterface):
-    """Each song is drafted from the concept, the tracklist and the genre profile, read into a lyric sheet and checked.
+    """Each song is drafted from the concept, the tracklist and the genre profile, read into a lyric sheet, has the words
+    the lyricist left whole split into the syllables the dictionary gives them, and is checked.
     A song that fails is drafted once more with the problems quoted; if the second draft fails too the stage stops and
     names the song. A song is stored as soon as it passes, so a stage that stops at song 7 keeps songs 1 to 6."""
 
@@ -51,16 +55,19 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
         tracklists: TracklistParserInterface,
         drafter: ModelSongLyricsDrafterInterface,
         sheets: LyricSheetParserInterface,
+        syllables: LyricSyllabifierInterface,
         check: AlbumLyricsCheckInterface,
         writer: LyricSheetJsonInterface,
         genres: GenreProfileLibraryInterface,
         guards: Callable[[Budget], SpendGuardInterface],
     ) -> None:
-        """Read the run's artifacts, draft with `drafter` under a guard from `guards`, check, and store what `writer` writes."""
+        """Read the run's artifacts, draft with `drafter` under a guard from `guards`, split whole words with `syllables`,
+        check, and store what `writer` writes."""
         self._artifacts = artifacts
         self._tracklists = tracklists
         self._drafter = drafter
         self._sheets = sheets
+        self._syllables = syllables
         self._check = check
         self._writer = writer
         self._genres = genres
@@ -117,7 +124,7 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
                 findings,
             )
             try:
-                sheet = self._sheets.parse(answer)
+                sheet = self._syllables.split(self._sheets.parse(answer))
             except ApplicationError as error:
                 problems = (error.message,)
             else:
