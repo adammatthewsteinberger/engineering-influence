@@ -123,3 +123,34 @@ def test_digital_silence_has_no_loudness_and_says_so() -> None:
         sound.writeframes(bytes(4 * RATE))
     with pytest.raises(ApplicationError, match="silent"):
         meter.measure(silent.getvalue())
+
+
+def test_a_stem_with_a_latin_one_tag_leaves_no_tag_in_the_mix_and_the_meter_still_reads_it() -> (
+    None
+):
+    mixer, meter, _ = tools()
+    plain = stem(3.0, "sine", 2)
+    tag = b"INFOICMT" + struct.pack("<I", 9) + "café take".encode("latin-1") + b"\x00"
+    listing = b"LIST" + struct.pack("<I", 4 + len(tag) + 1) + b"INFO"[:4] + tag[:-1] + b"\x00\x00"
+    tagged = b"RIFF" + struct.pack("<I", len(plain) - 8 + len(listing)) + plain[8:] + listing
+    mixed = mixer.mix([MixStem("vocal", tagged, 0.0)], 3.0)
+    assert mixed.status == 0, mixed.log
+    assert b"caf" not in mixed.wav
+    assert meter.measure(mixed.wav).integrated < 0
+
+
+def test_stems_that_are_all_shorter_than_the_song_still_give_a_mix_of_its_length() -> None:
+    mixer, _, inspector = tools()
+    mixed = mixer.mix([MixStem("drums", stem(8.0, "noise", 2), 0.0)], 10.0)
+    assert mixed.status == 0, mixed.log
+    assert inspector.inspect(mixed.wav).seconds == pytest.approx(10.0, abs=0.05)
+
+
+def test_a_recording_too_quiet_to_measure_is_refused_not_given_a_made_up_loudness() -> None:
+    mixer, meter, _ = tools()
+    faint = mixer.mix(
+        [MixStem("drums", stem(5.0, "noise", 2), -60.0)], 5.0
+    )  # noise at about -86 dBFS
+    assert faint.status == 0, faint.log
+    with pytest.raises(ApplicationError, match="silent"):
+        meter.measure(faint.wav)

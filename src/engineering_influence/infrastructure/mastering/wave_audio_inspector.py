@@ -15,8 +15,8 @@ from engineering_influence.models.music.audio_facts import AudioFacts
 class WaveAudioInspector(AudioInspectorInterface):
     """Reads 16-, 24- and 32-bit integer and 32- and 64-bit floating-point WAV files (``wave`` reads neither the 24-bit nor
     the floating-point ones the mix is made of), including the ``WAVE_FORMAT_EXTENSIBLE`` header ffmpeg writes for more
-    than two channels. The samples are read in blocks of a tenth of a second, so a song is a few seconds of work and a few
-    megabytes of memory.
+    than two channels. The samples are read in blocks of a tenth of a second, so a song is a few seconds of work. The file's samples are held in memory (about the size of the file, four
+    times that for 24-bit).
 
     A block quieter than -60 dBFS is silent, and a sample at or within 0.01% of full scale is clipped. The file is
     refused, with ``STAGE_OUTPUT_INVALID``, when it is not a RIFF WAV, has no sound, or is a format this does not read.

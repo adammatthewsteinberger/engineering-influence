@@ -22,7 +22,7 @@ from engineering_influence.models.tool_limits import ToolLimits
 
 class FfmpegMixMaster(MixMasterInterface):
     """ffmpeg is run as a subprocess, never imported. A mix puts every stem at 44.1 kHz stereo (a mono voice is placed in
-    the centre), applies its gain, cuts it to the song's length, sums them without the normalising ``amix`` does by default
+    the centre), applies its gain, cuts it to the song's length (a shorter one is padded with silence, so the mix is never shorter than the song), sums them without the normalising ``amix`` does by default
     (``normalize=0``, which needs ffmpeg 4.4 or newer) and fades the last quarter second out. It is kept as 32-bit
     floating point, because the sum of stems may pass full scale and must not be clipped before the level is set.
 
@@ -80,7 +80,7 @@ class FfmpegMixMaster(MixMasterInterface):
         fade = min(self.FADE_SECONDS, seconds / 2)
         parts = [
             f"[{n}:a]aresample={self.SAMPLE_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,"
-            f"volume={stem.gain_db:.3f}dB,atrim=end={seconds:.6f},asetpts=PTS-STARTPTS[a{n}]"
+            f"volume={stem.gain_db:.3f}dB,apad=whole_dur={seconds:.6f},atrim=end={seconds:.6f},asetpts=PTS-STARTPTS[a{n}]"
             for n, stem in enumerate(stems)
         ]
         joined = "".join(f"[a{n}]" for n in range(len(stems)))
@@ -111,8 +111,14 @@ class FfmpegMixMaster(MixMasterInterface):
             # A fixed argument list and no shell; every file is in the scratch folder and named by this class.
             command = [executable, "-nostdin", "-hide_banner", "-loglevel", "error", "-y"]
             for name in files:
-                command += ["-i", name]
-            command += [*arguments, "out.wav"]
+                command += [
+                    "-f",
+                    "wav",
+                    "-i",
+                    name,
+                ]  # a WAV is read as one, whatever else the bytes look like
+            # no tag of a stem (a polish program may write any) is carried into the mix or the master
+            command += [*arguments, "-map_metadata", "-1", "-fflags", "+bitexact", "out.wav"]
             try:
                 status, stdout, stderr = self._runner.run(
                     command,

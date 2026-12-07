@@ -124,7 +124,7 @@ def test_a_mix_gives_every_stem_its_own_input_gain_and_cut_and_sums_them_without
     assert command.count("-i") == 2 and "-nostdin" in command and command[-1] == "out.wav"
     graph = command[command.index("-filter_complex") + 1]
     assert (
-        "[0:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.000dB,atrim=end=10.000000"
+        "[0:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.000dB,apad=whole_dur=10.000000,atrim=end=10.000000"
         in graph
     )
     assert "[1:a]" in graph and "volume=-6.000dB" in graph
@@ -298,3 +298,38 @@ def test_no_ffmpeg_for_the_meter_is_a_mistake_in_the_setup() -> None:
     with pytest.raises(ApplicationError) as error:
         meter(Runner(), Finder(None)).measure(b"wav")
     assert error.value.code == "MASTERING_NOT_CONFIGURED"
+
+
+def test_every_input_is_read_as_a_wav_and_no_tag_of_a_stem_reaches_the_output() -> None:
+    runner = Runner()
+    mixer(runner).mix(STEMS, 10.0)
+    mixer(runner).master(b"mix", 0.0, -1.0)
+    for command in runner.calls:
+        for at, word in enumerate(command):
+            if word == "-i":
+                assert command[at - 2 : at] == ["-f", "wav"]
+        assert "-map_metadata" in command and command[command.index("-map_metadata") + 1] == "-1"
+        assert command[command.index("-fflags") + 1] == "+bitexact" and command[-1] == "out.wav"
+
+
+def test_a_stem_shorter_than_the_song_is_padded_so_the_mix_is_never_short() -> None:
+    runner = Runner()
+    mixer(runner).mix(STEMS[:1], 10.0)
+    graph = runner.calls[0][runner.calls[0].index("-filter_complex") + 1]
+    assert "apad=whole_dur=10.000000,atrim=end=10.000000" in graph
+
+
+def test_a_recording_at_the_meters_floor_has_no_loudness_whatever_its_peak() -> None:
+    quiet = LOG.replace(
+        "I:         -14.1 LUFS\n    Threshold", "I:         -70.0 LUFS\n    Threshold"
+    )
+    with pytest.raises(ApplicationError, match="silent"):
+        meter(Runner(stderr=quiet)).measure(b"wav")
+
+
+def test_output_that_is_not_text_is_a_failed_measurement_not_a_crash() -> None:
+    with pytest.raises(ApplicationError) as error:
+        meter(
+            Runner(raises=UnicodeDecodeError("utf-8", b"\xe9", 0, 1, "invalid continuation byte"))
+        ).measure(b"wav")
+    assert error.value.code == "STAGE_OUTPUT_INVALID"

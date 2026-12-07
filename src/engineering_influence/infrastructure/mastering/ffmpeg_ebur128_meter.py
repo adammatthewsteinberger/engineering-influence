@@ -25,7 +25,7 @@ class FfmpegEbur128Meter(LoudnessMeterInterface):
     short-term maximum. The numbers are read from the log, so a ffmpeg whose log reads differently is a failed
     measurement, never a made-up one.
 
-    Digital silence has no loudness (ffmpeg prints ``-inf``): that is a failed measurement too, and the message says so.
+    A recording under the meter's gate has no loudness (ffmpeg prints ``-70.0`` for the integrated loudness, and ``-inf`` for the peak of digital silence): that is a failed measurement too, and the message says so.
     """
 
     LIMITS: ClassVar[ToolLimits] = ToolLimits(
@@ -34,6 +34,7 @@ class FfmpegEbur128Meter(LoudnessMeterInterface):
     LOG_CHARACTERS: ClassVar[int] = 1_500
     INTEGRATED: ClassVar[re.Pattern[str]] = re.compile(r"^\s*I:\s*(\S+)\s+LUFS", re.MULTILINE)
     PEAK: ClassVar[re.Pattern[str]] = re.compile(r"^\s*Peak:\s*(\S+)\s+dBFS", re.MULTILINE)
+    FLOOR: ClassVar[float] = -70.0  # what ffmpeg prints when every block is under its absolute gate
     SHORT_TERM: ClassVar[re.Pattern[str]] = re.compile(r"\bS:\s*(\S+)")
 
     def __init__(
@@ -65,7 +66,7 @@ class FfmpegEbur128Meter(LoudnessMeterInterface):
             workdir = Path(scratch)
             (workdir / "in.wav").write_bytes(wav)
             command = [
-                executable, "-nostdin", "-hide_banner", "-nostats", "-i", "in.wav",
+                executable, "-nostdin", "-hide_banner", "-nostats", "-f", "wav", "-i", "in.wav",
                 "-af", "ebur128=peak=true", "-f", "null", "-",
             ]  # fmt: skip
             try:
@@ -76,7 +77,11 @@ class FfmpegEbur128Meter(LoudnessMeterInterface):
                     env=ToolEnvironment(self._environ).build(),
                     watch=workdir,
                 )
-            except (BookBuildError, OSError) as error:
+            except (
+                BookBuildError,
+                OSError,
+                ValueError,
+            ) as error:  # ValueError: output that is not UTF-8
                 status, stdout, stderr = 1, "", str(error)
         log = stdout + stderr
         if status == 0:
@@ -101,6 +106,8 @@ class FfmpegEbur128Meter(LoudnessMeterInterface):
         if not finite:
             raise ValueError("the log has no short-term loudness")
         try:
+            if float(integrated[1]) <= cls.FLOOR:
+                raise ValueError("the integrated loudness is at the meter's floor")
             return LoudnessMeasurement(float(integrated[1]), float(peak[1]), max(finite))
         except ValueError as error:
             raise ValueError("the recording is silent, so it has no loudness") from error

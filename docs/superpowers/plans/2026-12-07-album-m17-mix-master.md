@@ -39,6 +39,8 @@
 - Ruling: the records are `qc/master_NN.json` (stored before the master, only when absent) and `qc/master_album.json` (stored once every song has a master, from the songs' own records, so a resume rebuilds it). The master WAV is stored last and marks the song done.
 - Ruling: one new error code, `MASTERING_NOT_CONFIGURED` (500), for a missing ffmpeg and for an out-of-range `EI_MASTER_LUFS` or `EI_MASTER_TRUE_PEAK`. A blocked or failed song reuses `STAGE_OUTPUT_INVALID`, as the other album stages do.
 - Ruling: ffmpeg is `EI_FFMPEG`, else the `audiobook` extra's bundled one, else `ffmpeg` on `PATH`. `AlbumPreflight` also locates it when `release` is true. `amix=normalize=0` needs ffmpeg 4.4 or newer.
+- Ruling: the review found that ffmpeg copies the first input's tags (the vocal's) into the mix and the master, and that a non-UTF-8 tag made the meter crash on decoding ffmpeg's log, leaving a stored mix that could never be mastered. Mix and master now pass `-map_metadata -1 -fflags +bitexact`, every input is read with `-f wav`, and the meter turns undecodable output into a failed measurement. It also found that ffmpeg prints `-70.0` LUFS, not `-inf`, for a recording under its gate: a reading at or under -70.0 is now silent, so it is refused. A stem shorter than the score is padded (`apad`), so the mix is never shorter than the song. `imageio_ffmpeg` runs `ffmpeg -version` outside the process runner when it looks the binary up, so `BundledFfmpegFinder` does it when ffmpeg is wanted, not when the stage executors are built for every kind of run; `IMAGEIO_FFMPEG_EXE` still outranks the bundled binary, and `EI_FFMPEG` outranks both.
+- Deferred minors: the limiter delays the master 5 ms (the fade hides it); the gate compares a true peak ffmpeg rounds to a tenth, so -0.96 passes a -1.0 ceiling (the 1.5 dB headroom makes it unlikely); a second pass is spent when the gain is clamped at +24 on both; a float mix over full scale has no unit-level test (the toolchain test covers heavy gain).
 - Ruling: rendering has no price. ffmpeg is local CPU.
 - Ruling: CI gets an `ffmpeg` apt step for the toolchain job; the Homebrew ffmpeg on this machine fails to start (a missing x265 library), so the toolchain test was run here with the bundled binary through `EI_FFMPEG`.
 
@@ -48,4 +50,4 @@
 - [x] `MasteringGate`, `MixLevels`, `AlbumMixStageExecutor`, `AlbumMasterStageExecutor`, tests first.
 - [x] Preflight, runtime wiring, `MASTERING_NOT_CONFIGURED`, `EI_FFMPEG`, `EI_MASTER_LUFS`, `EI_MASTER_TRUE_PEAK`, docs, move_map, changelog, CI step.
 - [x] A `toolchain` test with the real ffmpeg.
-- [ ] Gates under the CI command, review, push, open the PR stacked on #314.
+- [x] Gates under the CI command, review, push, open the PR stacked on #314.

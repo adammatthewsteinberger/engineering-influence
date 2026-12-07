@@ -110,12 +110,23 @@ def with_importer(environment: dict[str, str], found: ModuleType | None) -> Stag
     return StageExecutorRuntime(environment, NoSecrets(), date(2026, 12, 3), importer=importer)
 
 
-def test_ffmpeg_is_the_one_named_else_the_bundled_one_else_the_one_on_the_path() -> None:
-    named = with_importer({"EI_FFMPEG": " /opt/ffmpeg "}, Bundled("imageio_ffmpeg"))
-    assert named._ffmpeg() == "/opt/ffmpeg"
-    assert with_importer({}, Bundled("imageio_ffmpeg"))._ffmpeg() == "/bundled/ffmpeg"
+def test_ffmpeg_is_the_one_named_else_the_name_the_finder_resolves() -> None:
+    assert with_importer({"EI_FFMPEG": " /opt/ffmpeg "}, None)._ffmpeg() == "/opt/ffmpeg"
     assert with_importer({}, None)._ffmpeg() == "ffmpeg"
-    assert with_importer({}, Unbundled("imageio_ffmpeg"))._ffmpeg() == "ffmpeg"
+
+
+def test_ffmpeg_is_not_looked_up_when_the_stage_executors_are_built() -> None:
+    asked: list[str] = []
+
+    def importer(name: str) -> ModuleType:
+        asked.append(name)
+        raise AssertionError("nothing is imported at build time")
+
+    rt = StageExecutorRuntime({}, NoSecrets(), date(2026, 12, 3), importer=importer)
+    rt.mix_master()
+    rt.loudness_meter()
+    assert asked == []
+    assert rt._ffmpeg_finder().find("ffmpeg-that-is-not-installed") is None
 
 
 def test_the_mastering_tools_are_built_without_running_anything() -> None:

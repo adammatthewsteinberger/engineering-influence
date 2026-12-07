@@ -86,6 +86,7 @@ from engineering_influence.infrastructure.skills.directory_skill_files import Di
 from engineering_influence.infrastructure.skills.toml_skill_lock_store import TomlSkillLockStore
 from engineering_influence.infrastructure.skills.toml_skill_parser import TomlSkillParser
 from engineering_influence.infrastructure.synthesis.fluidsynth_renderer import FluidSynthRenderer
+from engineering_influence.infrastructure.tools.bundled_ffmpeg_finder import BundledFfmpegFinder
 from engineering_influence.infrastructure.tools.http_mcp_transport_factory import (
     HttpMcpTransportFactory,
 )
@@ -115,6 +116,7 @@ from engineering_influence.interfaces.audio_inspector_interface import AudioInsp
 from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.book_publisher_interface import BookPublisherInterface
 from engineering_influence.interfaces.engraver_interface import EngraverInterface
+from engineering_influence.interfaces.executable_finder_interface import ExecutableFinderInterface
 from engineering_influence.interfaces.genre_profile_library_interface import (
     GenreProfileLibraryInterface,
 )
@@ -1079,7 +1081,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         """ffmpeg, which sums the stems and sets the level; it runs as a subprocess, never imported."""
         return FfmpegMixMaster(
             ProcessRunner(),
-            PathExecutableFinder(),
+            self._ffmpeg_finder(),
             self.audio_inspector(),
             command=self._ffmpeg(),
             environ=self._environment,
@@ -1089,7 +1091,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         """ffmpeg's ebur128 filter, which reads the loudness and the true peak."""
         return FfmpegEbur128Meter(
             ProcessRunner(),
-            PathExecutableFinder(),
+            self._ffmpeg_finder(),
             command=self._ffmpeg(),
             environ=self._environment,
         )
@@ -1099,15 +1101,12 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         return WaveAudioInspector()
 
     def _ffmpeg(self) -> str:
-        """The ffmpeg ``EI_FFMPEG`` names, else the one the ``audiobook`` extra bundles, else ``ffmpeg`` on ``PATH``."""
-        named = self._environment.get("EI_FFMPEG", "").strip()
-        if named:
-            return named
-        try:
-            bundled: str = self._importer("imageio_ffmpeg").get_ffmpeg_exe()
-        except (ModuleNotFoundError, RuntimeError):
-            return "ffmpeg"
-        return bundled
+        """The ffmpeg ``EI_FFMPEG`` names, else ``ffmpeg``, which the finder takes to be the bundled one or the one on ``PATH``."""
+        return self._environment.get("EI_FFMPEG", "").strip() or "ffmpeg"
+
+    def _ffmpeg_finder(self) -> ExecutableFinderInterface:
+        """Looks ffmpeg up only when it is wanted, the ``audiobook`` extra's first."""
+        return BundledFfmpegFinder(self._importer, PathExecutableFinder())
 
     def _mastering_gate(self) -> MasteringGate:
         """The gate at the loudness ``EI_MASTER_LUFS`` names (-14 by default) and the true-peak ceiling ``EI_MASTER_TRUE_PEAK`` names (-1.0)."""
