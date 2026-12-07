@@ -161,3 +161,11 @@ def test_a_mastering_target_that_is_not_a_sane_number_is_a_mistake_in_the_settin
     with pytest.raises(ApplicationError) as error:
         runtime({name: value})._mastering_gate()
     assert error.value.code == "MASTERING_NOT_CONFIGURED" and name in error.value.message
+
+
+def test_the_release_encoder_and_the_tool_versions_are_built_without_running_anything() -> None:
+    rt = runtime(
+        {"EI_FFMPEG": "ffmpeg", "EI_LILYPOND": "/opt/lilypond", "EI_FLUIDSYNTH": "/opt/fluid"}
+    )
+    assert rt.release_encoder() is not None
+    assert rt.album_tool_versions() is not None

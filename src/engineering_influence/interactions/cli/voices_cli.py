@@ -9,12 +9,19 @@ from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interactions.cli.interfaces.voices_cli_interface import (
     VoicesCliInterface,
 )
+from engineering_influence.interfaces.training_corpora_interface import (
+    TrainingCorporaInterface,
+)
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.music.attestation import Attestation
 from engineering_influence.models.music.casting_need import CastingNeed
+from engineering_influence.models.music.voice_part import VoicePart
 from engineering_influence.models.music.voicebank import Voicebank
 from engineering_influence.services.interfaces.voice_eligibility_interface import (
     VoiceEligibilityInterface,
+)
+from engineering_influence.services.interfaces.voice_training_recipe_interface import (
+    VoiceTrainingRecipeInterface,
 )
 
 
@@ -22,19 +29,28 @@ class VoicesCli(VoicesCliInterface):
     """``voices list`` says, for each bank, whether it may sing a released album and what stands in the way; ``show``
     gives one bank's terms and the facts behind them; ``attest`` records that a person read the terms, holds the licence
     or checked the vocoder, in the file ``EI_VOICES_ATTESTATIONS`` names. Nothing is downloaded: a person gets a bank
-    from its maker and accepts its terms. Exit 0 on success, 2 when a bank is unknown or the attestation cannot be kept.
-    What a bank's catalog says is printed as it is."""
+    from its maker and accepts its terms. ``train`` prints the steps for training a voice from a singing corpus and
+    the catalog entry to keep it under; it trains and downloads nothing. Exit 0 on success, 2 when a bank or corpus is
+    unknown or the attestation cannot be kept. What a bank's catalog says is printed as it is."""
 
     def __init__(
-        self, bank: VoiceBankInterface, eligibility: VoiceEligibilityInterface, today: date
+        self,
+        bank: VoiceBankInterface,
+        eligibility: VoiceEligibilityInterface,
+        today: date,
+        corpora: TrainingCorporaInterface,
+        recipe: VoiceTrainingRecipeInterface,
     ) -> None:
-        """Read banks from `bank`, judge them with `eligibility`, and date an attestation `today`."""
+        """Read banks from `bank`, judge them with `eligibility`, date a record `today`, and write training recipes
+        for the corpora in `corpora` with `recipe`."""
         self._bank = bank
         self._eligibility = eligibility
         self._today = today
+        self._corpora = corpora
+        self._recipe = recipe
 
     def register(self, subparsers: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-        """Add ``voices list``, ``show`` and ``attest``."""
+        """Add ``voices list``, ``show``, ``attest`` and ``train``."""
         voices = subparsers.add_parser("voices", help="see which voices may sing an album")
         commands = voices.add_subparsers(dest="voices_command", required=True)
         commands.add_parser(
@@ -48,6 +64,17 @@ class VoicesCli(VoicesCliInterface):
         attest.add_argument("bank", help="the bank's id")
         attest.add_argument("kind", choices=Attestation.KINDS, help="what you checked")
         attest.add_argument("--by", required=True, help="your name, kept with the record")
+        train = commands.add_parser(
+            "train", help="the steps to train a voice from a singing corpus (trains nothing)"
+        )
+        train.add_argument("bank", help="the id to give the new voice, such as my_voice")
+        train.add_argument(
+            "--corpus", required=True, help="a corpus id; `own` is your own recordings"
+        )
+        train.add_argument(
+            "--part", required=True, choices=[p.value for p in VoicePart], help="the part it sings"
+        )
+        train.add_argument("--by", required=True, help="your name, kept in the catalog entry")
 
     def run(self, arguments: argparse.Namespace) -> int:
         """Run the chosen subcommand and return the exit status."""
@@ -56,6 +83,8 @@ class VoicesCli(VoicesCliInterface):
                 return self._list()
             if arguments.voices_command == "show":
                 return self._show(self._find(arguments.bank))
+            if arguments.voices_command == "train":
+                return self._train(arguments)
             return self._attest(arguments)
         except (ApplicationError, ValueError) as error:
             print(f"error: {getattr(error, 'message', str(error))}", file=sys.stderr)
@@ -92,6 +121,24 @@ class VoicesCli(VoicesCliInterface):
         print(f"voices: {', '.join(voice.id for voice in bank.voices())}")
         for reason in (*verdict.blocked, *verdict.unverified):
             print(f"- {self._safe(reason, 300)}")
+        return 0
+
+    def _train(self, arguments: argparse.Namespace) -> int:
+        corpora = {corpus.id: corpus for corpus in self._corpora.corpora()}
+        if arguments.corpus not in corpora:
+            raise ValueError(
+                f"no corpus is named {arguments.corpus!r}; the corpora are {', '.join(sorted(corpora))}"
+            )
+        if any(bank.id == arguments.bank for bank in self._bank.banks()):
+            raise ValueError(f"{arguments.bank!r} is already a voicebank; choose another id")
+        for line in self._recipe.recipe(
+            corpora[arguments.corpus],
+            arguments.bank,
+            arguments.part,
+            arguments.by,
+            self._today.isoformat(),
+        ):
+            print(line)
         return 0
 
     def _attest(self, arguments: argparse.Namespace) -> int:

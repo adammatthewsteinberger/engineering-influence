@@ -2367,6 +2367,75 @@
               "type": null
             }
           ]
+        },
+        "train": {
+          "arguments": [
+            {
+              "choices": null,
+              "default": null,
+              "dest": "by",
+              "flags": [
+                "--by"
+              ],
+              "name": "--by",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "dest": "corpus",
+              "flags": [
+                "--corpus"
+              ],
+              "name": "--corpus",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": [
+                "alto",
+                "baritone",
+                "bass",
+                "mezzo",
+                "soprano",
+                "tenor"
+              ],
+              "default": null,
+              "dest": "part",
+              "flags": [
+                "--part"
+              ],
+              "name": "--part",
+              "nargs": null,
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            },
+            {
+              "choices": null,
+              "default": null,
+              "dest": "bank",
+              "flags": [],
+              "name": "bank",
+              "nargs": null,
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "takes_value": true,
+              "type": null
+            }
+          ]
         }
       }
     }
