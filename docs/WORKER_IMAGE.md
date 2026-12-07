@@ -1,7 +1,8 @@
 # The worker image and the TeX toolchain
 
-**BLUF:** There are two images. The slim `runtime` image runs the API and the worker. The `worker-tex` image adds
-the TeX toolchain a book's last stage, `build`, needs to make the PDF and EPUB. A slim worker still writes every
+**BLUF:** There are three images. The slim `runtime` image runs the API and the worker. The `worker-tex` image adds
+the TeX toolchain a book's last stage, `build`, needs to make the PDF and EPUB. The `worker-music` image adds the
+programs an album's stages run, for a process that has the rest of what a release needs. A slim worker still writes every
 chapter; only `build` fails, naming the missing tool, and what the earlier stages wrote stays in the run.
 
 ## A kitchen with no oven
@@ -27,15 +28,43 @@ chapter; only `build` fails, naming the missing tool, and what the earlier stage
 > **Daniel:** Slim for writing, TeX for building, and a failed build does not cost me the chapters.
 
 
-The `Dockerfile` has two images, and `docker build` without a target makes the slim one.
+The `Dockerfile` has three images, and `docker build` without a target makes the slim one.
 
 | Target | Command | Size (measured once, not in CI) | For |
 |---|---|---|---|
 | `runtime` (default) | `docker build -t engineering-influence:local .` | about 1.2 GB | the API and the worker, as `examples/docker-compose.yml` runs them. It adds `procps`, which provides `ps`: the worker measures each tool's memory with it, and the slim base image does not include it |
 | `worker-tex` | `docker build --target worker-tex -t engineering-influence:tex .` | about 2.9 GB | a worker that can build books: LuaLaTeX, latexmk, tex4ebook, pdftoppm, epubcheck, a Java runtime, zip and tidy |
+| `worker-music` | `docker build --target worker-music -t engineering-influence:music .` | about 2.4 GB | the album's programs: `ffmpeg`, `fluidsynth`, `fluid-soundfont-gm`, `lilypond` and `procps`. As a worker it makes sheet music only (see below) |
 
 The TeX image has the same packages the CI toolchain job installs, plus `poppler-utils`, `zip` and `tidy` (the CI runners already have
 `zip`, but `tex4ebook` needs it to pack an EPUB). Recommended TeX packages are not installed.
+
+## The music image
+
+`worker-music` runs the programs of an album as separate programs, and never imports them: LilyPond engraves the sheet
+music, FluidSynth plays the band with the `fluid-soundfont-gm` SoundFont, and ffmpeg mixes, masters and encodes. It
+also has `procps`, as the slim image does. LilyPond and fontconfig keep caches under the home directory, so the image
+sets `HOME=/tmp` and runs read-only like the TeX image.
+
+**What is not in it.** DiffSinger, which sings, and the programs `EI_VOCAL_POLISH` and `EI_VOCAL_QC` name. They need a
+GPU or an Apple chip and a Python environment of their own, and a voicebank is a file its licence forbids the package to
+download or mirror. `ei` runs them as programs of its own process, so they have to be where `ei` runs.
+
+**What that means for a worker.** Only `ei book create` can start an album with a release; the API, MCP, ACP and
+`ei run create` start one only with no release (see [ALBUMS.md](ALBUMS.md)). So a worker started from this image, whose
+default command is `serve worker`, makes albums only as far as the sheet music, and FluidSynth, the SoundFont and ffmpeg sit
+unused. A whole album is made by `ei book create` where DiffSinger is installed and `EI_DIFFSINGER_HOME` and
+`EI_DIFFSINGER_PYTHON` point at it: on the host, or in an image of your own built on this one. Without them that command
+is refused up front (`SINGER_NOT_FOUND`); `--no-release` still works in this image.
+
+**Licences.** Debian builds ffmpeg with GPL options (GPL-2+); FluidSynth is LGPL-2.1+ and LilyPond is GPL-3+ (it brings Ghostscript, AGPL-3+).
+The licence text of each is in `/usr/share/doc/<package>/copyright`, and `/usr/share/doc/engineering-influence-music/NOTICE`
+says where the source of each is (Debian publishes it). The SoundFont is Debian's FluidR3 package, not a download this
+repository pins by hash. This image is not published with a release: build it yourself.
+
+**Checked in CI.** The `toolchain-music` job runs the album's toolchain tests against the real programs (Ubuntu's packages), fails if any
+was skipped, builds this image, and in it, with `--read-only --tmpfs /tmp --cap-drop ALL`, engraves a score to PDF and MIDI,
+plays the MIDI with the SoundFont and encodes the result as FLAC (Debian's packages). A whole album has not been made inside the image.
 
 ## Running it
 

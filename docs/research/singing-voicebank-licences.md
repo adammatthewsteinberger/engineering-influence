@@ -25,7 +25,8 @@ All retrieved 2026-12-06 (primary: the developer's own pages).
 
 - Paid banks worth listing behind an attestation: TIGER v106, Miyo, Peiton.
 - Banks that ban religious content and are therefore excluded for worship albums: Laru Mine, KYANN, Nishiren Gard, AI星音ユウ.
-- Trainable corpora for a later `ei voices train`: Lem Singing Corpus (CC BY 4.0) and Project AI❤dol English (CC-BY-SA 4.0).
+- Trainable corpora for `ei voices train`: the Lem Singing Corpus is listed on its maker's page (<https://wik-wav.neocities.org/lem-utau-voicebank>, retrieved 2026-12-07, primary) as English and Japanese, 9,090 takes and 10.04 hours, "CC BY 4.0 — train on it, remix it, use it commercially; credit wik_wav", at <https://huggingface.co/datasets/wik-wav/lem-singing-corpus>. The same page lists a synthetic extension as CC BY-NC-SA 4.0. The Hugging Face dataset card was not read, and neither page says whether a model trained from the corpus falls under the Lem voicebank's terms. **Project AI❤dol English (CC-BY-SA 4.0) could not be confirmed on any primary page** (two searches and a request to find its repository found none), so the package does not offer it.
+- DiffSinger's training steps (<https://github.com/openvpi/DiffSinger>, `docs/GettingStarted.md` and `docs/BestPractices.md`, read 2026-12-07): `python scripts/binarize.py --config my_config.yaml`, then `python scripts/train.py --config my_config.yaml --exp_name my_experiment --reset`, checkpoints in `checkpoints/my_experiment/`. Not documented in the pages read: the command that trains a variance model, and where an ONNX export lands.
 
 ## Rules this implies
 
