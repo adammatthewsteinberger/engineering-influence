@@ -52,3 +52,34 @@ def test_json_nested_too_deeply_is_refused() -> None:
 
     with pytest.raises(ValueError, match="nested too deeply"):
         JsonObjectReader(too_deep).read('{"a": [[[]]]}')
+
+
+def test_objects_run_together_in_a_list_are_split_where_a_key_repeats() -> None:
+    text = (
+        '{"sections": [{"label": "verse", "lines": ["a"], "label": "chorus", "lines": ["b"],'
+        ' "label": "verse", "lines": ["c"]}, {"label": "bridge", "lines": ["d"]}]}'
+    )
+    assert JsonObjectReader().read(text) == {
+        "sections": [
+            {"label": "verse", "lines": ["a"]},
+            {"label": "chorus", "lines": ["b"]},
+            {"label": "verse", "lines": ["c"]},
+            {"label": "bridge", "lines": ["d"]},
+        ]
+    }
+
+
+def test_runs_are_split_at_every_depth_of_lists() -> None:
+    text = '{"a": [[{"x": 1, "x": 2}]], "b": {"c": [{"y": 1, "z": 2, "y": 3}]}}'
+    assert JsonObjectReader().read(text) == {
+        "a": [[{"x": 1}, {"x": 2}]],
+        "b": {"c": [{"y": 1, "z": 2}, {"y": 3}]},
+    }
+
+
+def test_a_repeated_key_outside_a_list_keeps_its_last_value_as_json_does() -> None:
+    text = '{"title": "a", "title": "b", "inner": {"k": 1, "k": {"m": [{"n": 1, "n": 2}]}}}'
+    assert JsonObjectReader().read(text) == {
+        "title": "b",
+        "inner": {"k": {"m": [{"n": 1}, {"n": 2}]}},
+    }
