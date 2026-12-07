@@ -1032,7 +1032,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         value = self._environment.get("EI_RENDER_MICRO_USD_PER_SECOND", "").strip()
         if not value:
             return 0
-        if not value.isdigit():
+        if not (value.isascii() and value.isdigit()):
             raise ApplicationError(
                 code="SINGER_NOT_FOUND",
                 message=f"EI_RENDER_MICRO_USD_PER_SECOND {value!r} is not a whole number of micro-dollars",

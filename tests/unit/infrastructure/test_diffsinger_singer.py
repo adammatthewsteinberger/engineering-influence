@@ -219,3 +219,21 @@ def test_a_prediction_that_leaves_no_script_is_a_failure_even_with_status_zero()
 def test_a_run_that_leaves_no_usable_wav_is_a_failure_even_with_status_zero(sound: bytes) -> None:
     result = singer(Runner(sound=sound)).sing("[]", VOICE)
     assert result.status == 1 and result.wav == b"" and result.seconds == 0.0
+    assert "no readable 16-bit PCM WAV" in result.log
+
+
+def test_require_checks_both_experiments_without_running_anything() -> None:
+    runner = Runner()
+    assert singer(runner).require(VOICE) is None
+    only = {f"{HOME}/checkpoints/lem_ds25_variance"}
+    assert "lem_ds25" in refused(lambda: singer(runner, folders=only).require(VOICE)).message
+    assert runner.calls == []
+
+
+def test_a_relative_or_home_based_interpreter_is_made_absolute() -> None:
+    here = os.path.abspath("venv/bin/python")
+    files = {f"{HOME}/scripts/infer.py", here, os.path.expanduser("~/ds/bin/python")}
+    assert singer(python="venv/bin/python", files=files).locate() == here
+    assert singer(python="~/ds/bin/python", files=files).locate() == os.path.expanduser(
+        "~/ds/bin/python"
+    )

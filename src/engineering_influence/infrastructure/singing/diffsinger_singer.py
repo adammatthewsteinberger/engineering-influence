@@ -74,17 +74,8 @@ class DiffSingerSinger(SingerInterface):
 
     def sing(self, script: str, voice: Voice) -> RenderedAudio:
         """The song as a WAV and its length, or the failure with the log's tail."""
-        python, home = self._resolve()
+        python, home = self._require(voice)
         infer = os.path.join(home, self.INFER)
-        for experiment in (voice.bank_id, voice.bank_id + self.VARIANCE):
-            folder = os.path.join(home, "checkpoints", experiment)
-            if not self._is_dir(folder):
-                raise ApplicationError(
-                    code="SINGER_NOT_FOUND",
-                    message=f"the voicebank {voice.bank_id!r} is not installed: place its DiffSinger experiment at "
-                    f"{folder} (ei voices show {voice.bank_id} says where to get it)",
-                    http_status=500,
-                )
         with tempfile.TemporaryDirectory(prefix="sing-") as scratch:
             workdir = Path(scratch)
             guide = workdir / "variance"
@@ -108,8 +99,27 @@ class DiffSingerSinger(SingerInterface):
             data = sung[0].read_bytes() if status == 0 and sung else b""
         seconds = self._seconds(data)
         if not seconds:
+            if status == 0:
+                log += "\n(DiffSinger exited 0 but left no readable 16-bit PCM WAV)"
             return RenderedAudio(status or 1, b"", 0.0, log)
         return RenderedAudio(0, data, seconds, log)
+
+    def require(self, voice: Voice) -> None:
+        """Raise SINGER_NOT_FOUND unless the checkout, the interpreter and both of the voice's experiments are there."""
+        self._require(voice)
+
+    def _require(self, voice: Voice) -> tuple[str, str]:
+        python, home = self._resolve()
+        for experiment in (voice.bank_id, voice.bank_id + self.VARIANCE):
+            folder = os.path.join(home, "checkpoints", experiment)
+            if not self._is_dir(folder):
+                raise ApplicationError(
+                    code="SINGER_NOT_FOUND",
+                    message=f"the voicebank {voice.bank_id!r} is not installed: place its DiffSinger experiment at "
+                    f"{folder} (ei voices show {voice.bank_id} says where to get it)",
+                    http_status=500,
+                )
+        return python, home
 
     def _run(self, command: list[str], home: str, workdir: Path) -> tuple[int, str]:
         """The status and the log's tail of one run of the tool from the checkout."""
@@ -132,7 +142,12 @@ class DiffSingerSinger(SingerInterface):
                 "(github.com/openvpi/DiffSinger) that holds scripts/infer.py",
                 http_status=500,
             )
-        python = self._python or self._finder.find("python3")
+        # the tool runs from the checkout, so a relative interpreter would be looked up there
+        python = (
+            os.path.abspath(os.path.expanduser(self._python))
+            if self._python
+            else self._finder.find("python3")
+        )
         if python is None or (self._python is not None and not self._is_file(python)):
             raise ApplicationError(
                 code="SINGER_NOT_FOUND",

@@ -3,6 +3,7 @@
 
 import asyncio
 import json
+import math
 from typing import ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
@@ -32,7 +33,7 @@ class AlbumSingStageExecutor(StageExecutorInterface):
     Singing is the first stage of an album that can cost money. ``micro_usd_per_second`` (0 for a local engine) prices the
     seconds still to sing, and when they do not fit the run's budget the stage stops with SpendConsentNeededError, before
     the first song is sung, so the run waits for the maintainer's consent instead of spending past the cap. Every score and
-    voice is read and every script written before anything is priced, so a song that cannot be sung stops the stage at no cost.
+    voice is read and every script written before anything is priced (and every voice's models are checked as installed), so a song that cannot be sung stops the stage at no cost.
 
     **A song the engine rejects stops the stage**, naming the song and quoting the log's tail; the songs already sung are kept.
     """
@@ -72,17 +73,16 @@ class AlbumSingStageExecutor(StageExecutorInterface):
         pending = [p.number for p in songs if f"stems/song_{p.number:02d}/vocal.wav" not in stored]
         if not pending:
             return StageReport()
-        cast = {
-            entry["song"]: entry["voice"]
-            for entry in json.loads((await self._read(run, "cast.json")).decode("utf-8"))["voices"]
-        }
+        cast = self._cast((await self._read(run, "cast.json")).decode("utf-8"))
         work: list[tuple[int, Score, Voice, str]] = []
         for number in pending:
             score = self._scores.loads(
                 (await self._read(run, f"score/song_{number:02d}.json")).decode("utf-8")
             )
             work.append((number, score, self._voice(number, cast), self._write(number, score)))
-        cost = round(sum(score.seconds for _, score, _, _ in work) * self._price)
+        for _, _, voice, _ in work:
+            self._singer.require(voice)
+        cost = math.ceil(sum(score.seconds for _, score, _, _ in work) * self._price)
         remaining = run.budget.remaining()
         if cost > remaining:
             raise SpendConsentNeededError(cost - remaining)
@@ -118,6 +118,18 @@ class AlbumSingStageExecutor(StageExecutorInterface):
                 code="SCORE_UNWRITABLE",
                 message=f"song {number} cannot be sung: {error.message}",
                 http_status=422,
+            ) from error
+
+    @staticmethod
+    def _cast(text: str) -> dict[int, str]:
+        """The voice of each song, or a stop when cast.json is not the cast stage's document."""
+        try:
+            return {int(e["song"]): str(e["voice"]) for e in json.loads(text)["voices"]}
+        except (ValueError, KeyError, TypeError) as error:
+            raise ApplicationError(
+                code="STAGE_INPUT_MISSING",
+                message="stage 'sing' cannot read cast.json: it is not a list of songs and their voices",
+                http_status=409,
             ) from error
 
     @staticmethod

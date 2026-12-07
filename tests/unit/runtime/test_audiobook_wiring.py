@@ -68,7 +68,7 @@ def test_the_singing_price_is_whole_micro_dollars_and_free_by_default(
     assert runtime({"EI_RENDER_MICRO_USD_PER_SECOND": value})._render_price() == price
 
 
-@pytest.mark.parametrize("value", ["cheap", "-1", "1.5"])
+@pytest.mark.parametrize("value", ["cheap", "-1", "1.5", "²"])
 def test_a_singing_price_that_is_not_a_whole_number_is_a_mistake_in_the_setting(value: str) -> None:
     with pytest.raises(ApplicationError) as error:
         runtime({"EI_RENDER_MICRO_USD_PER_SECOND": value})._render_price()

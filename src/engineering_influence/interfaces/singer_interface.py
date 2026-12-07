@@ -24,6 +24,10 @@ class SingerInterface(ABC):
         """
 
     @abstractmethod
+    def require(self, voice: Voice) -> None:
+        """Raise SINGER_NOT_FOUND unless the voice's models are installed, so a missing one is found before a song is paid for."""
+
+    @abstractmethod
     def sing(self, script: str, voice: Voice) -> RenderedAudio:
         """The script (a ``.ds`` file's text) sung by the voice, as a WAV. A voice that is not installed raises
         SINGER_NOT_FOUND; a song the engine fails is returned with its status and log tail, not raised."""

@@ -108,6 +108,9 @@ class Singer(SingerInterface):
             )
         return "/opt/venv/bin/python"
 
+    def require(self, voice: Voice) -> None:
+        raise AssertionError("pre-flight never asks about a voice")
+
     def sing(self, script: str, voice: Voice) -> RenderedAudio:
         raise AssertionError("pre-flight never sings")
 

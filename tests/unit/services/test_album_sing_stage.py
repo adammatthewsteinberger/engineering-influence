@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import math
 from dataclasses import replace
 
 import pytest
@@ -53,9 +54,17 @@ class Singer(SingerInterface):
     def __init__(self, reject: str | None = None) -> None:
         self.reject = reject
         self.asked: list[tuple[str, Voice]] = []
+        self.required: list[Voice] = []
 
     def locate(self) -> str:
         return "/opt/venv/bin/python"
+
+    def require(self, voice: Voice) -> None:
+        self.required.append(voice)
+        if voice.mode == "missing":
+            raise ApplicationError(
+                code="SINGER_NOT_FOUND", message="not installed", http_status=500
+            )
 
     def sing(self, script: str, voice: Voice) -> RenderedAudio:
         self.asked.append((script, voice))
@@ -185,7 +194,7 @@ def test_singing_that_does_not_fit_the_budget_waits_for_consent_before_anything_
     store, singer = stocked(), Singer()
     with pytest.raises(SpendConsentNeededError) as waiting:
         go(store, singer, price=1_000_000)
-    assert waiting.value.requested_micro_usd == round(2 * 10.714285714285714 * 1_000_000) - CAP
+    assert waiting.value.requested_micro_usd == math.ceil(2 * 10.714285714285714 * 1_000_000) - CAP
     assert singer.asked == [] and store.get("run-1", "ds/song_01.ds") is None
 
 
@@ -227,3 +236,43 @@ def test_a_run_that_is_not_an_album_is_refused() -> None:
     with pytest.raises(ApplicationError) as error:
         asyncio.run(stage(stocked(), Singer()).execute(novel, 1))
     assert error.value.code == "STAGE_KIND_UNSUPPORTED"
+
+
+def test_every_voice_is_checked_as_installed_before_any_song_is_sung() -> None:
+    singer = Singer()
+    error = refused(
+        stocked(voices={"1": "lem_ds25:civet", "2": "lem_ds25:missing"}), singer, "SINGER_NOT_FOUND"
+    )
+    assert error.http_status == 500
+    assert singer.asked == [] and len(singer.required) == 2
+
+
+@pytest.mark.parametrize(
+    "cast", [b"not json", b"{}", b'{"voices": [{"voice": "a:b"}]}', b'{"voices": 3}']
+)
+def test_a_cast_that_is_not_the_cast_stages_document_is_refused_with_a_code(cast: bytes) -> None:
+    store = InMemoryArtifactStore()
+    ok = stocked()
+    for name in ("tracklist.md", "score/song_01.json", "score/song_02.json"):
+        store.put("run-1", name, ok.get("run-1", name) or b"")
+    store.put("run-1", "cast.json", cast)
+    error = refused(store, Singer(), "STAGE_INPUT_MISSING")
+    assert "cast.json" in error.message
+
+
+def test_a_song_number_written_as_text_in_the_cast_still_finds_its_voice() -> None:
+    store = stocked()
+    cast = InMemoryArtifactStore()
+    for name in store.names("run-1"):
+        if name != "cast.json":
+            cast.put("run-1", name, store.get("run-1", name) or b"")
+    cast.put(
+        "run-1",
+        "cast.json",
+        json.dumps(
+            {"voices": [{"song": "1", "voice": "a:b"}, {"song": "2", "voice": "a:c"}]}
+        ).encode(),
+    )
+    singer = Singer()
+    go(cast, singer)
+    assert [v for _, v in singer.asked] == [Voice("a", "b"), Voice("a", "c")]
