@@ -44,12 +44,18 @@ class ScoreAssembler(ScoreAssemblerInterface):
         """The score. Raise SCORE_LYRIC_MISMATCH when the melody does not sing the lyrics, SCORE_INVALID when it is malformed."""
         syllables = self._syllables(lyrics)
         carried = [n.syllable_index for n in notes if n.syllable_index is not None]
-        if carried != list(range(len(syllables))):
+        if carried != list(range(len(syllables))) or notes[0].syllable_index is None:
+            if len(carried) != len(syllables):
+                problem = (
+                    f"it carries {len(carried)} syllables and the lyrics have {len(syllables)}"
+                )
+            else:
+                problem = "the syllable numbers are out of order or repeated, or the first note holds nothing"
             raise ApplicationError(
                 code="SCORE_LYRIC_MISMATCH",
                 message=(
-                    f"the melody does not sing the lyrics: it carries {len(carried)} syllables and the lyrics have "
-                    f"{len(syllables)}; number the syllables 0 to {len(syllables) - 1}, each on one note, in order"
+                    f"the melody does not sing the lyrics: {problem}; number the syllables "
+                    f"0 to {len(syllables) - 1}, each on one note, in order, starting on the first note"
                 ),
                 http_status=422,
             )

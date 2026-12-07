@@ -43,3 +43,8 @@ def test_a_reply_with_no_object_is_refused(text: str) -> None:
 def test_invalid_json_is_refused() -> None:
     with pytest.raises(ValueError, match="not valid"):
         JsonObjectReader().read("{nope}")
+
+
+def test_json_nested_too_deeply_is_refused() -> None:
+    with pytest.raises(ValueError, match="nested too deeply"):
+        JsonObjectReader().read('{"a": ' + "[" * 100000 + "]" * 100000 + "}")

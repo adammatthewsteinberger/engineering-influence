@@ -75,3 +75,11 @@ def test_a_bad_note_is_refused_with_its_number(note: dict[str, object], message:
 def test_a_beat_count_that_is_not_finite_is_refused(literal: str) -> None:
     text = '{"notes": [{"pitch": "C4", "start": ' + literal + ', "beats": 1, "syllable": 0}]}'
     assert "note 1" in refused(text)
+
+
+@pytest.mark.parametrize("step", [0.33, 0.17, 1 / 7])
+def test_notes_that_touch_in_beats_touch_in_ticks(step: float) -> None:
+    notes = parser.parse(
+        reply(*({"pitch": "C4", "start": n * step, "beats": step, "syllable": n} for n in range(3)))
+    )
+    assert [a.end_tick for a in notes[:-1]] == [b.start_tick for b in notes[1:]]

@@ -39,19 +39,23 @@ class MelodyParser(MelodyParserInterface):
         if not isinstance(item, dict):
             raise self._refuse(f"note {number} is not an object")
         try:
+            start = self._beats(item.get("start"), "start")
+            length = self._beats(item.get("beats"), "beats")
+            first = round(start * Duration.PPQ)
             return Note(
                 Pitch.parse(item.get("pitch")),  # type: ignore[arg-type]
-                self._ticks(item.get("start"), "start"),
-                Duration(self._ticks(item.get("beats"), "beats")),
+                first,
+                # round the end, not the length, so notes that touch in beats touch in ticks
+                Duration(round((start + length) * Duration.PPQ) - first),
                 item.get("syllable"),
             )
         except (ValueError, OverflowError) as error:
             raise self._refuse(f"note {number}: {error}") from error
 
     @staticmethod
-    def _ticks(beats: object, name: str) -> int:
+    def _beats(beats: object, name: str) -> float:
         if isinstance(beats, int | float) and not isinstance(beats, bool):
-            return round(beats * Duration.PPQ)
+            return float(beats)
         raise ValueError(f"{name} is a number of beats")
 
     @staticmethod

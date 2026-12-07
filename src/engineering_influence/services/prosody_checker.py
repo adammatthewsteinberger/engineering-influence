@@ -45,7 +45,7 @@ class ProsodyChecker(ProsodyCheckerInterface):
     def check(self, score: Score) -> tuple[QualityIssue, ...]:
         """The issues in the score, blocking ones first within each check."""
         groups = score.groups()
-        struck = frozenset(note.start_tick for note in score.notes)
+        struck = frozenset(n.start_tick for n in score.notes if n.syllable_index is not None)
         weights = [self._metric.felt(score.time, g[0].start_tick, struck)[1] for g in groups]
         found: list[QualityIssue] = []
         found += self._rests(score, groups)
@@ -145,14 +145,16 @@ class ProsodyChecker(ProsodyCheckerInterface):
         held = [
             g[0]
             for s, g in zip(score.syllables, groups, strict=True)
-            if s.stress == 0 and not s.ends_line and g[0].duration.ticks >= self.LONG_NOTE
+            if s.stress == 0
+            and not s.ends_line
+            and sum(n.duration.ticks for n in g) >= self.LONG_NOTE
         ]
         if not held:
             return []
         return [
             self._issue(
                 "PROSODY_LONG_WEAK_NOTE",
-                f"{len(held)} note(s) of two beats or more sit on unstressed syllables, first in bar "
+                f"{len(held)} syllable(s) of two beats or more sit on unstressed syllables, first in bar "
                 f"{self._bar(score, held[0].start_tick)}",
                 False,
             )

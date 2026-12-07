@@ -62,7 +62,7 @@ class HarmonyChecker(HarmonyCheckerInterface):
         return tuple(found)
 
     def _tones(self, score: Score) -> list[QualityIssue]:
-        struck = frozenset(note.start_tick for note in score.notes)
+        struck = frozenset(n.start_tick for n in score.notes if n.syllable_index is not None)
         strong = 0
         agree = 0
         for note in score.notes:

@@ -207,3 +207,22 @@ def test_a_note_one_subdivision_early_counts_as_on_the_beat(
     # weak beat after it is not an inversion
     spec = [(syl("wa", 1), (tick, 240)), (syl("ter", 0, start=False, end=True), (1920 + 480, 480))]
     assert issue(checker.check(score_of(build_score, spec)), "PROSODY_STRESS_INVERSION") is None
+
+
+def test_a_tie_over_the_beat_still_anticipates_it(build_score: BuildScore) -> None:
+    # "a-way": a on beat 3, "way" an eighth early and tied over the barline as a held note
+    spec = [
+        (60, 1440, 240, 0),
+        (60, 1680, 240, 1),
+        (60, 1920, 960, None),
+        (60, 2880, 480, 2),
+    ]
+    sylls = [syl("a", 0), syl("way", 1, start=False), syl("la", 1, end=True)]
+    found = checker.check(build_score(spec, sylls))
+    assert issue(found, "PROSODY_STRESS_INVERSION") is None
+
+
+def test_a_long_unstressed_syllable_counts_its_held_notes(build_score: BuildScore) -> None:
+    spec = [(60, 0, 480, 0), (60, 480, 960, 1), (60, 1440, 960, None), (60, 2400, 480, 2)]
+    sylls = [syl("wa", 1), syl("ter", 0, start=False), syl("x", 1, end=True)]
+    assert issue(checker.check(build_score(spec, sylls)), "PROSODY_LONG_WEAK_NOTE") is not None

@@ -21,4 +21,6 @@ class JsonObjectReader(JsonObjectReaderInterface):
             data = json.loads(text[start : end + 1])
         except json.JSONDecodeError as error:
             raise ValueError(f"the JSON is not valid ({error})") from error
+        except RecursionError as error:
+            raise ValueError("the JSON is not valid (nested too deeply)") from error
         return dict(data)  # text that starts with "{" and parses is always an object

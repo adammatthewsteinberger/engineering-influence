@@ -109,6 +109,15 @@ def test_a_melody_that_sings_syllables_out_of_order_is_a_lyric_mismatch(
 
 def test_a_score_that_does_not_fit_together_is_invalid(assembler: ScoreAssembler) -> None:
     with pytest.raises(ApplicationError) as caught:
-        assemble(assembler, lyrics("the rain"), sing(None, 0, 1))
+        assemble(
+            assembler, lyrics("the rain"), (sing(0)[0], Note(Pitch(60), 240, Duration(480), 1))
+        )
     assert caught.value.code == "SCORE_INVALID"
     assert caught.value.http_status == 422
+
+
+def test_a_first_note_that_holds_nothing_is_a_lyric_mismatch(assembler: ScoreAssembler) -> None:
+    with pytest.raises(ApplicationError) as caught:
+        assemble(assembler, lyrics("the rain"), sing(None, 0, 1))
+    assert caught.value.code == "SCORE_LYRIC_MISMATCH"
+    assert "out of order or repeated" in caught.value.message
