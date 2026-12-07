@@ -49,6 +49,7 @@ nav:
       - Audiobooks: audiobooks.md
       - Webhooks: webhooks.md
       - Screenplays: screenplays.md
+      - Albums: albums.md
       - Novels: novels.md
   - Writing books:
       - The local model: local-model.md

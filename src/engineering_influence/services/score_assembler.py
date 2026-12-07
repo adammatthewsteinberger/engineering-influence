@@ -42,7 +42,7 @@ class ScoreAssembler(ScoreAssemblerInterface):
         tempo: Tempo,
     ) -> Score:
         """The score. Raise SCORE_LYRIC_MISMATCH when the melody does not sing the lyrics, SCORE_INVALID when it is malformed."""
-        syllables = self._syllables(lyrics)
+        syllables = self.syllables(lyrics)
         carried = [n.syllable_index for n in notes if n.syllable_index is not None]
         if carried != list(range(len(syllables))) or notes[0].syllable_index is None:
             if len(carried) != len(syllables):
@@ -66,7 +66,8 @@ class ScoreAssembler(ScoreAssemblerInterface):
                 code="SCORE_INVALID", message=f"the score is not valid: {error}", http_status=422
             ) from error
 
-    def _syllables(self, lyrics: LyricSheet) -> tuple[Syllable, ...]:
+    def syllables(self, lyrics: LyricSheet) -> tuple[Syllable, ...]:
+        """Every syllable of the lyrics in singing order, each with its stress and the flags a check needs."""
         sung: list[Syllable] = []
         for section in lyrics.sections:
             for line in section.lines:

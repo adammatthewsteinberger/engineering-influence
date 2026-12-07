@@ -2,6 +2,8 @@
 
 from dataclasses import replace
 
+import pytest
+
 from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.model_usage import ModelUsage
@@ -189,7 +191,7 @@ def test_the_planner_grades_a_brief_against_the_estimate() -> None:
     assert free.grade() == "ample"
 
 
-def test_an_album_has_no_estimate_until_it_has_a_plan() -> None:
+def test_an_album_has_no_estimate_in_a_build_with_no_plan_for_one() -> None:
     import pytest
 
     from engineering_influence.errors.application_error import ApplicationError
@@ -197,7 +199,7 @@ def test_an_album_has_no_estimate_until_it_has_a_plan() -> None:
 
     album = BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop"))
     with pytest.raises(ApplicationError) as refused:
-        estimator().estimate(album)
+        CostEstimator(PRICED, {}, {}).estimate(album)
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
     assert refused.value.message == "this build has no plan for album runs yet"
 
@@ -216,6 +218,8 @@ def test_an_album_with_a_plan_is_priced_for_its_model_stages_only() -> None:
     assert costs["concept"] > 0 and costs["tracklist"] > costs["concept"]
     assert {costs[s] for s in ("cast", "package")} == {0}
     assert costs["lyrics"] > 0
+    assert costs["harmony"] > 0 and costs["melody"] > costs["harmony"]
+    assert costs["engrave"] == 0
 
 
 def test_album_lyrics_are_priced_per_song() -> None:
@@ -230,3 +234,18 @@ def test_album_lyrics_are_priced_per_song() -> None:
         return {stage: cost for stage, cost, _ in priced.stages}["lyrics"]
 
     assert lyrics(10) == 2 * lyrics(5) > 0
+
+
+@pytest.mark.parametrize("stage", ["harmony", "melody"])
+def test_album_harmony_and_melody_are_priced_per_song(stage: str) -> None:
+    from engineering_influence.models.music.album_spec import AlbumSpec
+    from engineering_influence.services.album_recipes import AlbumRecipes
+
+    def cost(songs: int) -> int:
+        album = BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop", songs=songs))
+        priced = CostEstimator(
+            PRICED, {BookKind.ALBUM: AlbumRecipes()}, {BookKind.ALBUM: AlbumRecipes().plan()}
+        ).estimate(album)
+        return {name: value for name, value, _ in priced.stages}[stage]
+
+    assert cost(10) == 2 * cost(5) > 0

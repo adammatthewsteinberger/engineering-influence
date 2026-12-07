@@ -8,7 +8,8 @@ Event = tuple[int, str, bytes]
 def read(data: bytes) -> tuple[int, int, list[list[Event]]]:
     """The format, the ticks per quarter and each track as ``(tick, kind, payload)`` events.
 
-    The kind is ``meta:XX`` (the type in hex), ``on`` or ``off``; a note's payload is its key and velocity."""
+    The kind is ``meta:XX`` (the type in hex), ``on`` or ``off`` (``on:N`` and ``off:N`` on a channel above 0) or ``program``
+    (its payload is the channel and the program); a note's payload is its key and velocity."""
     assert data[:4] == b"MThd"
     _, fmt, count, division = struct.unpack(">IHHH", data[4:14])
     tracks: list[list[Event]] = []
@@ -44,7 +45,13 @@ def _events(body: bytes) -> list[Event]:
             size, at = _vlq(body, at + 2)
             events.append((tick, f"meta:{kind:02x}", body[at : at + size]))
             at += size
+        elif status & 0xF0 == 0xC0:
+            events.append((tick, "program", bytes([status & 0x0F, body[at + 1]])))
+            at += 2
         else:
-            events.append((tick, "on" if status == 0x90 else "off", body[at + 1 : at + 3]))
+            kind, channel = ("on" if status & 0xF0 == 0x90 else "off"), status & 0x0F
+            events.append(
+                (tick, kind if channel == 0 else f"{kind}:{channel}", body[at + 1 : at + 3])
+            )
             at += 3
     return events

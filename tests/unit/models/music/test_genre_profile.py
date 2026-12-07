@@ -108,3 +108,19 @@ def test_a_profile_summarises_its_forms_tempo_meters_and_length_for_a_prompt() -
     assert text.splitlines()[0].startswith("form 0: ")
     assert f"tempo: {pop.tempo_min} to {pop.tempo_max} bpm" in text
     assert f"song length: {pop.min_seconds} to {pop.max_seconds} seconds" in text
+
+
+def test_every_groove_a_profile_may_name_is_known() -> None:
+    assert "backbeat" in GenreProfile.GROOVES and "none" in GenreProfile.GROOVES
+    for groove in GenreProfile.GROOVES:
+        assert replace(POP, drum_groove=groove).drum_groove == groove
+
+
+def test_a_groove_nobody_wrote_is_refused() -> None:
+    with pytest.raises(ValueError, match="drum_groove is one of"):
+        replace(POP, drum_groove="polka")
+
+
+def test_a_band_of_more_than_fifteen_instruments_is_refused() -> None:
+    with pytest.raises(ValueError, match="at most 15"):
+        replace(POP, instrumentation=(0,) * 16)
