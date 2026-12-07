@@ -156,9 +156,18 @@ def test_chords_that_cannot_be_read_are_redone_too() -> None:
     assert "cannot be read" in drafter.asked[1][2]
 
 
-def test_two_failed_drafts_stop_the_stage_and_name_the_song() -> None:
+def test_a_second_failed_draft_is_redone_a_third_time_with_its_own_findings() -> None:
+    store = stocked(1)
+    drafter = Drafter(chords(bars=[6] * 6), chords(bars=[7] * 6), chords())
+    go(drafter, store, run_for(brief(songs=1)))
+    assert [a[:2] for a in drafter.asked] == [(1, 1), (1, 2), (1, 3)]
+    assert "is 42 bars" in drafter.asked[2][2] and "is 36 bars" not in drafter.asked[2][2]
+    assert "harmony/song_01.json" in store.names("run-1")
+
+
+def test_three_failed_drafts_stop_the_stage_and_name_the_song() -> None:
     store = stocked(2)
-    drafter = Drafter(chords(), chords(bars=[6] * 6), chords(bars=[7] * 6))
+    drafter = Drafter(chords(), chords(bars=[6] * 6), chords(bars=[7] * 6), chords(bars=[5] * 6))
     with pytest.raises(ApplicationError) as stopped:
         go(drafter, store, run_for(brief(songs=2)))
     assert stopped.value.code == "ALBUM_HARMONY_INVALID" and stopped.value.http_status == 422
@@ -171,7 +180,7 @@ def test_no_more_than_five_problems_are_quoted() -> None:
     store = stocked(1, syllables=100)
     cramped = chords(bars=[1] * 6)
     with pytest.raises(ApplicationError) as stopped:
-        go(Drafter(cramped, cramped), store, run_for(brief(songs=1)))
+        go(Drafter(cramped, cramped, cramped), store, run_for(brief(songs=1)))
     # the length problem comes first, so only four of the six section problems fit in the five shown
     assert stopped.value.message.count("give it more bars") == 4
 

@@ -55,12 +55,12 @@ class AlbumMelodyStageExecutor(StageExecutorInterface):
     """Each song's tune is drafted from the stored words and chords and the cast voice's range, read into notes,
     joined with the words and chords into a score and checked: the notes must sing every syllable once, the MusicXML
     writer must be able to write them, and the prosody, range and form checks must not block. A song that fails is
-    drafted once more with the problems quoted; if the second draft fails too the stage stops and names the song. A
+    drafted again with the problems quoted, up to three drafts; if the third fails too the stage stops and names it. A
     passing song is stored as ``score/song_NN.json`` (the file every later stage reads) and ``score/song_NN.musicxml``,
     the MusicXML first, so a stored score always has its sheet."""
 
     STAGE: ClassVar[str] = AlbumRecipes.MELODY_STAGE
-    DRAFT_ATTEMPTS: ClassVar[int] = 2
+    DRAFT_ATTEMPTS: ClassVar[int] = 3
     MAX_PROBLEMS_SHOWN: ClassVar[int] = 5
 
     def __init__(
@@ -170,7 +170,7 @@ class AlbumMelodyStageExecutor(StageExecutorInterface):
                 problems = self._check.problems(score, voice)
                 if not problems:
                     return self._scores.dumps(score), sheet_music
-            # The second draft is told why the first one failed, so it corrects those problems rather than guessing.
+            # Each redraft is told why the draft before it failed, so it corrects those problems rather than guessing.
             findings = "; ".join(problems[: self.MAX_PROBLEMS_SHOWN])
         raise ApplicationError(
             code="ALBUM_MELODY_INVALID",

@@ -167,11 +167,21 @@ def test_words_that_cannot_be_read_are_redone_too(
     assert "cannot be read" in drafter.asked[1][2]
 
 
-def test_two_failed_drafts_stop_the_stage_and_name_the_song(
+def test_a_second_failed_draft_is_redone_a_third_time_with_its_own_findings(
+    real_pronunciations: PronunciationsInterface,
+) -> None:
+    store, drafter = stocked(1), Drafter(words("Wrong Title"), words("Other Title"), words())
+    go(drafter, store, real_pronunciations, run_for(brief(songs=1)))
+    assert [a[:2] for a in drafter.asked] == [(1, 1), (1, 2), (1, 3)]
+    assert "Other Title" in drafter.asked[2][2] and "Wrong Title" not in drafter.asked[2][2]
+    assert "lyrics/song_01.json" in store.names("run-1")
+
+
+def test_three_failed_drafts_stop_the_stage_and_name_the_song(
     real_pronunciations: PronunciationsInterface,
 ) -> None:
     store = stocked(2)
-    drafter = Drafter(words(), words("A"), words("B"))
+    drafter = Drafter(words(), words("A"), words("B"), words("C"))
     with pytest.raises(ApplicationError) as stopped:
         go(drafter, store, real_pronunciations, run_for(brief(songs=2)))
     assert stopped.value.code == "ALBUM_LYRICS_INVALID" and stopped.value.http_status == 422
@@ -185,7 +195,7 @@ def test_no_more_than_five_problems_are_quoted(
 ) -> None:
     store = stocked(1)
     many = words("Other", ["verse"] * 7)
-    drafter = Drafter(many, many)
+    drafter = Drafter(many, many, many)
     with pytest.raises(ApplicationError) as stopped:
         go(drafter, store, real_pronunciations, run_for(brief(songs=1)))
     assert stopped.value.message.count("; ") <= 4
