@@ -7,11 +7,15 @@ from datetime import date
 
 import pytest
 
+from engineering_influence.infrastructure.voice_bank.toml_training_corpora import (
+    TomlTrainingCorpora,
+)
 from engineering_influence.interactions.cli.voices_cli import VoicesCli
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.music.attestation import Attestation
 from engineering_influence.models.music.voicebank import Voicebank
 from engineering_influence.services.voice_eligibility import VoiceEligibility
+from engineering_influence.services.voice_training_recipe import VoiceTrainingRecipe
 
 
 class Bank(VoiceBankInterface):
@@ -30,7 +34,13 @@ class Bank(VoiceBankInterface):
 
 
 def run(bank: Bank, *argv: str) -> int:
-    cli = VoicesCli(bank, VoiceEligibility(), date(2026, 12, 6))
+    cli = VoicesCli(
+        bank,
+        VoiceEligibility(),
+        date(2026, 12, 6),
+        TomlTrainingCorpora(),
+        VoiceTrainingRecipe(),
+    )
     parser = argparse.ArgumentParser()
     cli.register(parser.add_subparsers(dest="command"))
     return cli.run(parser.parse_args(["voices", *argv]))
@@ -124,3 +134,44 @@ def test_catalog_text_cannot_inject_control_characters_or_run_on(
     assert "\x1b" not in line and "\x07" not in line
     assert line.startswith("credit: Vocal: X [2J second line yyy")
     assert line.endswith("…") and len(line) <= len("credit: ") + 120
+
+
+def test_train_prints_the_steps_and_a_catalog_entry_and_trains_nothing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert (
+        run(
+            Bank([]),
+            "train",
+            "my_voice",
+            "--corpus",
+            "lem_singing",
+            "--part",
+            "tenor",
+            "--by",
+            "Ada",
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert "python scripts/binarize.py --config my_config.yaml" in out
+    assert "--exp_name my_voice_variance" in out and "[[voicebank]]" in out
+    assert 'ei voices attest my_voice terms_review --by "Ada"' in out
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        (("my_voice", "--corpus", "nope", "--part", "tenor", "--by", "Ada"), "no corpus is named"),
+        (("lem_ds25", "--corpus", "own", "--part", "tenor", "--by", "Ada"), "already a voicebank"),
+        (("My Voice", "--corpus", "own", "--part", "tenor", "--by", "Ada"), "lower case letters"),
+    ],
+)
+def test_train_refuses_what_it_cannot_write_a_recipe_for(
+    make_bank: Callable[..., Voicebank],
+    capsys: pytest.CaptureFixture[str],
+    arguments: tuple[str, ...],
+    message: str,
+) -> None:
+    assert run(Bank([make_bank()]), "train", *arguments) == 2
+    assert message in capsys.readouterr().err

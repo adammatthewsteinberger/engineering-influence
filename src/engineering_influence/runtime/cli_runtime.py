@@ -58,6 +58,9 @@ from engineering_influence.infrastructure.tools.stdio_mcp_transport_factory impo
     StdioMcpTransportFactory,
 )
 from engineering_influence.infrastructure.tools.toml_tool_lock_store import TomlToolLockStore
+from engineering_influence.infrastructure.voice_bank.toml_training_corpora import (
+    TomlTrainingCorpora,
+)
 from engineering_influence.infrastructure.voice_bank.toml_voice_bank import TomlVoiceBank
 from engineering_influence.interactions.acp.interfaces.application_interface import (
     AcpApplicationInterface,
@@ -156,6 +159,7 @@ from engineering_influence.services.tool_lock_auditor import ToolLockAuditor
 from engineering_influence.services.tool_lock_editor import ToolLockEditor
 from engineering_influence.services.tool_lock_verifier import ToolLockVerifier
 from engineering_influence.services.voice_eligibility import VoiceEligibility
+from engineering_influence.services.voice_training_recipe import VoiceTrainingRecipe
 from engineering_influence.services.voicebank_parser import VoicebankParser
 
 if TYPE_CHECKING:
@@ -251,7 +255,9 @@ class CliRuntime(CliRuntimeInterface):
         )
         named = os.environ.get("EI_VOICES_ATTESTATIONS", "").strip()
         bank = TomlVoiceBank(VoicebankParser(), folders, Path(named) if named else None)
-        return VoicesCli(bank, VoiceEligibility(), date.today())
+        return VoicesCli(
+            bank, VoiceEligibility(), date.today(), TomlTrainingCorpora(), VoiceTrainingRecipe()
+        )
 
     def _skills_cli(self) -> SkillsCli:
         """Wire ``skills``: it reads and writes the lock and the skill files, and starts nothing."""

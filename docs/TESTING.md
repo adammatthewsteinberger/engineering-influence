@@ -28,6 +28,7 @@ uv sync --extra test --extra runtime --extra dev --extra publishing
 | Workflows | `actionlint`, `zizmor` | workflow correctness and security |
 | Distribution | built in CI | wheel and sdist install and run; `py.typed` ships |
 | Toolchain | `uv run pytest -m toolchain` (the CI `toolchain` job) | real LuaLaTeX, epubcheck and the book build end to end |
+| Album toolchain | `uv run pytest -m toolchain tests/toolchain/test_album_*.py` (the CI `toolchain-music` job) | real LilyPond, FluidSynth and ffmpeg: sheet music, the band's stems, the mix, master, FLAC, WAV and MP3 (the job fails on a skipped test) |
 | Canary | `.github/workflows/canary.yml` | a daily fresh dependency resolve, to catch an upstream break early |
 | Nightly evaluation | `.github/workflows/nightly-eval.yml` | `ei evaluate` against a real model; **paid**, off until `RUN_NIGHTLY_EVAL` is `true`, and never run |
 
