@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""Splits the words a lyricist left whole into the syllables the dictionary gives them."""
+"""Splits the words a lyricist left whole, or split wrongly, into the syllables the dictionary gives them."""
 
 from dataclasses import replace
 from typing import ClassVar
@@ -17,11 +17,11 @@ from engineering_influence.services.interfaces.syllable_stress_interface import 
 
 class LyricSyllabifier(LyricSyllabifierInterface):
     """A word's syllable count decides how many notes the melody gives it, so a lyricist is asked to hyphenate every
-    word of two or more syllables. A model often leaves some whole, which would make ``ticking`` one note. The
-    dictionary knows the count, so a whole word it knows is split here: into the fewest syllables any of its
-    pronunciations has (``every`` is sung on two), when that is two or more. A word the lyricist split, a word the
-    dictionary does not know and a word that may be sung on one syllable (``fire``) are left as written, for the
-    lyrics check to judge.
+    word of two or more syllables. A model often leaves some whole, which would make ``ticking`` one note, or splits
+    one wrongly (``ar-ri-ve``). The dictionary knows the count, so a word it knows whose split gives a count none of
+    its pronunciations has is split again here, into the nearest count one of them has, the smaller on a tie: a whole
+    ``every`` is sung on two. A word whose split the dictionary allows (``fire`` whole or ``fi-re``) and a word the
+    dictionary does not know are left as written, for the lyrics check to judge.
 
     Only the count comes from the dictionary. Where the hyphens fall is a rule of spelling and shows only on the sheet
     music: a cut goes before a lone consonant (``wa-ter``), after the first of several (``num-bers``), and after
@@ -37,7 +37,7 @@ class LyricSyllabifier(LyricSyllabifierInterface):
         self._stress = stress
 
     def split(self, sheet: LyricSheet) -> LyricSheet:
-        """The sheet with every whole word of two or more syllables split; everything else as written."""
+        """The sheet with every word the dictionary knows split into a count it gives; everything else as written."""
         sections = tuple(
             replace(section, lines=tuple(self._line(line) for line in section.lines))
             for section in sheet.sections
@@ -63,13 +63,12 @@ class LyricSyllabifier(LyricSyllabifierInterface):
         return replace(line, words=tuple(self._word(word) for word in line.words))
 
     def _word(self, word: LyricWord) -> LyricWord:
-        if word.syllable_count != 1:
-            return word
         stress = self._stress.of(word.text)
-        if stress.estimated:
+        allowed = {len(pattern) for pattern in (stress.stresses, *stress.alternatives)}
+        if stress.estimated or word.syllable_count in allowed:
             return word
-        fewest = min(len(pattern) for pattern in (stress.stresses, *stress.alternatives))
-        return LyricWord(self.spell(word.text, fewest)) if fewest > 1 else word
+        nearest = min(allowed, key=lambda count: (abs(count - word.syllable_count), count))
+        return LyricWord(self.spell(word.text, nearest))
 
     def _groups(self, word: str, count: int) -> list[tuple[int, int]] | None:
         """The vowel groups of the word, as (start, end), made `count` long; None when it has no vowel to split."""

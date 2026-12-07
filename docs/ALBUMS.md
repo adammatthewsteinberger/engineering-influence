@@ -79,9 +79,9 @@ written into the band file.
 **Code checks what a model writes, so a model never judges its own work.** Each song's words, chords and tune are read
 back and checked: the syllables against a dictionary, the stress against the beat, the notes against the range of the cast
 voice, the length against the plan. Before the words are checked, a word the model left whole (`ticking`, where the
-prompt asks for `tick-ing`) is split into as many syllables as the dictionary gives it, the fewest of its pronunciations
-when that is two or more, because a word's syllables are its notes. A word the model split, a word the dictionary does not
-know and a word that may be sung on one syllable (`fire`) are left as written. Only the count comes from the dictionary;
+prompt asks for `tick-ing`) or split into a count the dictionary does not give (`ar-ri-ve`) is split again into the nearest
+count one of its pronunciations has, the smaller on a tie, because a word's syllables are its notes. A word whose split the
+dictionary allows (`fire` whole or `fi-re`) and a word the dictionary does not know are left as written. Only the count comes from the dictionary;
 where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted once more with the problems quoted; if it fails again the
 run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 

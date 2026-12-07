@@ -11,13 +11,13 @@ if TYPE_CHECKING:
 
 
 class LyricSyllabifierInterface(ABC):
-    """Splits the words a lyricist left whole into the syllables the dictionary gives them."""
+    """Splits the words a lyricist left whole, or split wrongly, into the syllables the dictionary gives them."""
 
     __slots__ = ()
 
     @abstractmethod
     def split(self, sheet: LyricSheet) -> LyricSheet:
-        """The sheet with every whole word of two or more syllables split; everything else as written."""
+        """The sheet with every word the dictionary knows split into a count it gives; everything else as written."""
 
     @abstractmethod
     def spell(self, word: str, count: int) -> tuple[str, ...]:

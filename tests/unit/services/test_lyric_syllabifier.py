@@ -1,6 +1,6 @@
-"""LyricSyllabifier: a word the model left whole is split into as many syllables as the dictionary gives it, so the
-melody gets one note for each; a word the model split, a word the dictionary does not know and a word that may be sung
-on one syllable are left as written."""
+"""LyricSyllabifier: a word the dictionary knows is split into a syllable count the dictionary gives it, so the melody
+gets one note for each: a word left whole, or split into a count no pronunciation has, takes the nearest count the
+dictionary gives; a word whose split the dictionary allows and a word it does not know are left as written."""
 
 import pytest
 
@@ -100,6 +100,13 @@ def test_whole_words_are_split_and_the_rest_left_as_written(splitter: LyricSylla
     ]
     assert result.title == "Walls and Leaks"
     assert result.sections[0].label is SectionLabel.VERSE
+
+
+def test_a_word_split_into_a_count_the_dictionary_does_not_give_is_split_again(
+    splitter: LyricSyllabifier,
+) -> None:
+    result = splitter.split(sheet("we can't ar-ri-ve with-ou-t them", "fi-r-e and wa-t-e-r"))
+    assert written(result) == ["we can't ar-rive wi-thout them", "fi-re and wa-ter"]
 
 
 def test_a_sheet_with_nothing_to_split_comes_back_unchanged(splitter: LyricSyllabifier) -> None:
