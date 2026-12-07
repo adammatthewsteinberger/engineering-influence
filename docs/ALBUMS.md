@@ -99,6 +99,8 @@ documentation confirms only the `infer.py <task> <file> --exp` shape. It also sa
 syllable, as the sample DiffSinger ships does for its one-syllable words. The first real singing run settles all of this,
 and a failed run quotes DiffSinger's own message.
 
+The programs above (but not DiffSinger or the polish programs) are also in the `worker-music` image: see [WORKER_IMAGE.md](WORKER_IMAGE.md).
+
 ## Polishing the vocals (optional)
 
 DiffSinger's take is the guide, and it is always kept. A song-generation engine such as ACE-Step may re-render it for realism,
