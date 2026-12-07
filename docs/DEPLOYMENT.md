@@ -102,7 +102,7 @@ helm lint deploy/helm/engineering-influence --set existingSecret=ei-secrets
 helm template ei deploy/helm/engineering-influence --set existingSecret=ei-secrets
 ```
 
-The chart's version is `0.1.0`. It is versioned separately from the package, whose `__version__` is `1.0.2`.
+The chart's version is `0.1.0`. It is versioned separately from the package, whose `__version__` is `1.0.3`.
 
 CI runs these checks on every push and pull request that changes more than docs (the `kubernetes` job in
 `.github/workflows/ci.yml` is skipped when only `docs/`, Markdown files or `changelog.d/` change): `helm lint` and a
