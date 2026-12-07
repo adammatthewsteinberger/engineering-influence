@@ -73,3 +73,18 @@ def test_a_singing_price_that_is_not_a_whole_number_is_a_mistake_in_the_setting(
     with pytest.raises(ApplicationError) as error:
         runtime({"EI_RENDER_MICRO_USD_PER_SECOND": value})._render_price()
     assert "EI_RENDER_MICRO_USD_PER_SECOND" in error.value.message
+
+
+def test_no_polish_program_means_no_polish_and_no_checks() -> None:
+    assert runtime({})._vocal_polish() == (None, None)
+    assert runtime({"EI_VOCAL_POLISH": "  "})._vocal_polish() == (None, None)
+
+
+def test_a_polish_program_brings_the_checks_program_even_when_that_is_not_set() -> None:
+    polisher, measurer = runtime({"EI_VOCAL_POLISH": "polish", "EI_VOCAL_QC": "qc"})._vocal_polish()
+    assert polisher is not None and measurer is not None
+    unchecked = runtime({"EI_VOCAL_POLISH": "polish"})._vocal_polish()[1]
+    assert unchecked is not None
+    with pytest.raises(ApplicationError) as error:
+        unchecked.locate()
+    assert error.value.code == "VOCAL_TOOL_NOT_FOUND" and "EI_VOCAL_QC" in error.value.message

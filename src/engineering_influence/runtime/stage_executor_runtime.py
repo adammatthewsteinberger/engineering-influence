@@ -72,6 +72,10 @@ from engineering_influence.infrastructure.security.public_https_url_pinner impor
 from engineering_influence.infrastructure.security.public_https_url_policy import (
     PublicHttpsUrlPolicy,
 )
+from engineering_influence.infrastructure.singing.command_vocal_measurer import (
+    CommandVocalMeasurer,
+)
+from engineering_influence.infrastructure.singing.command_vocal_polish import CommandVocalPolish
 from engineering_influence.infrastructure.singing.diffsinger_singer import DiffSingerSinger
 from engineering_influence.infrastructure.skills.directory_skill_files import DirectorySkillFiles
 from engineering_influence.infrastructure.skills.toml_skill_lock_store import TomlSkillLockStore
@@ -120,6 +124,8 @@ from engineering_influence.interfaces.stage_executor_interface import StageExecu
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
 from engineering_influence.interfaces.tool_interface import ToolInterface
 from engineering_influence.interfaces.video_generator_interface import VideoGeneratorInterface
+from engineering_influence.interfaces.vocal_measurer_interface import VocalMeasurerInterface
+from engineering_influence.interfaces.vocal_polish_interface import VocalPolishInterface
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.author_profile import AuthorProfile
 from engineering_influence.models.book_kind import BookKind
@@ -149,6 +155,9 @@ from engineering_influence.services.album_lyrics_stage_executor import AlbumLyri
 from engineering_influence.services.album_melody_check import AlbumMelodyCheck
 from engineering_influence.services.album_melody_stage_executor import AlbumMelodyStageExecutor
 from engineering_influence.services.album_output_checks import AlbumOutputChecks
+from engineering_influence.services.album_polish_vocals_stage_executor import (
+    AlbumPolishVocalsStageExecutor,
+)
 from engineering_influence.services.album_preflight import AlbumPreflight
 from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.album_render_band_stage_executor import (
@@ -322,6 +331,7 @@ from engineering_influence.services.tracklist_parser import TracklistParser
 from engineering_influence.services.verbatim_dashes import VerbatimDashes
 from engineering_influence.services.video_cost import VideoCost
 from engineering_influence.services.video_stage_executor import VideoStageExecutor
+from engineering_influence.services.vocal_gate import VocalGate
 from engineering_influence.services.voice_caster import VoiceCaster
 from engineering_influence.services.voice_eligibility import VoiceEligibility
 from engineering_influence.services.voicebank_parser import VoicebankParser
@@ -615,6 +625,17 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             self.singer(),
             self._render_price(),
         )
+        polisher, measurer = self._vocal_polish()
+        polish = AlbumPolishVocalsStageExecutor(
+            artifacts,
+            parser,
+            ScoreJson(),
+            self.genres(),
+            VocalGate(),
+            polisher,
+            measurer,
+            self._render_price(),
+        )
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
@@ -701,6 +722,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                     {BookKind.ALBUM: render_band}
                 ),
                 AlbumSingStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: sing}),
+                AlbumPolishVocalsStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: polish}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,
@@ -1025,6 +1047,22 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             home or None,
             python or None,
             environ=self._environment,
+        )
+
+    def _vocal_polish(self) -> tuple[VocalPolishInterface | None, VocalMeasurerInterface | None]:
+        """The polish program ``EI_VOCAL_POLISH`` names and the checks program ``EI_VOCAL_QC`` names, or neither when
+        no polish program is set, in which case every song keeps its sung guide. Both run as subprocesses."""
+        polish = self._environment.get("EI_VOCAL_POLISH", "").strip()
+        if not polish:
+            return None, None
+        checks = self._environment.get("EI_VOCAL_QC", "").strip()
+        return (
+            CommandVocalPolish(
+                ProcessRunner(), PathExecutableFinder(), polish, environ=self._environment
+            ),
+            CommandVocalMeasurer(
+                ProcessRunner(), PathExecutableFinder(), checks or None, environ=self._environment
+            ),
         )
 
     def _render_price(self) -> int:

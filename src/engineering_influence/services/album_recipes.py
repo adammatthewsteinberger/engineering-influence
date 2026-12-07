@@ -27,6 +27,7 @@ class AlbumRecipes(StageRecipesInterface):
     ARRANGE_STAGE: ClassVar[str] = "arrange"
     RENDER_BAND_STAGE: ClassVar[str] = "render_band"
     SING_STAGE: ClassVar[str] = "sing"
+    POLISH_VOCALS_STAGE: ClassVar[str] = "polish_vocals"
     STAGES: ClassVar[tuple[str, ...]] = (
         "concept",
         "tracklist",
@@ -38,7 +39,7 @@ class AlbumRecipes(StageRecipesInterface):
         ARRANGE_STAGE,
         RENDER_BAND_STAGE,
         SING_STAGE,
-        "polish_vocals",
+        POLISH_VOCALS_STAGE,
         "mix",
         "master",
         "artwork",

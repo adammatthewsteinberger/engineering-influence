@@ -2,7 +2,7 @@
 
 An album run turns one idea into a concept, a tracklist, the words and the score of every song, and engraved sheet music
 for each, with a songbook that binds them. **A run stops there.** The band's MIDI and its sound, and the singing, are built (see below), but
-no run reaches them yet: the vocal polish, mixing, mastering and release stages are designed but not built, so a run needs
+no run reaches them yet: the mixing, mastering and release stages are designed but not built, so a run needs
 `--no-release`, which stops it at the sheet music.
 
 ## Make one
@@ -36,10 +36,11 @@ because the lyric rules read the English dictionary.
 | `engrave` | LilyPond | `sheets/song_NN.ly`, `.pdf` and `.svg` (the first page), and `sheets/songbook.pdf` |
 | `arrange` | code | `midi/song_NN_vocal.mid` (the melody with its lyrics), `midi/song_NN_band.mid` and one `midi/song_NN_band_<part>.mid` for each part of the band |
 | `render_band` | FluidSynth | `stems/song_NN/<part>.wav`, one for each part |
+| `polish_vocals` | your programs | `qc/polish_NN.json` for each song (whether a polished take replaced the guide, and the checks' numbers or the reasons it did not), and `stems/song_NN/vocal_polished.wav` only when it did |
 | `sing` | DiffSinger | `ds/song_NN.ds` (the score as the singer reads it), `stems/song_NN/vocal.wav` and `qc/vocal_NN.json` (the voice, and how long the singing ran against the score) |
 
-The vocal polish and release stages (`polish_vocals`, `mix`, `master`, `artwork` and `package`) are in the plan but
-have no code yet. `arrange`, `render_band` and `sing` are built and tested, but no run reaches them: `--no-release` ends a run at
+The mixing and release stages (`mix`, `master`, `artwork` and `package`) are in the plan but
+have no code yet. `arrange`, `render_band`, `sing` and `polish_vocals` are built and tested, but no run reaches them: `--no-release` ends a run at
 `engrave`, and a run with a release is refused until the stages after them exist.
 
 **The band is written by code, not a model.** Each of the genre's instruments is a part, named for its General MIDI family
@@ -85,6 +86,26 @@ documentation confirms only the `infer.py <task> <file> --exp` shape. It also sa
 "word", but not whether a word of several syllables is one group or one per syllable; the script writer groups per sung
 syllable, as the sample DiffSinger ships does for its one-syllable words. The first real singing run settles all of this,
 and a failed run quotes DiffSinger's own message.
+
+## Polishing the vocals (optional)
+
+DiffSinger's take is the guide, and it is always kept. A song-generation engine such as ACE-Step may re-render it for realism,
+and its take replaces the guide only if three checks pass: at least 85% of the score's notes are within 50 cents (the median
+pitch of the middle 60% of each note), at most 15% of the lyric's words are heard wrong by a speech recogniser, and the voice
+is within a cosine distance of 0.25 of the guide's (a first guess, to be set by measurement). Otherwise the guide is the
+vocal, and `qc/polish_NN.json` says why. **Losing the polish costs realism, not correctness**, so an engine that fails, or checks that cannot run, never stop a run.
+
+Neither engine ships. You point the package at two programs of your own, each run in a scratch folder, never imported:
+
+- `EI_VOCAL_POLISH` is run as `<program> --guide guide.wav --out polished.wav --lyrics lyrics.txt --style <text> --seed <number>`
+  and must write `polished.wav`.
+- `EI_VOCAL_QC` is run as `<program> in.wav` and must print one JSON object:
+  `{"step": <seconds between pitch frames>, "hertz": [<pitch of each frame, 0 for none>], "text": "<the words heard>", "voice": [<speaker embedding>]}`.
+  It is run on the guide and on the polished take.
+
+With `EI_VOCAL_POLISH` unset, every song keeps its guide and nothing is spent. Polishing is priced like singing, by
+`EI_RENDER_MICRO_USD_PER_SECOND`, and waits for your consent before the first song if the budget does not cover it. The
+contract is this package's own: the spike that measures ACE-Step against the three limits writes the first programs.
 
 ## Voices and licences
 
