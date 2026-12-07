@@ -2,11 +2,13 @@
 
 from collections.abc import Callable
 from dataclasses import replace
+from itertools import pairwise
 
 import pytest
 from amazing_grace import amazing_grace
 
 from engineering_influence.models.music.arrangement import Arrangement
+from engineering_influence.models.music.band_note import BandNote
 from engineering_influence.models.music.chord_symbol import ChordSymbol
 from engineering_influence.models.music.genre_profile import GenreProfile
 from engineering_influence.models.music.score import Score
@@ -104,7 +106,7 @@ def test_the_bass_plays_the_chord_root_low_and_the_slash_bass_when_there_is_one(
         for n in arranger.arrange(amazing_grace(), POP, 7).track("bass").notes
         if 2890 <= n.start_tick < 4300
     ]
-    assert {n.pitch % 12 for n in chord_bars} == {11, 6}  # G/B: the B, then its fifth (F#)
+    assert {n.pitch % 12 for n in chord_bars} == {11, 2}  # G/B: the B, then the chord's fifth (D)
 
 
 def test_the_bass_walks_root_then_fifth_each_beat_of_a_chord() -> None:
@@ -218,3 +220,55 @@ def test_a_note_that_would_drift_past_the_end_is_cut_short(
     score = song(build_score, bars=2)
     tracks = arranger.arrange(score, replace(POP, swing=1.0), 99).tracks
     assert max(n.end_tick for t in tracks for n in t.notes) <= score.total_ticks
+
+
+@pytest.mark.parametrize(
+    ("chord", "tones"),
+    [
+        ("G/B", {7, 11, 2}),
+        ("Bdim", {11, 2, 5}),
+        ("Bm7b5", {11, 2, 5, 9}),
+        ("Caug", {0, 4, 8}),
+        ("C", {0, 4, 7}),
+        ("Gsus4", {7, 0, 2}),
+    ],
+)
+def test_every_bass_note_is_a_tone_of_its_chord(
+    build_score: Callable[..., Score], chord: str, tones: set[int]
+) -> None:
+    score = song(build_score, chords=[(chord, 0, 1920 * 2)])
+    bass = arranger.arrange(score, replace(POP, instrumentation=(33,)), 7).track("bass")
+    assert {n.pitch % 12 for n in bass.notes} <= tones
+
+
+@pytest.mark.parametrize("groove", GenreProfile.GROOVES)
+def test_no_part_plays_one_pitch_twice_at_once_even_when_swing_delays_a_note(
+    build_score: Callable[..., Score], groove: str
+) -> None:
+    score = song(
+        build_score,
+        chords=[
+            ("C", 0, 1920),
+            ("Em", 1920, 1920),
+            ("C", 3840, 60),
+            ("Em", 3900, 60),
+            ("C", 3960, 3720),
+        ],
+    )
+    profile = replace(POP, drum_groove=groove, swing=1.0, instrumentation=(0, 16, 25, 33, 88))
+    for track in arranger.arrange(score, profile, 3).tracks:
+        notes = sorted(track.notes, key=lambda n: (n.pitch, n.start_tick))
+        for before, after in pairwise(notes):
+            assert before.pitch != after.pitch or before.end_tick <= after.start_tick
+
+
+def test_a_second_strike_of_a_pitch_at_the_same_tick_is_dropped_and_an_earlier_note_is_cut() -> (
+    None
+):
+    first, again, later = (
+        BandNote(0, 480, 60, 80),
+        BandNote(0, 240, 60, 90),
+        BandNote(240, 480, 60, 70),
+    )
+    assert Arranger._unoverlapped([first, again]) == [first]
+    assert Arranger._unoverlapped([first, later]) == [BandNote(0, 240, 60, 80), later]

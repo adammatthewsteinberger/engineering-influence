@@ -115,8 +115,10 @@ class Arranger(ArrangerInterface):
         raw: list[Raw] = []
         for span in score.harmony.chords:
             root = self._pitch_class(span.chord.bass or span.chord.root)
+            chord_root = self._pitch_class(span.chord.root)
+            fifth = next((i for i in self.INTERVALS[span.chord.quality] if i in (6, 7, 8)), 7)
             for k, start in enumerate(range(span.start_tick, span.end_tick, beat)):
-                pitch_class = root if k % 2 == 0 else (root + 7) % 12
+                pitch_class = root if k % 2 == 0 else (chord_root + fifth) % 12
                 length = min(beat, span.end_tick - start) * 9 // 10
                 raw.append(
                     (start, max(1, length), self.BASS_LOW + (pitch_class - self.BASS_LOW) % 12, 90)
@@ -174,7 +176,24 @@ class Arranger(ArrangerInterface):
                     min(max(loud, 1), 127),
                 )
             )
-        return tuple(sorted(notes, key=lambda n: (n.start_tick, n.pitch)))
+        return tuple(sorted(self._unoverlapped(notes), key=lambda n: (n.start_tick, n.pitch)))
+
+    @staticmethod
+    def _unoverlapped(notes: list[BandNote]) -> list[BandNote]:
+        """No pitch sounds twice at once: a synthesizer's note-off ends every voice of a key, so a note that is still
+        sounding when the same pitch strikes again (a swung eighth, a very short chord) is cut at the new strike, and a
+        second strike at the very same tick is dropped."""
+        kept: list[BandNote] = []
+        for note in sorted(notes, key=lambda n: (n.pitch, n.start_tick)):
+            last = kept[-1] if kept else None
+            if last is not None and last.pitch == note.pitch and last.end_tick > note.start_tick:
+                if note.start_tick == last.start_tick:
+                    continue
+                kept[-1] = BandNote(
+                    last.start_tick, note.start_tick - last.start_tick, last.pitch, last.velocity
+                )
+            kept.append(note)
+        return kept
 
     @staticmethod
     def _wobble(seed: int, part: str, tick: int, pitch: int, kind: str, size: int) -> int:

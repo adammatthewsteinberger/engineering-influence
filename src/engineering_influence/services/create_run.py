@@ -82,7 +82,7 @@ class CreateRun(CreateRunInterface):
         album_release: bool = False,
     ) -> None:
         """Remember the run repository, the queue, the plans per kind, the id source, the album pre-flight and whether
-        this build can run an album's release stages (the band, the voice, the mix and the package), which no build yet can."""
+        this build can run an album's release stages (the voice, the mix and the package), which no build yet can."""
         self._runs = runs
         self._queue = queue
         self._plans = dict(self.PLANS if plans is None else plans)

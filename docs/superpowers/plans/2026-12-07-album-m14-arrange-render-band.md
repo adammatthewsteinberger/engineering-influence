@@ -38,6 +38,8 @@
 - Ruling: `AlbumPreflight` also locates the renderer when `release` is true, so a release run fails before anything is saved. It is not reachable until M18 opens the gate, like the release casting probe beside it.
 - Ruling: this machine has no FluidSynth and no SoundFont, so the adapter is tested with fakes and the real-render toolchain test skips when either is missing. CI installs `fluidsynth` and `fluid-soundfont-gm` in its own step, as it does for LilyPond. The first real render therefore happens in CI.
 - Ruling: the SoundFont is `EI_SOUNDFONT`, else the first of the usual install paths that exists. The package bundles none (MuseScore_General, MIT, joins the `worker-music` image at M19).
+- Ruling: the review found the bass's fifth was a fixed seven semitones above the slash bass, which is wrong on slash, diminished and augmented chords; it is now the chord's own fifth above the chord's root. It also found a relative `EI_SOUNDFONT` gave FluidSynth a path that points nowhere from the scratch folder (silent WAV, exit 0): the path is made absolute, and a WAV whose loudest sample is under 16 of 32767 is a failed render. Swung or very short notes could strike a pitch that was still sounding, and a synthesizer's note-off ends every voice of a key: such a note now cuts the earlier one at the new strike.
+- Deferred minors: a stored part file from an earlier attempt is still rendered if the genre's instruments change between attempts; a FluidSynth timeout surfaces as the runner's error without the song and part (the engrave stage is the same); the toolchain test skips, not fails, when CI lacks FluidSynth, and its length tolerance (3 s) is wider than the spec's 50 ms until CI reports the real number.
 
 ## Tasks
 
@@ -45,4 +47,4 @@
 - [x] `AlbumArrangeStageExecutor`, tests first.
 - [x] `RenderedAudio`, `AccompanimentRendererInterface`, `FluidSynthRenderer`, `AlbumRenderBandStageExecutor`, preflight, runtime wiring, tests first.
 - [x] A `toolchain` test with real FluidSynth (skips without it); error code, docs, snapshots, registration, changelog, CI step.
-- [ ] Gates under the CI command, review, push, open the PR stacked on #311.
+- [x] Gates under the CI command, review, push, open the PR stacked on #311.

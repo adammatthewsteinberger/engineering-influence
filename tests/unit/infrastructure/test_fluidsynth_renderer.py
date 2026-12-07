@@ -25,7 +25,7 @@ def wav(frames: int = 44100, rate: int = 44100) -> bytes:
         sound.setnchannels(2)
         sound.setsampwidth(2)
         sound.setframerate(rate)
-        sound.writeframes(b"\x00\x00\x00\x00" * frames)
+        sound.writeframes(b"\x00\x10\x00\x10" * frames)
     return out.getvalue()
 
 
@@ -177,13 +177,30 @@ def test_a_failed_run_is_returned_with_its_status_and_the_log_tail() -> None:
     assert result.log.splitlines() == [f"line {n}" for n in range(20, 40)]
 
 
+def silence() -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as sound:
+        sound.setnchannels(2)
+        sound.setsampwidth(2)
+        sound.setframerate(44100)
+        sound.writeframes(b"\x00\x00\x01\x00" * 44100)  # one step of noise
+    return out.getvalue()
+
+
 def silent_rate() -> bytes:
     data = bytearray(wav())
     data[24:28] = b"\x00\x00\x00\x00"  # the header says the sample rate is 0
     return bytes(data)
 
 
-@pytest.mark.parametrize("sound", [b"", b"not a wav", wav(frames=0), silent_rate()])
+@pytest.mark.parametrize("sound", [b"", b"not a wav", wav(frames=0), silent_rate(), silence()])
 def test_a_run_that_leaves_no_sound_is_a_failure_even_with_a_zero_status(sound: bytes) -> None:
     result = renderer(Runner(status=0, sound=sound)).render(b"MThd")
     assert result.status == 1 and result.wav == b""
+
+
+def test_a_relative_soundfont_is_given_to_fluidsynth_as_an_absolute_path() -> None:
+    runner = Runner()
+    renderer(runner, soundfont="fonts/gm.sf2", files=("fonts/gm.sf2",)).render(b"MThd")
+    assert Path(runner.calls[0][-2]).is_absolute()
+    assert runner.calls[0][-2].endswith("fonts/gm.sf2")

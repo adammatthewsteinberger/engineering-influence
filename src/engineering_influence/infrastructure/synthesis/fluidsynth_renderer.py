@@ -3,6 +3,7 @@
 
 import io
 import os
+import struct
 import tempfile
 import wave
 from collections.abc import Callable, Mapping
@@ -49,6 +50,7 @@ class FluidSynthRenderer(AccompanimentRendererInterface):
     SAMPLE_RATE: ClassVar[int] = 44_100
     GAIN: ClassVar[str] = "0.5"  # FluidSynth's own 0.2 leaves a stem too quiet to mix
     LOG_LINES: ClassVar[int] = 20
+    SILENCE: ClassVar[int] = 16  # of 32767
 
     def __init__(
         self,
@@ -115,7 +117,8 @@ class FluidSynthRenderer(AccompanimentRendererInterface):
                     message=f"the SoundFont {self._soundfont!r} (EI_SOUNDFONT) is not a file",
                     http_status=500,
                 )
-            return found, self._soundfont
+            # FluidSynth runs in a scratch folder, so a relative path would point nowhere
+            return found, os.path.abspath(self._soundfont)
         usual = next((path for path in self.SOUNDFONTS if self._is_file(path)), None)
         if usual is None:
             raise ApplicationError(
@@ -126,13 +129,26 @@ class FluidSynthRenderer(AccompanimentRendererInterface):
             )
         return found, usual
 
-    @staticmethod
-    def _seconds(data: bytes) -> float:
+    @classmethod
+    def _silent(cls, frames: bytes) -> bool:
+        """Whether no 16-bit little-endian sample is louder than a few steps of noise."""
+        size = 1 << 16
+        for at in range(0, len(frames), size):
+            chunk = frames[at : at + size]
+            values = struct.unpack(f"<{len(chunk) // 2}h", chunk[: len(chunk) // 2 * 2])
+            if max(map(abs, values), default=0) >= cls.SILENCE:
+                return False
+        return True
+
+    @classmethod
+    def _seconds(cls, data: bytes) -> float:
         """The length of the WAV, or 0 when it is not one or holds no frames."""
         if not data:
             return 0.0
         try:
             with wave.open(io.BytesIO(data)) as sound:
+                if sound.getsampwidth() == 2 and cls._silent(sound.readframes(sound.getnframes())):
+                    return 0.0  # a SoundFont FluidSynth could not read plays nothing, and still exits 0
                 return float(sound.getnframes() / sound.getframerate())
         except (wave.Error, EOFError, ZeroDivisionError):
             return 0.0
