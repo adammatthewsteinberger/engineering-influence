@@ -1,8 +1,9 @@
 # Albums: an idea to sheet music
 
 An album run turns one idea into a concept, a tracklist, the words and the score of every song, and engraved sheet music
-for each, with a songbook that binds them. **This build stops there.** The recording, mixing, mastering and release stages
-are designed but not built, so a run needs `--no-release`, and nothing sings yet.
+for each, with a songbook that binds them. **A run stops there.** The band's MIDI and its sound are built (see below), but
+no run reaches them yet: the singing, mixing, mastering and release stages are designed but not built, so a run needs
+`--no-release`, which stops it at the sheet music, and nothing sings yet.
 
 ## Make one
 
@@ -33,20 +34,37 @@ because the lyric rules read the English dictionary.
 | `harmony` | a model, one song at a time | `harmony/song_NN.json`: the chords bar by bar |
 | `melody` | a model, one song at a time | `score/song_NN.json` (what every later stage reads) and `score/song_NN.musicxml` |
 | `engrave` | LilyPond | `sheets/song_NN.ly`, `.pdf` and `.svg` (the first page), and `sheets/songbook.pdf` |
+| `arrange` | code | `midi/song_NN_vocal.mid` (the melody with its lyrics), `midi/song_NN_band.mid` and one `midi/song_NN_band_<part>.mid` for each part of the band |
+| `render_band` | FluidSynth | `stems/song_NN/<part>.wav`, one for each part |
 
-The recording and release stages (`arrange`, `render_band`, `sing`, `polish_vocals`, `mix`, `master`, `artwork` and
-`package`) are in the plan but have no code yet.
+The singing and release stages (`sing`, `polish_vocals`, `mix`, `master`, `artwork` and `package`) are in the plan but
+have no code yet. `arrange` and `render_band` are built and tested, but no run reaches them: `--no-release` ends a run at
+`engrave`, and a run with a release is refused until the stages after them exist.
+
+**The band is written by code, not a model.** Each of the genre's instruments is a part, named for its General MIDI family
+(`piano`, `guitar`, `bass`, `synth_pad`): a bass plays the chord's bass note and its fifth, an organ, strings or a pad hold
+the chord, a guitar plays it as an arpeggio, and anything else strikes it on every beat. The drums play the genre's groove
+(ten ship: `backbeat`, `shuffle`, `four_on_floor`, `gospel_backbeat`, `pocket`, `folk_pulse`, `swing_brushes`, `sparse`,
+`half_time` and `none`). The band plays with the genre's swing, a few ticks of drift and a harder chorus than verse. What
+drifts comes from a seed made of the run and the song, so the same song is played the same way every time, and the seed is
+written into the band file.
 
 **Code checks what a model writes, so a model never judges its own work.** Each song's words, chords and tune are read
 back and checked: the syllables against a dictionary, the stress against the beat, the notes against the range of the cast
 voice, the length against the plan. A song that fails is drafted once more with the problems quoted; if it fails again the
 run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 
-## The one tool you install
+## The tools you install
 
 The sheet music is engraved by [LilyPond](https://lilypond.org), a separate program. Install it (`brew install lilypond`,
 `apt install lilypond`), or set `EI_LILYPOND` to its path. It is licensed under the GPL, so `ei` only runs it as a
 program and never imports it. Without it the run is refused up front (`ENGRAVER_NOT_FOUND`).
+
+The band is played to sound by [FluidSynth](https://www.fluidsynth.org), also a separate program (LGPL, so also only run,
+never imported), with a General MIDI SoundFont, a file of instrument sounds. Install FluidSynth (`brew install fluid-synth`,
+`apt install fluidsynth`) or set `EI_FLUIDSYNTH` to its path, and set `EI_SOUNDFONT` to a General MIDI `.sf2` file
+(`apt install fluid-soundfont-gm` puts one in `/usr/share/sounds/sf2`; the package bundles none). Without them a run that
+asks for the release is refused up front (`RENDERER_NOT_FOUND`).
 
 ## Voices and licences
 

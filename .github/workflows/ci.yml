@@ -197,6 +197,11 @@ jobs:
       - name: Install LilyPond
         timeout-minutes: 10
         run: sudo apt-get install -y --no-install-recommends lilypond
+      # The album's band parts are played to sound by FluidSynth with a General MIDI SoundFont, installed on their own
+      # for the same reason.
+      - name: Install FluidSynth and a SoundFont
+        timeout-minutes: 10
+        run: sudo apt-get install -y --no-install-recommends fluidsynth fluid-soundfont-gm
       - run: uv sync --locked --extra test --extra runtime --extra publishing
       - run: uv run pytest -m toolchain -p no:cacheprovider -v
         env:

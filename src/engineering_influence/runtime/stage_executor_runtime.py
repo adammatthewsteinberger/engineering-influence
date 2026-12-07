@@ -75,6 +75,7 @@ from engineering_influence.infrastructure.security.public_https_url_policy impor
 from engineering_influence.infrastructure.skills.directory_skill_files import DirectorySkillFiles
 from engineering_influence.infrastructure.skills.toml_skill_lock_store import TomlSkillLockStore
 from engineering_influence.infrastructure.skills.toml_skill_parser import TomlSkillParser
+from engineering_influence.infrastructure.synthesis.fluidsynth_renderer import FluidSynthRenderer
 from engineering_influence.infrastructure.tools.http_mcp_transport_factory import (
     HttpMcpTransportFactory,
 )
@@ -96,6 +97,9 @@ from engineering_influence.infrastructure.video.openrouter_video_generator impor
     OpenRouterVideoGenerator,
 )
 from engineering_influence.infrastructure.voice_bank.toml_voice_bank import TomlVoiceBank
+from engineering_influence.interfaces.accompaniment_renderer_interface import (
+    AccompanimentRendererInterface,
+)
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
 from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.book_publisher_interface import BookPublisherInterface
@@ -129,6 +133,9 @@ from engineering_influence.runtime.interfaces.stage_executor_runtime_interface i
 )
 from engineering_influence.runtime.narrator_selector import NarratorSelector
 from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
+from engineering_influence.services.album_arrange_stage_executor import (
+    AlbumArrangeStageExecutor,
+)
 from engineering_influence.services.album_concept_check import AlbumConceptCheck
 from engineering_influence.services.album_engrave_stage_executor import AlbumEngraveStageExecutor
 from engineering_influence.services.album_harmony_check import AlbumHarmonyCheck
@@ -142,6 +149,10 @@ from engineering_influence.services.album_melody_stage_executor import AlbumMelo
 from engineering_influence.services.album_output_checks import AlbumOutputChecks
 from engineering_influence.services.album_preflight import AlbumPreflight
 from engineering_influence.services.album_recipes import AlbumRecipes
+from engineering_influence.services.album_render_band_stage_executor import (
+    AlbumRenderBandStageExecutor,
+)
+from engineering_influence.services.arranger import Arranger
 from engineering_influence.services.ask_model import AskModel
 from engineering_influence.services.assemble_stage_executor import AssembleStageExecutor
 from engineering_influence.services.audiobook_outline_stage_executor import (
@@ -169,6 +180,7 @@ from engineering_influence.services.cost_estimator import CostEstimator
 from engineering_influence.services.create_run import CreateRun
 from engineering_influence.services.dash_rewriter import DashRewriter
 from engineering_influence.services.draft_stage_executor import DraftStageExecutor
+from engineering_influence.services.drum_grooves import DrumGrooves
 from engineering_influence.services.fact_check_stage_executor import FactCheckStageExecutor
 from engineering_influence.services.fact_claim_parser import FactClaimParser
 from engineering_influence.services.fallback_search_provider import FallbackSearchProvider
@@ -210,6 +222,7 @@ from engineering_influence.services.mcp_tool_factory import McpToolFactory
 from engineering_influence.services.melody_parser import MelodyParser
 from engineering_influence.services.metadata_parser import MetadataParser
 from engineering_influence.services.metric_grid import MetricGrid
+from engineering_influence.services.midi_writer import MidiWriter
 from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.model_scene_drafter import ModelSceneDrafter
 from engineering_influence.services.model_scene_reviser import ModelSceneReviser
@@ -576,6 +589,15 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             self.engraver(),
             PypdfSongbookBinder(),
         )
+        arrange = AlbumArrangeStageExecutor(
+            artifacts,
+            parser,
+            ScoreJson(),
+            self.genres(),
+            Arranger(DrumGrooves()),
+            MidiWriter(),
+        )
+        render_band = AlbumRenderBandStageExecutor(artifacts, parser, self.renderer())
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
@@ -657,6 +679,10 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 AlbumHarmonyStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: harmony}),
                 AlbumMelodyStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: melody}),
                 AlbumEngraveStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: engrave}),
+                AlbumArrangeStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: arrange}),
+                AlbumRenderBandStageExecutor.STAGE: KindStageExecutor(
+                    {BookKind.ALBUM: render_band}
+                ),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,
@@ -962,7 +988,24 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
     def album_preflight(self) -> AlbumPreflightInterface:
         """The checks an album gets before its run is saved: its genre, LilyPond and a voice that may sing it."""
         return AlbumPreflight(
-            self.genres(), self.voice_bank(), VoiceCaster(VoiceEligibility()), self.engraver()
+            self.genres(),
+            self.voice_bank(),
+            VoiceCaster(VoiceEligibility()),
+            self.engraver(),
+            self.renderer(),
+        )
+
+    def renderer(self) -> AccompanimentRendererInterface:
+        """FluidSynth, found on ``PATH`` or at the path ``EI_FLUIDSYNTH`` names, playing the SoundFont ``EI_SOUNDFONT`` names
+        (or the first usual install path that has one); it runs as a subprocess, never imported."""
+        named = self._environment.get("EI_FLUIDSYNTH", "").strip()
+        font = self._environment.get("EI_SOUNDFONT", "").strip()
+        return FluidSynthRenderer(
+            ProcessRunner(),
+            PathExecutableFinder(),
+            soundfont=font or None,
+            command=named or "fluidsynth",
+            environ=self._environment,
         )
 
     def engraver(self) -> EngraverInterface:

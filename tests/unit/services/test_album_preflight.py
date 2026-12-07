@@ -6,6 +6,9 @@ import pytest
 from album_fixtures import GENRES
 
 from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.interfaces.accompaniment_renderer_interface import (
+    AccompanimentRendererInterface,
+)
 from engineering_influence.interfaces.engraver_interface import EngraverInterface
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.book_brief import BookBrief
@@ -13,6 +16,7 @@ from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.music.attestation import Attestation
 from engineering_influence.models.music.casting_need import CastingNeed
+from engineering_influence.models.music.rendered_audio import RenderedAudio
 from engineering_influence.models.music.sheet_engraving import SheetEngraving
 from engineering_influence.models.music.voice import Voice
 from engineering_influence.models.music.voice_request import VoiceRequest
@@ -73,6 +77,23 @@ class Engraver(EngraverInterface):
         raise AssertionError("pre-flight never engraves")
 
 
+class Renderer(AccompanimentRendererInterface):
+    def __init__(self, installed: bool = True) -> None:
+        self.installed = installed
+        self.located = 0
+
+    def locate(self) -> str:
+        self.located += 1
+        if not self.installed:
+            raise ApplicationError(
+                code="RENDERER_NOT_FOUND", message="no FluidSynth", http_status=500
+            )
+        return "/usr/bin/fluidsynth"
+
+    def render(self, midi: bytes) -> RenderedAudio:
+        raise AssertionError("pre-flight never renders")
+
+
 def album(genre: str = "pop", **settings: object) -> BookBrief:
     return BookBrief(
         BookKind.ALBUM,
@@ -82,8 +103,14 @@ def album(genre: str = "pop", **settings: object) -> BookBrief:
     )
 
 
-def preflight(caster: Caster | None = None, engraver: Engraver | None = None) -> AlbumPreflight:
-    return AlbumPreflight(GENRES, Bank(), caster or Caster(), engraver or Engraver())
+def preflight(
+    caster: Caster | None = None,
+    engraver: Engraver | None = None,
+    renderer: Renderer | None = None,
+) -> AlbumPreflight:
+    return AlbumPreflight(
+        GENRES, Bank(), caster or Caster(), engraver or Engraver(), renderer or Renderer()
+    )
 
 
 def test_an_album_that_can_be_made_passes() -> None:
@@ -129,3 +156,19 @@ def test_a_book_that_is_not_an_album_has_nothing_to_check() -> None:
     caster, engraver = Caster(), Engraver()
     preflight(caster, engraver).check(BookBrief(BookKind.NOVEL, "a heist", 5_000_000), release=True)
     assert caster.needs == [] and engraver.located == 0
+
+
+def test_a_release_needs_the_renderer_and_a_run_with_no_release_does_not() -> None:
+    renderer = Renderer()
+    preflight(renderer=renderer).check(album(), release=False)
+    assert renderer.located == 0
+    preflight(renderer=renderer).check(album(), release=True)
+    assert renderer.located == 1
+
+
+def test_a_release_without_a_renderer_is_refused_before_casting() -> None:
+    caster = Caster()
+    with pytest.raises(ApplicationError) as refused:
+        preflight(caster, renderer=Renderer(installed=False)).check(album(), release=True)
+    assert refused.value.code == "RENDERER_NOT_FOUND"
+    assert caster.needs == []
