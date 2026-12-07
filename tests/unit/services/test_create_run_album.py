@@ -66,12 +66,12 @@ def test_the_default_build_makes_an_album_up_to_the_sheet_music() -> None:
     assert run.plan.stages == AlbumRecipes.STAGES[:7] and run.stage == "concept"
 
 
-def test_the_default_build_refuses_a_release_because_its_stages_are_not_built() -> None:
+def test_the_default_build_refuses_a_release_because_its_tools_are_not_checked() -> None:
     runs = InMemoryRunRepository()
     with pytest.raises(ApplicationError) as refused:
         CreateRun(runs, InMemoryQueue()).create(ALBUM)
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
-    assert "--no-release" in refused.value.message
+    assert "ei book create" in refused.value.message
     assert list(runs.run_ids()) == []
 
 
