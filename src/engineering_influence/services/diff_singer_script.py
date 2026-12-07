@@ -3,6 +3,7 @@
 
 import json
 from collections.abc import Mapping
+from typing import ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.models.music.score import Score
@@ -24,7 +25,50 @@ class DiffSingerScript(DiffSingerScriptInterface):
     note that holds the syllable before it). There is no ``ph_dur``: the model predicts it.
 
     A rest of ``min_rest`` seconds or more ends a phrase, and the next note starts a new one. The ARPAbet to bank
-    phoneme map is given by the caller because each bank has its own symbols; a phone the map lacks is refused."""
+    phoneme map is given by the caller because each bank has its own symbols; a phone the map lacks is refused.
+    ``ARPABET`` lists the phones the dictionary uses, for a bank whose symbols are the ARPAbet ones."""
+
+    ARPABET: ClassVar[tuple[str, ...]] = (
+        "AA",
+        "AE",
+        "AH",
+        "AO",
+        "AW",
+        "AY",
+        "B",
+        "CH",
+        "D",
+        "DH",
+        "EH",
+        "ER",
+        "EY",
+        "F",
+        "G",
+        "HH",
+        "IH",
+        "IY",
+        "JH",
+        "K",
+        "L",
+        "M",
+        "N",
+        "NG",
+        "OW",
+        "OY",
+        "P",
+        "R",
+        "S",
+        "SH",
+        "T",
+        "TH",
+        "UH",
+        "UW",
+        "V",
+        "W",
+        "Y",
+        "Z",
+        "ZH",
+    )
 
     def __init__(
         self,

@@ -2,9 +2,12 @@
 """Writes a score as a Standard MIDI File."""
 
 import struct
+from collections.abc import Sequence
 from typing import ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.models.music.arrangement import Arrangement
+from engineering_influence.models.music.band_track import BandTrack
 from engineering_influence.models.music.duration import Duration
 from engineering_influence.models.music.score import Score
 from engineering_influence.services.interfaces.midi_writer_interface import MidiWriterInterface
@@ -19,6 +22,7 @@ class MidiWriter(MidiWriterInterface):
     The notes are exact, never rounded to the written grid, and nothing in the file depends on the clock."""
 
     VELOCITY: ClassVar[int] = 80
+    DRUM_CHANNEL: ClassVar[int] = 9
     OFF, LYRIC, ON = 0, 1, 2
 
     def write(self, score: Score) -> bytes:
@@ -26,6 +30,32 @@ class MidiWriter(MidiWriterInterface):
         tracks = [self._conductor(score), self._melody(score), self._chords(score)]
         header = b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), Duration.PPQ)
         return header + b"".join(self._chunk(events, score.total_ticks) for events in tracks)
+
+    def write_band(
+        self, score: Score, arrangement: Arrangement, parts: Sequence[str] | None = None
+    ) -> bytes:
+        """A format 1 file of the conductor track (with the seed as a text event) and the band's parts, or only `parts`."""
+        if parts is not None and not parts:
+            raise ValueError("write at least one part, or none named to write them all")
+        chosen = arrangement.tracks if parts is None else tuple(arrangement.track(p) for p in parts)
+        conductor = self._conductor(score) + [
+            (0, 4, self._meta(0x01, f"seed {arrangement.seed}".encode()))
+        ]
+        tracks = [conductor, *(self._band_track(t) for t in chosen)]
+        header = b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), Duration.PPQ)
+        return header + b"".join(self._chunk(events, score.total_ticks) for events in tracks)
+
+    def _band_track(self, track: BandTrack) -> list[tuple[int, int, bytes]]:
+        """A part's name, its program (the drum channel needs none: it is always the kit) and its notes."""
+        events = [(0, 0, self._meta(0x03, track.part.encode("utf-8")))]
+        if track.channel != self.DRUM_CHANNEL:
+            events.append((0, self.LYRIC, bytes([0xC0 | track.channel, track.program])))
+        for note in track.notes:
+            events.append(
+                (note.start_tick, self.ON, bytes([0x90 | track.channel, note.pitch, note.velocity]))
+            )
+            events.append((note.end_tick, self.OFF, bytes([0x80 | track.channel, note.pitch, 0])))
+        return events
 
     def _conductor(self, score: Score) -> list[tuple[int, int, bytes]]:
         time, key = score.time, score.key

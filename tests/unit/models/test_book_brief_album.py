@@ -40,3 +40,23 @@ def test_an_album_has_no_page_settings(field: str, value: object, label: str) ->
 def test_an_album_has_no_violence_or_heat_level() -> None:
     with pytest.raises(ValueError, match="violence"):
         BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop"), violence="mild")
+
+
+@pytest.mark.parametrize("language", ["en", "EN", "en-US", "en_GB", "English", " english "])
+def test_an_album_may_be_in_english(language: str) -> None:
+    brief = BookBrief(
+        BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop"), language=language
+    )
+    assert brief.language == language
+
+
+@pytest.mark.parametrize("language", ["fr", "es-MX", "German", "ja"])
+def test_an_album_in_another_language_is_refused_because_the_lyric_rules_read_english(
+    language: str,
+) -> None:
+    with pytest.raises(ValueError, match="an album is written in English"):
+        BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop"), language=language)
+
+
+def test_a_book_in_another_language_is_not_affected() -> None:
+    assert BookBrief(BookKind.NOVEL, "un vol", 5_000_000, language="fr").language == "fr"

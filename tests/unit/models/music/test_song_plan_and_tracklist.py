@@ -61,3 +61,9 @@ def test_a_tracklist_numbers_its_songs_in_order() -> None:
 def test_a_tracklist_with_no_songs_or_gaps_is_refused(songs: object) -> None:
     with pytest.raises(ValueError, match="tracklist"):
         Tracklist(songs)  # type: ignore[arg-type]
+
+
+def test_a_song_knows_its_meter_and_tempo_as_music_models() -> None:
+    song = plan(1, meter="6/8", bpm=96)
+    assert (song.time.numerator, song.time.denominator) == (6, 8)
+    assert song.tempo.bpm == 96
