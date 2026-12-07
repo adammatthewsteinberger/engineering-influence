@@ -122,3 +122,8 @@ def test_a_blank_line_is_a_stanza_break_and_is_skipped() -> None:
 def test_a_section_of_only_blank_lines_is_refused() -> None:
     with pytest.raises(ApplicationError):
         parser.parse(sheet(sections=[{"label": "verse", "lines": ["", " "]}]))
+
+
+@pytest.mark.parametrize("line", ["run & hide", "run - hide", "run ' hide"])
+def test_a_token_that_is_only_punctuation_is_dropped(line: str) -> None:
+    assert words(line) == ["run", "hide"]
