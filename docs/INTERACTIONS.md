@@ -152,6 +152,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `LOCAL_RUN_EXISTS` | 409 |
 | `LOCAL_RUN_MISSING` | 404 |
 | `LOCAL_SERVER_UNREACHABLE` | 503 |
+| `LYRICS_UNPARSEABLE` | 422 |
 | `MANUSCRIPT_TEXT_REFUSED` | 422 |
 | `MARKETPLACE_INVALID` | 422 |
 | `MCP_AUTH_REFUSED` | 502, 503 |

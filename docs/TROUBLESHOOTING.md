@@ -118,6 +118,7 @@ recorded cassettes) and need no action from you.
 | `BIBLE_FOLDER_MISSING` | `the bible folder ... does not exist` | The screenplay's bible folder is not where it was pointed. Check the path (ADR 0018) |
 | `BIBLE_CARD_INVALID` | `kind/id.md: its front matter ...` | A bible card must open with a `+++` line, hold TOML, close with a second `+++` line, and use a lowercase kind folder and id file name (ADR 0018) |
 | `BIBLE_SCHEMA_INVALID` | `bible.toml holds only a [required] table ...` | `bible.toml` may hold only a `[required]` table that maps each kind to a list of key names |
+| `LYRICS_UNPARSEABLE` | `the lyrics cannot be read: ...` | The model's lyric reply was not a JSON object with a `title` and `sections`, a section label was not one of intro, verse, pre_chorus, chorus, bridge or outro, a line had no words, or a token had digits and no letters. Write numbers out as words. The stage redrafts once with this message before it fails |
 | `BIBLE_FIELD_MISSING` | `kind/id must set name` | A card lacks a key that `bible.toml` requires for its kind. Add the key to the card |
 | `BIBLE_DUPLICATE_ID` | `two cards are kind/id` | Two files in one kind folder share a name, or two cards carry one id. An id is unique within its kind |
 | `BIBLE_LINK_UNKNOWN` | `kind/id links to kind: id, which is not a card` | A `[[kind: id]]` link in a card names no card. Fix the id or add the card |

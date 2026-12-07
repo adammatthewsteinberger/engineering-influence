@@ -56,3 +56,12 @@ class FakePronunciations(PronunciationsInterface):
 @pytest.fixture
 def pronunciations() -> PronunciationsInterface:
     return FakePronunciations()
+
+
+@pytest.fixture(scope="session")
+def real_pronunciations() -> PronunciationsInterface:
+    from engineering_influence.infrastructure.pronunciation.cmu_dict_pronunciations import (
+        CmuDictPronunciations,
+    )
+
+    return CmuDictPronunciations()

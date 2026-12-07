@@ -1,0 +1,124 @@
+import json
+
+import pytest
+
+from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.models.music.section_label import SectionLabel
+from engineering_influence.services.lyric_sheet_parser import LyricSheetParser
+
+parser = LyricSheetParser()
+
+
+def sheet(**overrides: object) -> str:
+    data: dict[str, object] = {
+        "title": "Water Runs",
+        "sections": [
+            {"label": "verse", "lines": ["wa-ter runs down, down", "to the sea"]},
+            {"label": "Pre-Chorus", "lines": ["hold on"]},
+        ],
+    }
+    data.update(overrides)
+    return json.dumps(data)
+
+
+def test_a_sheet_is_read_into_sections_lines_and_syllabled_words() -> None:
+    result = parser.parse(sheet())
+    assert result.title == "Water Runs"
+    assert [s.label for s in result.sections] == [SectionLabel.VERSE, SectionLabel.PRE_CHORUS]
+    first = result.sections[0].lines[0]
+    assert [w.parts for w in first.words] == [("wa", "ter"), ("runs",), ("down",), ("down",)]
+    assert first.text == "water runs down down"
+
+
+def test_json_inside_a_code_fence_or_prose_is_found() -> None:
+    assert parser.parse(f"Here you go:\n```json\n{sheet()}\n```\nEnjoy").title == "Water Runs"
+    assert parser.parse(f"sure {sheet()} done").title == "Water Runs"
+
+
+def test_punctuation_is_stripped_and_tokens_without_letters_are_dropped() -> None:
+    result = parser.parse(
+        sheet(sections=[{"label": "verse", "lines": ["“Run,” she said — don’t stop!"]}])
+    )
+    assert [w.text for w in result.sections[0].lines[0].words] == [
+        "Run",
+        "she",
+        "said",
+        "don't",
+        "stop",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "no json here",
+        "{not json}",
+        "[]",
+        json.dumps({"sections": []}),
+        json.dumps({"title": "T", "sections": []}),
+        json.dumps({"title": "T", "sections": "x"}),
+        json.dumps({"title": "T", "sections": ["x"]}),
+        json.dumps({"title": "T", "sections": [{"label": "interlude", "lines": ["a"]}]}),
+        json.dumps({"title": "T", "sections": [{"label": "verse", "lines": []}]}),
+        json.dumps({"title": "T", "sections": [{"label": "verse", "lines": "a"}]}),
+        json.dumps({"title": "T", "sections": [{"label": "verse", "lines": [3]}]}),
+        json.dumps({"title": "T", "sections": [{"label": "verse", "lines": ["— —"]}]}),
+        json.dumps({"title": "T", "sections": [{"label": "verse", "lines": ["in 1999"]}]}),
+        json.dumps({"title": "T", "sections": [{"label": 3, "lines": ["a"]}]}),
+        json.dumps({"title": 3, "sections": [{"label": "verse", "lines": ["a"]}]}),
+    ],
+)
+def test_text_that_is_not_a_lyric_sheet_is_refused(text: str) -> None:
+    with pytest.raises(ApplicationError) as caught:
+        parser.parse(text)
+    assert caught.value.code == "LYRICS_UNPARSEABLE"
+    assert caught.value.http_status == 422
+
+
+def words(line: str) -> list[str]:
+    result = parser.parse(sheet(sections=[{"label": "verse", "lines": [line]}]))
+    return [w.text for w in result.sections[0].lines[0].words]
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("I ran\u2014you stayed", ["I", "ran", "you", "stayed"]),
+        ("down...and out", ["down", "and", "out"]),
+        ("down\u2026and out", ["down", "and", "out"]),
+        ("the wa-ter\u2014gone", ["the", "water", "gone"]),
+        ("You said, \u2018stay,\u2019 once", ["You", "said", "stay", "once"]),
+        ("_love_ me", ["love", "me"]),
+        ("'cause I can", ["'cause", "I", "can"]),
+    ],
+)
+def test_dashes_ellipses_quotes_and_emphasis_do_not_glue_words_together(
+    line: str, expected: list[str]
+) -> None:
+    assert words(line) == expected
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("Verse 1", SectionLabel.VERSE),
+        ("Chorus (x2)", SectionLabel.CHORUS),
+        ("Outro/Fade", SectionLabel.OUTRO),
+        ("Hook", SectionLabel.CHORUS),
+        ("PRE_CHORUS", SectionLabel.PRE_CHORUS),
+    ],
+)
+def test_common_label_habits_are_read(label: str, expected: SectionLabel) -> None:
+    result = parser.parse(sheet(sections=[{"label": label, "lines": ["a"]}]))
+    assert result.sections[0].label is expected
+
+
+def test_a_blank_line_is_a_stanza_break_and_is_skipped() -> None:
+    result = parser.parse(sheet(sections=[{"label": "verse", "lines": ["one", "", "  ", "two"]}]))
+    assert [line.text for line in result.sections[0].lines] == ["one", "two"]
+
+
+def test_a_section_of_only_blank_lines_is_refused() -> None:
+    with pytest.raises(ApplicationError):
+        parser.parse(sheet(sections=[{"label": "verse", "lines": ["", " "]}]))
