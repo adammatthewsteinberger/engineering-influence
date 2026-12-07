@@ -78,7 +78,7 @@ You can write a book with the `ei` command. Follow these steps exactly.
      ei book create --kind KIND "IDEA" --budget-usd N --out ./BOOK --profile PROFILE > ./BOOK.log 2>&1
    --out must be a new or empty folder.
 4. When it ends, read the exit code:
-     0  the book is written: the files are in ./BOOK/run/book/ (a screenplay's or an album's are in ./BOOK/run/)
+     0  the book is written: the last line names the folder (./BOOK/run/book/; ./BOOK/run/ for a screenplay; ./BOOK/run/release/ for an album)
         and the report is ./BOOK/run/quality-report.json
      1  the run failed, and a failed run is final: tell me the `issue:` lines in ./BOOK.log. What it made is
         still in ./BOOK/

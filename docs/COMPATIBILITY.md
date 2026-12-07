@@ -44,7 +44,7 @@ is a change that needs a reason, a changelog entry and, if it is not compatible,
 | The command line | the `ei` parser (every command, option, choice and default) | `cli_command_tree.json` |
 | The SDK | `engineering_influence_sdk` (both clients: every public method and its signature) | `sdk_public_surface.json` |
 | The MCP tools | the tools of `ei serve mcp` and their arguments | `mcp_tools.json` |
-| Error codes (`RUN_NOT_FOUND`) and the issue codes a run records (`stage-failed`) | the literals in the source | `error_codes.json`, `issue_codes.json` |
+| Error codes (`RUN_NOT_FOUND`) and the issue codes a run records (`stage-failed`) | the source: every code an `ApplicationError` can carry, and the literal issue codes | `error_codes.json`, `issue_codes.json` |
 
 Every versioned document carries a `schema_version` (the REST API carries it in the path, `/v1/`). A document with no
 `schema_version` is read as version 1, so what was written before the field existed still loads. A different version is refused,

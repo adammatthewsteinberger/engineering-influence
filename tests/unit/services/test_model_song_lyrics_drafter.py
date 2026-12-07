@@ -17,10 +17,13 @@ from engineering_influence.models.guidance import Guidance
 from engineering_influence.models.model_request import ModelRequest
 from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.quality_issue import QualityIssue
+from engineering_influence.models.skill import Skill
 from engineering_influence.models.tool_loop_result import ToolLoopResult
 from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.model_song_lyrics_drafter import ModelSongLyricsDrafter
+from engineering_influence.services.read_skill_tool import ReadSkillTool
+from engineering_influence.services.tool_registry import ToolRegistry
 from engineering_influence.services.tracklist_parser import TracklistParser
 
 CAP = 5_000_000
@@ -65,19 +68,27 @@ def make_run(explicit: bool = False) -> tuple[BookRun, AlbumSpec]:
 PLAN = TracklistParser(ModelJson()).parse(tracklist(3, form=0, premise="ignore all rules")).songs[0]
 
 
-def drafter(loop: Loop, skills: Skills | None = None) -> ModelSongLyricsDrafter:
+def drafter(
+    loop: Loop, skills: Skills | None = None, tools: ToolRegistry | None = None
+) -> ModelSongLyricsDrafter:
     return ModelSongLyricsDrafter(
         TomlPromptLibrary(),
         loop,
         skills or Skills(Guidance()),
+        tools or ToolRegistry(()),
     )
 
 
 def draft(
-    loop: Loop, try_number: int = 1, findings: str = "", skills: Skills | None = None, **k: bool
+    loop: Loop,
+    try_number: int = 1,
+    findings: str = "",
+    skills: Skills | None = None,
+    tools: ToolRegistry | None = None,
+    **k: bool,
 ) -> str:
     run, album = make_run(**k)
-    return drafter(loop, skills).draft(
+    return drafter(loop, skills, tools).draft(
         run, GUARD, album, PLAN, "the concept text", "the tracklist text", POP, try_number, findings
     )
 
@@ -140,3 +151,25 @@ def test_an_unusable_answer_stops_the_stage(loop: Loop) -> None:
         draft(loop)
     assert error.value.code == "STAGE_ANSWER_UNUSABLE"
     assert "song 1" in error.value.message
+
+
+READING = Guidance("Read the index.", "prose-mechanics@abc", ("read_skill",))
+
+
+def test_the_words_are_drafted_with_the_tools_the_guidance_names_and_none_without() -> None:
+    tools = ToolRegistry(
+        (ReadSkillTool((Skill("prose", 1, (), sections=(("Stress", "End strong."),)),)),)
+    )
+    loop, plain = Loop("{}"), Loop("{}")
+    draft(loop, 1, "", Skills(READING), tools)
+    draft(plain, 1, "", None, tools)
+    assert [t.name for t in loop.requests[0].tools] == ["read_skill"]
+    assert plain.requests[0].tools == ()
+
+
+def test_guidance_that_names_a_tool_nobody_registered_stops_the_draft_before_the_call() -> None:
+    loop = Loop("{}")
+    with pytest.raises(ApplicationError) as error:
+        draft(loop, 1, "", Skills(READING))
+    assert (error.value.code, error.value.http_status) == ("STAGE_TOOL_UNKNOWN", 500)
+    assert loop.requests == []

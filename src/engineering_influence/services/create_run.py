@@ -188,9 +188,9 @@ class CreateRun(CreateRunInterface):
         if brief.kind is BookKind.ALBUM and release and not self._album_release:
             raise ApplicationError(
                 code="RUN_KIND_UNSUPPORTED",
-                message="an album's release stages (the band, the voice, the mix and the package) need the tools "
-                "``ei book create`` checks for: only that command can start an album with a release, and any other "
-                "entry point can start one only with no release, which stops after the sheet music",
+                message="only ``ei book create`` can start an album: its release stages (the band, the voice, the "
+                "mix and the package) need the tools that command checks for, and the HTTP API, the MCP server and "
+                "the other entry points have no way to ask for an album without them",
                 http_status=422,
             )
         if brief.kind is BookKind.ALBUM and sources:

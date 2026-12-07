@@ -17,9 +17,8 @@ are read, with your user's permissions, so install only ones you trust:
   `EI_VOICE_CATALOGS`);
 - the vocal polish and vocal checks programs (`EI_VOCAL_POLISH`, `EI_VOCAL_QC`).
 
-These programs get an allow-listed environment, not a copy of yours. The
-screenplay canon check (`EI_SCREENPLAY_CANON_CHECK`) is different: it runs in
-`EI_SCREENPLAY_CANON_FOLDER` with no shell, but it inherits the whole
-environment of the process that starts it, API keys included. Name only a
-command you trust, and do not start it from a shell that holds secrets it
-should not see.
+These programs get an allow-listed environment, not a copy of yours. So does
+the screenplay canon check (`EI_SCREENPLAY_CANON_CHECK`), which runs in
+`EI_SCREENPLAY_CANON_FOLDER` with no shell: it is given the path, the home
+folder, the locale and a temporary folder, and no API key. It still runs with
+your rights and can read your files, so name only a command you trust.

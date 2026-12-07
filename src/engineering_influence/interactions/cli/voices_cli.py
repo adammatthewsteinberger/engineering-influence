@@ -110,6 +110,7 @@ class VoicesCli(VoicesCliInterface):
         print(
             f"{bank.id}: {self._safe(bank.name)} {self._safe(bank.version)}, by {self._safe(bank.developer)}"
         )
+        print(f"get it from: {self._safe(bank.homepage_url)}")
         print(f"terms: {self._safe(bank.terms_url)} (read {self._safe(bank.terms_retrieved)})")
         print(
             f"commercial: {bank.commercial}; vocoder output commercial: {bank.vocoder_output_commercial}"

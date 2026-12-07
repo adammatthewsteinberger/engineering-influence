@@ -53,10 +53,13 @@ Create the Secret before installing. It must hold:
 - with `observability.enabled`: the key the API accepts on `/metrics` (`EI_METRICS_API_KEY`, or the name in
   `observability.metricsApiKeyName`)
 
-**Limit:** the pods read only these keys of the Secret, each by name. The chart has no `envFrom` for the Secret, so any
-other key you put there (a model key, a search key, `EI_WEBHOOK_SECRET`) never reaches a pod. The only other way in is
-`config:`, which becomes a plain ConfigMap, so do not put a secret there. Until the chart passes more keys, a deployed
-worker cannot use a paid model, a search key or signed webhooks without putting a secret in that ConfigMap.
+- every key `extraSecretKeys` lists: a model key, a search key, `EI_WEBHOOK_SECRET` (for example
+  `--set 'extraSecretKeys={EI_OPENROUTER_API_KEY,BRAVE_SEARCH_API_KEY}'`)
+
+The pods read only these keys of the Secret, each by name: the chart has no `envFrom` for it, so a key you put there and
+do not list in `extraSecretKeys` never reaches a pod. A listed key that is not an environment variable name, or one the
+chart sets already, is refused when the chart renders. With `openbao.enabled`, add the key to `openbao.keys` as well, so
+the operator copies it into the Secret. Do not put a secret in `config:`, which becomes a plain ConfigMap.
 
 ```bash
 kubectl create secret generic ei-secrets \

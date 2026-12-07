@@ -63,8 +63,8 @@ The stages from `sing` on have only been tested against fakes and real ffmpeg: n
 voicebank, so listen to the first album before you trust it.
 
 **Where the files land.** `ei book create` writes every file the run stored under `<out>/run/`, with the names in the
-table: `<out>/run/sheets/`, `<out>/run/masters/`, `<out>/run/release/` and the rest. The command's last line says the
-finished files are in `<out>/run/book`; for an album that is wrong, and they are under `<out>/run/`. The run itself, its
+table: `<out>/run/sheets/`, `<out>/run/masters/`, `<out>/run/release/` and the rest. The command's last line names
+`<out>/run/release` (or `<out>/run/sheets` for a run with `--no-release`). The run itself, its
 stems included, is kept in a SQLite file, `state.db`, in the state folder beside `--out` (`<out>.state` unless
 `--state-dir` names another). Nothing needs S3.
 
@@ -84,9 +84,9 @@ run stops and names the song. A failed run is final, and what it kept is written
 ## Skills
 
 The album's model stages are `concept`, `tracklist`, `lyrics`, `harmony` and `melody`. Each reads the skill guidance the
-lock that `EI_SKILL_LOCK` names enables for it ([SKILLS.md](SKILLS.md)). The per-song stages (`lyrics`, `harmony` and
-`melody`) do not offer the `read_skill` tool, so a skill imported with `--reference` cannot be read there: import craft
-guidance for them as stage text, with `ei skills import ... --stage lyrics` and the like.
+lock that `EI_SKILL_LOCK` names enables for it ([SKILLS.md](SKILLS.md)), and each song's call is offered the
+`read_skill` tool when an enabled skill has reference sections, so a skill imported with `--reference` can be read in
+the per-song stages (`lyrics`, `harmony` and `melody`) as well as in `concept` and `tracklist`.
 
 ## The tools you install
 
@@ -113,8 +113,8 @@ and a Python environment of its own, and never imported. Set `EI_DIFFSINGER_HOME
 `EI_DIFFSINGER_PYTHON` to the environment's interpreter (unset, the first `python3` on `PATH` is used). A voicebank is
 installed by placing its acoustic experiment at `<checkout>/checkpoints/<bank id>` and its variance experiment (the model
 that predicts how long each phone lasts and how the pitch moves) at `<checkout>/checkpoints/<bank id>_variance`; that
-layout is this package's own. `ei voices show <id>` prints the bank's terms page, not a download link: get the bank from
-its maker. The package never downloads one.
+layout is this package's own. `ei voices show <id>` prints where to get the bank (its maker's page) and its terms
+page: download it from its maker yourself. The package never downloads one.
 
 Up front, a run that asks for the release checks only that the checkout holds `scripts/infer.py` and that a Python is
 found, and is refused otherwise (`SINGER_NOT_FOUND`). **A voicebank whose files are not in place is found only at the
@@ -213,11 +213,10 @@ The `package` stage makes what a distributor asks for, from the masters, and lis
 - **`metadata.json`.** The album and each track: title, genre, explicit flag, length, voice. **The UPC, the ISRC of every
   track and the ISWC are `null`**: a distributor or a registry gives you those, and the package does not make them up.
   The artist, the label and the release date are `null` too, for you to fill in.
-- **`ai_disclosure.json`.** The lyrics, music, vocals and artwork are recorded as AI-generated and the mixing and
-  mastering as automated, with the voice credits the voicebank licences require, and `human_listen_through` is `false`:
+- **`ai_disclosure.json`.** The lyrics, music and vocals are recorded as AI-generated, and the artwork (a gradient cover
+  drawn by code, not by a model) and the mixing and mastering as automated, with the voice credits the voicebank licences require, and `human_listen_through` is `false`:
   no person has heard it. Distributors ask for this (Spotify and DistroKid ask for AI disclosure; their policies are
-  moving), so say it when you upload. **The artwork is recorded as `ai_generated` although the gradient cover is drawn
-  by code, not by a model**: correct that when you upload, or replace the cover with your own art.
+  moving), so say it when you upload. If you replace the cover with your own art, change `artwork` to match.
 - **`manifest.json`.** Written last, so an album with a manifest is complete. It records the package version, the versions of
   ffmpeg, LilyPond and FluidSynth (`unknown` for one it could not ask), the SHA-256 of every master, every file in
   `release/` and every record in `qc/`, and the records themselves. `uploaded` is `false` and stays so.

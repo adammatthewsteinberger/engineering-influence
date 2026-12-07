@@ -71,7 +71,7 @@ class ReleasePapers(ReleasePapersInterface):
                 "lyrics": "ai_generated",
                 "music": "ai_generated",
                 "vocals": "ai_generated",
-                "artwork": "ai_generated",
+                "artwork": "automated",
                 "mixing_and_mastering": "automated",
             },
             "voices": [{"song": number, "voice": voice} for number, voice in voices],

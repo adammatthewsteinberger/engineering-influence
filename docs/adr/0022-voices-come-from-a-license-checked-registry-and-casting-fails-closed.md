@@ -35,7 +35,8 @@ political use, credit lines, the licence of the vocoder behind them) and change 
 What shipped differs from the decision above. Current behaviour is in [ALBUMS.md](../ALBUMS.md).
 
 - **Commands.** `ei voices list|show|attest|train`. There is no `install` or `add`, and nothing verifies a bank's files
-  against a checksum. `show` prints the terms page; a person gets the bank from its maker.
+  against a checksum. `show` prints where to get the bank (its maker's page) and its terms page; a person downloads it
+  from its maker.
 - **Eligibility** (`services/voice_eligibility.py`). For a release, every bank needs a `terms_review` attestation whose hash
   is the catalog's and which is dated on or after the catalog's `terms_retrieved`; a `paid_license` or `permission` bank
   also needs a `license` attestation; a vocoder whose output is `unstated` needs a `vocoder` attestation; `forbidden`, or a

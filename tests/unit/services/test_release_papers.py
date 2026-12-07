@@ -40,7 +40,7 @@ def test_the_disclosure_says_programs_made_it_that_no_one_listened_and_what_the_
     assert document["generated_by"] == "engineering-influence 1.2.3"
     assert document["contributions"] == {
         "lyrics": "ai_generated", "music": "ai_generated", "vocals": "ai_generated",
-        "artwork": "ai_generated", "mixing_and_mastering": "automated",
+        "artwork": "automated", "mixing_and_mastering": "automated",
     }  # fmt: skip
     assert document["voices"] == [{"song": 1, "voice": "lem:civet"}] and document["credits"] == [
         "Vocal: Lem"

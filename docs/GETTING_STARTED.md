@@ -151,7 +151,7 @@ cap. A whole book takes a long time; how long on your machine is not yet measure
 
 | Exit | Meaning | What to do |
 |---|---|---|
-| `0` | The book is written | Open `my-book/run/book/` and read `my-book/run/quality-report.json`. A screenplay's or an album's files are under `run/` itself, not `run/book/`, whatever the closing line says |
+| `0` | The book is written | Open `my-book/run/book/` and read `my-book/run/quality-report.json`. A screenplay's or an album's files are under `run/` itself, not `run/book/`; the closing line names the folder |
 | `1` | The run failed, and a failed run is final; what it made is still in `my-book/`. Also when the `runtime` or `publishing` extra is missing, before anything starts | Read the `issue:` lines it printed, fix the cause, and start a new run with a new `--out`; for a missing extra, install it |
 | `2` | It could not start | The message says why |
 | `3` | It stopped to ask for more budget; nothing is lost | `ei book create --out ./my-book --resume --approve-spend` |
