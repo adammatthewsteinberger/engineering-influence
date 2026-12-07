@@ -1,5 +1,5 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
-"""The stages of an album run, in order. The executors arrive one milestone at a time, so no stage has a recipe yet."""
+"""The stages of an album run, in order, and the recipe for each model stage built so far."""
 
 from typing import ClassVar
 
@@ -11,13 +11,20 @@ from engineering_influence.models.stage_recipe import StageRecipe
 
 class AlbumRecipes(StageRecipesInterface):
     """The plan is the album design's fifteen stages: the idea, the words, the score, the sheet music, the sound and
-    the release package. Nothing can run them yet, so ``CreateRun`` still refuses to start an album; recipes are added when each stage's executor lands."""
+    the release package. A model stage has a recipe when its executor lands (the concept and the tracklist so far); the
+    other stages are done by code and have none. ``CreateRun`` still refuses to start an album until the whole plan can run."""
 
+    RECIPES: ClassVar[tuple[StageRecipe, ...]] = (
+        StageRecipe("concept", "album_concept", (), 2_000),
+        StageRecipe("tracklist", "album_tracklist", ("concept",), 6_000),
+    )
+
+    CAST_STAGE: ClassVar[str] = "cast"
     ENGRAVE_STAGE: ClassVar[str] = "engrave"
     STAGES: ClassVar[tuple[str, ...]] = (
         "concept",
         "tracklist",
-        "cast",
+        CAST_STAGE,
         "lyrics",
         "harmony",
         "melody",
@@ -37,5 +44,8 @@ class AlbumRecipes(StageRecipesInterface):
         return StagePlan(BookKind.ALBUM, self.STAGES)
 
     def recipe(self, stage: str) -> StageRecipe:
-        """Always a ValueError: no album stage has a recipe yet."""
+        """The recipe for the stage, or a ValueError: a stage done by code, or not built yet, has none."""
+        for recipe in self.RECIPES:
+            if recipe.stage == stage:
+                return recipe
         raise ValueError(f"an album run has no recipe for stage {stage!r}")

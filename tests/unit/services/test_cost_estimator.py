@@ -200,3 +200,18 @@ def test_an_album_has_no_estimate_until_it_has_a_plan() -> None:
         estimator().estimate(album)
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
     assert refused.value.message == "this build has no plan for album runs yet"
+
+
+def test_an_album_with_a_plan_is_priced_for_its_model_stages_only() -> None:
+    from engineering_influence.models.music.album_spec import AlbumSpec
+    from engineering_influence.services.album_recipes import AlbumRecipes
+
+    album = BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop"))
+    priced = CostEstimator(
+        PRICED,
+        {BookKind.ALBUM: AlbumRecipes()},
+        {BookKind.ALBUM: AlbumRecipes().plan()},
+    ).estimate(album)
+    costs = {stage: cost for stage, cost, _ in priced.stages}
+    assert costs["concept"] > 0 and costs["tracklist"] > costs["concept"]
+    assert {costs[s] for s in ("cast", "lyrics", "package")} == {0}

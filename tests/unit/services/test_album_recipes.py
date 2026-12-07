@@ -20,6 +20,10 @@ def test_engrave_is_where_a_run_without_a_release_stops() -> None:
     assert AlbumRecipes.ENGRAVE_STAGE in AlbumRecipes().plan().stages
 
 
-def test_no_stage_has_a_recipe_yet() -> None:
-    with pytest.raises(ValueError, match="no recipe"):
-        AlbumRecipes().recipe("concept")
+def test_the_model_stages_have_recipes_and_the_rest_do_not() -> None:
+    recipes = AlbumRecipes()
+    assert recipes.recipe("concept").template == "album_concept"
+    assert recipes.recipe("tracklist").inputs == ("concept",)
+    for stage in ("cast", "lyrics", "package"):
+        with pytest.raises(ValueError, match="no recipe"):
+            recipes.recipe(stage)

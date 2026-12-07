@@ -12,6 +12,7 @@ from engineering_influence.models.cost_estimate import CostEstimate
 from engineering_influence.models.model_usage import ModelUsage
 from engineering_influence.models.provider_descriptor import ProviderDescriptor
 from engineering_influence.models.stage_plan import StagePlan
+from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.interfaces.cost_estimator_interface import (
     CostEstimatorInterface,
 )
@@ -144,6 +145,9 @@ class CostEstimator(CostEstimatorInterface):
         if kind is BookKind.SCREENPLAY and stage == ScreenplayRecipes.VIDEO_STAGE:
             return self.SCREENPLAY_VIDEO_MICRO_USD
         if stage in self.NO_MODEL:
+            return 0
+        if kind is BookKind.ALBUM and stage not in (r.stage for r in AlbumRecipes.RECIPES):
+            # Each album stage after the tracklist adds its figure when its executor lands.
             return 0
         if kind is BookKind.SCREENPLAY and stage in (
             ScreenplayRecipes.DRAFT_STAGE,

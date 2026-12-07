@@ -208,6 +208,9 @@ when this index names one nothing uses. The two `compose only` rows are read by 
 | `EI_NARRATOR_VOICE` | the Kokoro voice: `am_michael` is the default for the ONNX narrator, `af_heart` for `kokoro` (mlx-audio); for example `bf_emma` | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR_MODELS` | the folder that holds the two Kokoro-ONNX model files, `kokoro-v1.0.onnx` and `voices-v1.0.bin` (default `~/.cache/engineering-influence/kokoro`). They are never downloaded for you | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR_SPEED` | how fast the ONNX narrator reads, a number (default `0.97`) | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
+| `EI_GENRE_PROFILES` | folders of genre profile TOML files, separated as a PATH is, read after the profiles shipped with the package; a file with a shipped profile's name replaces it | [INTERACTIONS.md](INTERACTIONS.md) |
+| `EI_VOICE_CATALOGS` | folders of voicebank TOML files, separated as a PATH is, read after the catalog shipped with the package; a bank with a shipped bank's id replaces it | [INTERACTIONS.md](INTERACTIONS.md) |
+| `EI_VOICES_ATTESTATIONS` | the TOML file where a person's licence attestations for voicebanks are kept; the package ships none | [INTERACTIONS.md](INTERACTIONS.md) |
 | `EI_NARRATOR_PRONUNCIATIONS` | a TOML file with a `[pronunciations]` table of words and how to say them, applied to every audiobook | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_AUDIOBOOK_GROUP_MINUTES` | pack consecutive short chapters into one retail MP3 of up to this many minutes (0 to 120; default `0`, one file a chapter) | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR` | the narrator for the audiobook a book run makes by default: unset, `auto` or `kokoro-onnx` is Kokoro-82M through ONNX Runtime (the `audiobook` extra, any platform); `kokoro` is the same model through mlx-audio (the `audio` extra, Apple Silicon); `none` switches the audiobook off; any other name is refused | [Audiobooks](AUDIOBOOKS.md) |

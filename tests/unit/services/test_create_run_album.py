@@ -16,7 +16,7 @@ from engineering_influence.models.source_entry import SourceEntry
 from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.create_run import CreateRun
 
-ALBUM = BookBrief(BookKind.ALBUM, "a long drive", 5_000_000, album=AlbumSpec("folk"))
+ALBUM = BookBrief(BookKind.ALBUM, "a long drive", 5_000_000, album=AlbumSpec("pop"))
 NOVEL = BookBrief(BookKind.NOVEL, "a heist", 5_000_000)
 PLANS = {BookKind.ALBUM: AlbumRecipes().plan()}
 
@@ -94,3 +94,24 @@ def test_an_album_cannot_be_narrated() -> None:
     with pytest.raises(ApplicationError) as refused:
         creator().create(ALBUM, mode="audiobook")
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
+
+
+def test_an_unknown_genre_is_refused_before_anything_is_saved() -> None:
+    from engineering_influence.infrastructure.music_profiles.toml_genre_profile_library import (
+        TomlGenreProfileLibrary,
+    )
+    from engineering_influence.services.genre_profile_parser import GenreProfileParser
+
+    runs = InMemoryRunRepository()
+    polka = BookBrief(BookKind.ALBUM, "a dance", 5_000_000, album=AlbumSpec("polka"))
+    guarded = CreateRun(
+        runs,
+        InMemoryQueue(),
+        plans=PLANS,
+        genres=TomlGenreProfileLibrary(GenreProfileParser()),
+    )
+    with pytest.raises(ApplicationError) as refused:
+        guarded.create(polka)
+    assert refused.value.code == "GENRE_UNKNOWN"
+    assert list(runs.run_ids()) == []
+    assert guarded.create(ALBUM).stage == "concept"

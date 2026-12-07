@@ -1,6 +1,14 @@
 # Pins each shipped prompt template's version to a fingerprint of its text.
 # Regenerate with EI_UPDATE_PROMPT_LOCK=1 (see tests/unit/test_prompt_template_lock.py).
 
+[album_concept]
+version = 1
+fingerprint = "9f95b56df52e2daa5740d0f9be586fe806c1ef819bdd114257032e5a5b6eb24f"
+
+[album_tracklist]
+version = 1
+fingerprint = "ba84b684d8cbe086b877f4ba4ee836984a94875af6330dec57116957b060cdff"
+
 [context_pack]
 version = 3
 fingerprint = "5ee67074505558a626bc5b75c32092215af0cd4a13294ab3fc890d2b7e383468"

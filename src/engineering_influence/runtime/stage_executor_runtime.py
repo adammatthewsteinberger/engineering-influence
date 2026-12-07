@@ -1,6 +1,7 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Chooses what does a run's stages: the offline placeholder, or a model, only when told to."""
 
+import os
 import shutil
 import sys
 from collections.abc import Mapping
@@ -39,6 +40,9 @@ from engineering_influence.infrastructure.models.toml_model_catalog_loader impor
 )
 from engineering_influence.infrastructure.models.toml_model_profile_loader import (
     TomlModelProfileLoader,
+)
+from engineering_influence.infrastructure.music_profiles.toml_genre_profile_library import (
+    TomlGenreProfileLibrary,
 )
 from engineering_influence.infrastructure.narration.ffmpeg_audio_encoder import FfmpegAudioEncoder
 from engineering_influence.infrastructure.narration.pronunciation_file import PronunciationFile
@@ -82,9 +86,13 @@ from engineering_influence.infrastructure.typesetting.latex_screenplay_typesette
 from engineering_influence.infrastructure.video.openrouter_video_generator import (
     OpenRouterVideoGenerator,
 )
+from engineering_influence.infrastructure.voice_bank.toml_voice_bank import TomlVoiceBank
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
 from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.book_publisher_interface import BookPublisherInterface
+from engineering_influence.interfaces.genre_profile_library_interface import (
+    GenreProfileLibraryInterface,
+)
 from engineering_influence.interfaces.journal_interface import JournalInterface
 from engineering_influence.interfaces.manuscript_builder_interface import ManuscriptBuilderInterface
 from engineering_influence.interfaces.model_interface import ModelInterface
@@ -96,6 +104,7 @@ from engineering_influence.interfaces.stage_executor_interface import StageExecu
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
 from engineering_influence.interfaces.tool_interface import ToolInterface
 from engineering_influence.interfaces.video_generator_interface import VideoGeneratorInterface
+from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.author_profile import AuthorProfile
 from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.model_profile import ModelProfile
@@ -110,6 +119,9 @@ from engineering_influence.runtime.interfaces.stage_executor_runtime_interface i
 )
 from engineering_influence.runtime.narrator_selector import NarratorSelector
 from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
+from engineering_influence.services.album_concept_check import AlbumConceptCheck
+from engineering_influence.services.album_output_checks import AlbumOutputChecks
+from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.ask_model import AskModel
 from engineering_influence.services.assemble_stage_executor import AssembleStageExecutor
 from engineering_influence.services.audiobook_outline_stage_executor import (
@@ -125,6 +137,7 @@ from engineering_influence.services.build_stage_executor import BuildStageExecut
 from engineering_influence.services.call_model import CallModel
 from engineering_influence.services.canon_check_stage_executor import CanonCheckStageExecutor
 from engineering_influence.services.canon_finding_parser import CanonFindingParser
+from engineering_influence.services.cast_stage_executor import CastStageExecutor
 from engineering_influence.services.chapter_cleaner import ChapterCleaner
 from engineering_influence.services.content_policy import ContentPolicy
 from engineering_influence.services.content_policy_stage_executor import (
@@ -144,6 +157,7 @@ from engineering_influence.services.fitting_model import FittingModel
 from engineering_influence.services.fountain_answer_screen import FountainAnswerScreen
 from engineering_influence.services.fountain_page_estimate import FountainPageEstimate
 from engineering_influence.services.fountain_parser import FountainParser
+from engineering_influence.services.genre_profile_parser import GenreProfileParser
 from engineering_influence.services.interfaces.cost_estimator_interface import (
     CostEstimatorInterface,
 )
@@ -162,6 +176,7 @@ from engineering_influence.services.mcp_client_factory import McpClientFactory
 from engineering_influence.services.mcp_server_launcher import McpServerLauncher
 from engineering_influence.services.mcp_tool_factory import McpToolFactory
 from engineering_influence.services.metadata_parser import MetadataParser
+from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.model_scene_drafter import ModelSceneDrafter
 from engineering_influence.services.model_scene_reviser import ModelSceneReviser
 from engineering_influence.services.model_source_digester import ModelSourceDigester
@@ -234,9 +249,14 @@ from engineering_influence.services.tool_lock_verifier import ToolLockVerifier
 from engineering_influence.services.tool_registry import ToolRegistry
 from engineering_influence.services.tool_runner import ToolRunner
 from engineering_influence.services.tool_server_fleet import ToolServerFleet
+from engineering_influence.services.tracklist_check import TracklistCheck
+from engineering_influence.services.tracklist_parser import TracklistParser
 from engineering_influence.services.verbatim_dashes import VerbatimDashes
 from engineering_influence.services.video_cost import VideoCost
 from engineering_influence.services.video_stage_executor import VideoStageExecutor
+from engineering_influence.services.voice_caster import VoiceCaster
+from engineering_influence.services.voice_eligibility import VoiceEligibility
+from engineering_influence.services.voicebank_parser import VoicebankParser
 from engineering_influence.services.web_search_tool import WebSearchTool
 
 
@@ -299,6 +319,8 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         self._fleet: ToolServerFleet | None = None
         self._free = False
         self._estimator: CostEstimatorInterface | None = None
+        self._genres: GenreProfileLibraryInterface | None = None
+        self._voices: VoiceBankInterface | None = None
 
     def build(
         self, artifacts: ArtifactStoreInterface, journal: JournalInterface
@@ -341,6 +363,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 BookKind.NONFICTION: NonfictionRecipes(),
                 BookKind.NOVEL: NovelRecipes(),
                 BookKind.SCREENPLAY: ScreenplayRecipes(),
+                BookKind.ALBUM: AlbumRecipes(),
             },
             CreateRun.PLANS,
         )
@@ -419,6 +442,23 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             SpendGuard,
             activator,
         )
+        document = ModelJson()
+        parser = TracklistParser(document)
+        album = ModelStageExecutor(
+            AlbumRecipes(),
+            prompts,
+            artifacts,
+            loop,
+            tools,
+            grants,
+            guidance,
+            AlbumOutputChecks(parser, AlbumConceptCheck(document), TracklistCheck(), self.genres()),
+            SpendGuard,
+            activator,
+        )
+        cast = CastStageExecutor(
+            artifacts, document, parser, self.voice_bank(), VoiceCaster(VoiceEligibility())
+        )
         revising: dict[str, dict[BookKind, StageExecutorInterface]] = {}
         for editing in revisions.passes():
             revising.setdefault(editing.stage, {})[BookKind.NONFICTION] = RevisionStageExecutor(
@@ -474,11 +514,13 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 BookKind.NONFICTION: nonfiction,
                 BookKind.NOVEL: novel,
                 BookKind.SCREENPLAY: screenplay,
+                BookKind.ALBUM: album,
             }
         )
         return StageExecutorRouter(
             default,
             {
+                CastStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: cast}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,
@@ -760,6 +802,31 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             )
         self._free = kind == "local"
         return self._local_model() if self._free else self._model()
+
+    def genres(self) -> GenreProfileLibraryInterface:
+        """The genre profiles shipped with the package, then any in the folders ``EI_GENRE_PROFILES`` names."""
+        if self._genres is None:
+            self._genres = TomlGenreProfileLibrary(
+                GenreProfileParser(), self._folders("EI_GENRE_PROFILES")
+            )
+        return self._genres
+
+    def voice_bank(self) -> VoiceBankInterface:
+        """The voicebank catalog shipped with the package, then any in the folders ``EI_VOICE_CATALOGS`` names, and
+        the attestations in the file ``EI_VOICES_ATTESTATIONS`` names."""
+        if self._voices is None:
+            named = self._environment.get("EI_VOICES_ATTESTATIONS", "").strip()
+            self._voices = TomlVoiceBank(
+                VoicebankParser(),
+                self._folders("EI_VOICE_CATALOGS"),
+                Path(named) if named else None,
+            )
+        return self._voices
+
+    def _folders(self, name: str) -> tuple[Path, ...]:
+        """The folders a variable lists, separated as a PATH is."""
+        value = self._environment.get(name, "")
+        return tuple(Path(part) for part in value.split(os.pathsep) if part.strip())
 
     def estimator(self) -> CostEstimatorInterface | None:
         """What a book is expected to cost with the model this runtime built, or None when no model is used."""

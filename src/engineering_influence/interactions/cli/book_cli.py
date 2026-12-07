@@ -186,7 +186,7 @@ class BookCli(BookCliInterface):
             help="with --resume: grant the extra budget a stopped run asked for",
         )
         create.add_argument("--songs", type=int, help="an album's song count (1 to 20; default 10)")
-        create.add_argument("--genre", help="an album's genre profile, such as pop or folk")
+        create.add_argument("--genre", help="an album's genre profile, such as pop or indie_folk")
         create.add_argument("--voice", help="an album's preferred voice: a bank, or bank:mode")
         create.add_argument("--album-minutes", type=int, help="an album's total length in minutes")
         create.add_argument(

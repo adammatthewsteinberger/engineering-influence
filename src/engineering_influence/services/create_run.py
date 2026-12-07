@@ -9,6 +9,9 @@ from typing import ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.genre_profile_library_interface import (
+    GenreProfileLibraryInterface,
+)
 from engineering_influence.interfaces.queue_interface import QueueInterface
 from engineering_influence.interfaces.run_repository_interface import RunRepositoryInterface
 from engineering_influence.models.bible_card import BibleCard
@@ -74,6 +77,7 @@ class CreateRun(CreateRunInterface):
         new_id: Callable[[], str] = lambda: uuid.uuid4().hex,
         ceiling: SpendCeilingInterface | None = None,
         artifacts: ArtifactStoreInterface | None = None,
+        genres: GenreProfileLibraryInterface | None = None,
     ) -> None:
         """Remember the run repository, the queue, the plans per kind and the id source."""
         self._runs = runs
@@ -82,6 +86,7 @@ class CreateRun(CreateRunInterface):
         self._new_id = new_id
         self._ceiling = ceiling
         self._artifacts = artifacts
+        self._genres = genres
 
     def _store_sources(self, run_id: str, sources: tuple[SourceEntry, ...]) -> None:
         """Write each source as its artifact before the run is saved, so a run never starts without its sources."""
@@ -181,6 +186,8 @@ class CreateRun(CreateRunInterface):
                 message="an album run takes no source folder: the idea is the brief",
                 http_status=422,
             )
+        if brief.album is not None and self._genres is not None:
+            self._genres.get(brief.album.genre)
         if brief.kind is BookKind.SCREENPLAY and not sources:
             raise ApplicationError(
                 code="SCREENPLAY_NO_SOURCES",
