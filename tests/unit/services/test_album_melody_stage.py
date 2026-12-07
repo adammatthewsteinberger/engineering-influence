@@ -270,11 +270,22 @@ def test_a_tune_that_cannot_be_read_sung_or_written_is_redone_with_the_reason(
     assert "score/song_01.json" in store.names("run-1")
 
 
-def test_two_failed_drafts_stop_the_stage_and_name_the_song(
+def test_a_second_failed_draft_is_redone_a_third_time_with_its_own_findings(
+    real_pronunciations: PronunciationsInterface, make_bank: Callable[..., Voicebank]
+) -> None:
+    store, drafter = stocked(1), Drafter(tune(), tune(), tune())
+    check = Check(("first problem",), ("second problem",))
+    go(drafter, store, real_pronunciations, make_bank, run_for(brief(songs=1)), check)
+    assert [a[:2] for a in drafter.asked] == [(1, 1), (1, 2), (1, 3)]
+    assert drafter.asked[2][2] == "second problem"
+    assert "score/song_01.json" in store.names("run-1")
+
+
+def test_three_failed_drafts_stop_the_stage_and_name_the_song(
     real_pronunciations: PronunciationsInterface, make_bank: Callable[..., Voicebank]
 ) -> None:
     store = stocked(2)
-    drafter = Drafter(tune(), "nope", "nope")
+    drafter = Drafter(tune(), "nope", "nope", "nope")
     with pytest.raises(ApplicationError) as stopped:
         go(drafter, store, real_pronunciations, make_bank, run_for(brief(songs=2)))
     assert stopped.value.code == "ALBUM_MELODY_INVALID" and stopped.value.http_status == 422
@@ -290,12 +301,12 @@ def test_no_more_than_five_problems_are_quoted(
     many = tuple(f"problem {n}" for n in range(8))
     with pytest.raises(ApplicationError) as stopped:
         go(
-            Drafter(tune(), tune()),
+            Drafter(tune(), tune(), tune()),
             stocked(1),
             real_pronunciations,
             make_bank,
             run_for(brief(songs=1)),
-            Check(many, many),
+            Check(many, many, many),
         )
     assert stopped.value.message == "song 1: problem 0; problem 1; problem 2; problem 3; problem 4"
 

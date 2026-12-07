@@ -42,12 +42,12 @@ from engineering_influence.services.interfaces.tracklist_parser_interface import
 
 class AlbumHarmonyStageExecutor(StageExecutorInterface):
     """Each song's chords are drafted from the plan, the concept, the stored words and the genre profile, read into a
-    harmony and checked. A song that fails is drafted once more with the problems quoted; if the second draft fails too
-    the stage stops and names the song. A song is stored as soon as it passes, so a stage that stops at song 7 keeps
+    harmony and checked. A song that fails is drafted again with the problems quoted, up to three drafts; if the third
+    fails too the stage stops and names the song. A song is stored as soon as it passes, so a stage that stops at song 7 keeps
     songs 1 to 6."""
 
     STAGE: ClassVar[str] = AlbumRecipes.HARMONY_STAGE
-    DRAFT_ATTEMPTS: ClassVar[int] = 2
+    DRAFT_ATTEMPTS: ClassVar[int] = 3
     MAX_PROBLEMS_SHOWN: ClassVar[int] = 5
 
     def __init__(
@@ -130,7 +130,7 @@ class AlbumHarmonyStageExecutor(StageExecutorInterface):
                 problems = self._check.problems(harmony, sheet, plan, profile)
                 if not problems:
                     return self._writer.dumps(harmony, plan.time)
-            # The second draft is told why the first one failed, so it corrects those problems rather than guessing.
+            # Each redraft is told why the draft before it failed, so it corrects those problems rather than guessing.
             findings = "; ".join(problems[: self.MAX_PROBLEMS_SHOWN])
         raise ApplicationError(
             code="ALBUM_HARMONY_INVALID",

@@ -90,8 +90,8 @@ its own item in a bar (`["Bb", "m"]`) joins the chord before it. When a model wr
 its keys repeated (`[{"label": "verse", "lines": [..], "label": "chorus", "lines": [..]}]`), which JSON would read as only
 the last section, the object is split into the sections it runs together, in order. A typographic hyphen (`‐`, `‑`) marks
 a syllable break as `-` does. Only the count comes from the dictionary;
-where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted once more with the problems quoted; if it fails again the
-run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
+where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted again with the problems quoted, up to three drafts, each told why the one before it
+failed; if the third fails too the run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 
 ## Skills
 
