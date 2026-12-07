@@ -277,7 +277,12 @@ class BookCli(BookCliInterface):
                 creator, brief, arguments.ignore_estimate
             ):
                 return 2
-            if brief is not None and arguments.mode == "book" and not arguments.no_audiobook:
+            if (
+                brief is not None
+                and brief.kind is not BookKind.ALBUM
+                and arguments.mode == "book"
+                and not arguments.no_audiobook
+            ):
                 progress(f"audiobook: {creator.audiobook_status()}")
             with self._awake(arguments):
                 run = (
@@ -478,6 +483,7 @@ class BookCli(BookCliInterface):
             "--voice": arguments.voice,
             "--album-minutes": arguments.album_minutes,
             "--explicit": arguments.explicit or None,
+            "--no-release": arguments.no_release or None,
         }
         given = [name for name, value in flags.items() if value is not None]
         if arguments.kind != BookKind.ALBUM.value:

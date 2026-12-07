@@ -668,3 +668,20 @@ def test_a_book_made_without_album_flags_has_no_album_settings(tmp_path: Path) -
     harness = Harness(run_in(RunStatus.COMPLETED))
     assert harness.run("bees", *create(tmp_path)) == 0
     assert harness.creator.started[0].album is None
+
+
+def test_no_release_on_another_kind_is_refused_before_a_run_is_made(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("bees", *create(tmp_path), "--no-release") == 2
+    assert "--no-release apply to an album, not a nonfiction book" in capsys.readouterr().err
+    assert harness.made == [] and harness.creator.started == []
+
+
+def test_an_album_is_not_told_about_an_audiobook(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("a record", *album(tmp_path), "--genre", "pop") == 0
+    assert "audiobook:" not in capsys.readouterr().out

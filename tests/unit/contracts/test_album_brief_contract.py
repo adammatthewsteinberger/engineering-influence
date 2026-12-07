@@ -64,3 +64,17 @@ def test_settings_the_model_refuses_are_a_validation_error_not_a_crash() -> None
 def test_a_book_config_is_never_an_album() -> None:
     with pytest.raises(ValidationError):
         BookConfigV1.model_validate({"kind": "album"})
+
+
+@pytest.mark.parametrize(
+    "album",
+    [
+        {"genre": "pop", "songs": True},
+        {"genre": "pop", "songs": "3"},
+        {"genre": "pop", "explicit": "yes"},
+        {"genre": "pop", "minutes": 30.0},
+    ],
+)
+def test_album_settings_are_not_coerced_into_shape(album: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        AlbumBriefV1.model_validate(album)

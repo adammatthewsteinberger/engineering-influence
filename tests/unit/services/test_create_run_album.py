@@ -35,7 +35,7 @@ def test_this_build_cannot_start_an_album_yet() -> None:
     with pytest.raises(ApplicationError) as refused:
         CreateRun(runs, InMemoryQueue()).create(ALBUM)
     assert refused.value.code == "RUN_KIND_UNSUPPORTED"
-    assert refused.value.message == "this build cannot start a album book"
+    assert refused.value.message == "this build cannot start an album book"
     assert list(runs.run_ids()) == []
 
 

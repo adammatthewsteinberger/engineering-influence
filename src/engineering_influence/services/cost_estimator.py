@@ -4,6 +4,7 @@
 from collections.abc import Mapping
 from typing import ClassVar
 
+from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.stage_recipes_interface import StageRecipesInterface
 from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_kind import BookKind
@@ -101,7 +102,13 @@ class CostEstimator(CostEstimatorInterface):
 
     def estimate(self, brief: BookBrief) -> CostEstimate:
         """The expected cost of every stage of the plan for the brief's kind of book."""
-        plan = self._plans[brief.kind]
+        plan = self._plans.get(brief.kind)
+        if plan is None:
+            raise ApplicationError(
+                code="RUN_KIND_UNSUPPORTED",
+                message=f"this build has no plan for {brief.kind.value} runs yet",
+                http_status=422,
+            )
         words = brief.target_words or self.DEFAULT_TARGET_WORDS
         chapters = max(
             self.MIN_CHAPTERS, min(self.MAX_CHAPTERS, round(words / self.WORDS_PER_CHAPTER))

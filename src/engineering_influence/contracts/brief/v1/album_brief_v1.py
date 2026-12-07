@@ -3,7 +3,15 @@
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StringConstraints,
+    model_validator,
+)
 
 from engineering_influence.contracts.brief.v1.interfaces.album_brief_v1_interface import (
     AlbumBriefV1Interface,
@@ -22,12 +30,12 @@ class AlbumBriefV1(AlbumBriefV1Interface, BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     genre: NonBlank
-    songs: int = Field(
+    songs: StrictInt = Field(
         default=AlbumSpec.DEFAULT_SONGS, ge=AlbumSpec.MIN_SONGS, le=AlbumSpec.MAX_SONGS
     )
     voice: NonBlank | None = None
-    minutes: int | None = Field(default=None, gt=0)
-    explicit: bool = False
+    minutes: StrictInt | None = Field(default=None, gt=0)
+    explicit: StrictBool = False
 
     @model_validator(mode="after")
     def _check(self) -> "AlbumBriefV1":

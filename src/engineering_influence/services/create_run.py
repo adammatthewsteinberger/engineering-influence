@@ -99,12 +99,17 @@ class CreateRun(CreateRunInterface):
             artifacts.put(run_id, card.artifact(), card.encode().encode("utf-8"))
 
     @staticmethod
+    def _article(kind: BookKind) -> str:
+        """``a`` or ``an``, for a kind's name in a message."""
+        return "an" if kind.value[0] in "aeiou" else "a"
+
+    @staticmethod
     def _stop_at(plan: StagePlan, stage: str) -> StagePlan:
         """The plan up to and including the named stage, so the run completes there and runs nothing after it."""
         if stage not in plan.stages:
             raise ApplicationError(
                 code="STOP_STAGE_UNKNOWN",
-                message=f"a {plan.kind.value} run has no stage {stage!r} to stop after",
+                message=f"{CreateRun._article(plan.kind)} {plan.kind.value} run has no stage {stage!r} to stop after",
                 http_status=422,
             )
         return StagePlan(plan.kind, tuple(plan.stages[: plan.stages.index(stage) + 1]))
@@ -167,7 +172,7 @@ class CreateRun(CreateRunInterface):
         if plan is None:
             raise ApplicationError(
                 code="RUN_KIND_UNSUPPORTED",
-                message=f"this build cannot start a {brief.kind.value} book",
+                message=f"this build cannot start {self._article(brief.kind)} {brief.kind.value} book",
                 http_status=422,
             )
         if brief.kind is BookKind.ALBUM and sources:

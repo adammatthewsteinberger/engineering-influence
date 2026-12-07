@@ -187,3 +187,16 @@ def test_the_planner_grades_a_brief_against_the_estimate() -> None:
     assert planner.plan(tiny).grade() == "short"
     free = BudgetPlanner(estimator(FREE)).plan(tiny)
     assert free.grade() == "ample"
+
+
+def test_an_album_has_no_estimate_until_it_has_a_plan() -> None:
+    import pytest
+
+    from engineering_influence.errors.application_error import ApplicationError
+    from engineering_influence.models.music.album_spec import AlbumSpec
+
+    album = BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop"))
+    with pytest.raises(ApplicationError) as refused:
+        estimator().estimate(album)
+    assert refused.value.code == "RUN_KIND_UNSUPPORTED"
+    assert refused.value.message == "this build has no plan for album runs yet"
