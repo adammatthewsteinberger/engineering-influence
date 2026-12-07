@@ -58,6 +58,10 @@ from engineering_influence.infrastructure.tools.stdio_mcp_transport_factory impo
     StdioMcpTransportFactory,
 )
 from engineering_influence.infrastructure.tools.toml_tool_lock_store import TomlToolLockStore
+from engineering_influence.infrastructure.voice_bank.toml_training_corpora import (
+    TomlTrainingCorpora,
+)
+from engineering_influence.infrastructure.voice_bank.toml_voice_bank import TomlVoiceBank
 from engineering_influence.interactions.acp.interfaces.application_interface import (
     AcpApplicationInterface,
 )
@@ -75,6 +79,7 @@ from engineering_influence.interactions.cli.run_cli import RunCli
 from engineering_influence.interactions.cli.serve_cli import ServeCli
 from engineering_influence.interactions.cli.skills_cli import SkillsCli
 from engineering_influence.interactions.cli.tools_cli import ToolsCli
+from engineering_influence.interactions.cli.voices_cli import VoicesCli
 from engineering_influence.interfaces.bundle_fetcher_interface import BundleFetcherInterface
 from engineering_influence.interfaces.local_book_creator_interface import (
     LocalBookCreatorInterface,
@@ -153,6 +158,9 @@ from engineering_influence.services.start_pipeline import StartPipeline
 from engineering_influence.services.tool_lock_auditor import ToolLockAuditor
 from engineering_influence.services.tool_lock_editor import ToolLockEditor
 from engineering_influence.services.tool_lock_verifier import ToolLockVerifier
+from engineering_influence.services.voice_eligibility import VoiceEligibility
+from engineering_influence.services.voice_training_recipe import VoiceTrainingRecipe
+from engineering_influence.services.voicebank_parser import VoicebankParser
 
 if TYPE_CHECKING:
     import httpx
@@ -233,6 +241,22 @@ class CliRuntime(CliRuntimeInterface):
             self._plugins_cli(),
             AcpCli(self._acp_application, sys.stdin, sys.stdout),
             EvaluateCli(self._release_evaluator, os.environ, __version__),
+            self._voices_cli(),
+        )
+
+    @staticmethod
+    def _voices_cli() -> VoicesCli:
+        """Wire ``voices``: the catalog shipped with the package, any folders ``EI_VOICE_CATALOGS`` names, and the
+        attestations in the file ``EI_VOICES_ATTESTATIONS`` names."""
+        folders = tuple(
+            Path(part)
+            for part in os.environ.get("EI_VOICE_CATALOGS", "").split(os.pathsep)
+            if part.strip()
+        )
+        named = os.environ.get("EI_VOICES_ATTESTATIONS", "").strip()
+        bank = TomlVoiceBank(VoicebankParser(), folders, Path(named) if named else None)
+        return VoicesCli(
+            bank, VoiceEligibility(), date.today(), TomlTrainingCorpora(), VoiceTrainingRecipe()
         )
 
     def _skills_cli(self) -> SkillsCli:

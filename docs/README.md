@@ -6,6 +6,7 @@ which is when it was last checked against the code. Records of decisions are in 
 | Audience | Page | Owner | Last verified |
 |---|---|---|---|
 | Author | [AGENTS_DRIVING](AGENTS_DRIVING.md) | Maintainer | 2026-11-24 |
+| Author | [ALBUMS](ALBUMS.md) | Maintainer | 2026-12-07 |
 | Author | [AUDIOBOOKS](AUDIOBOOKS.md) | Maintainer | 2026-11-26 |
 | Author | [BOOKS_AND_KDP](BOOKS_AND_KDP.md) | Maintainer | 2026-11-27 |
 | Author | [GETTING_STARTED](GETTING_STARTED.md) | Maintainer | 2026-11-26 |

@@ -1,0 +1,25 @@
+# Genre profile: R&B and soul. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "rnb_soul"
+title = "R&B and soul"
+forms = [
+  ["intro", "verse", "pre_chorus", "chorus", "verse", "pre_chorus", "chorus", "bridge", "chorus", "outro"],
+  ["verse", "chorus", "verse", "chorus", "bridge", "chorus"],
+]
+min_seconds = 180
+max_seconds = 270
+first_chorus_min = 35
+first_chorus_max = 70
+tempo_min = 60
+tempo_max = 100
+meters = ["4/4", "12/8"]
+harmony_style = "functional"
+max_borrowed = 5
+step_inertia = 0.05
+max_mean_interval = 4.5
+hook_low = 5
+hook_high = 12
+swing = 0.2
+instrumentation = [4, 33, 48]
+drum_groove = "pocket"
+voice_styles = ["smooth", "breathy"]
+singalong = false

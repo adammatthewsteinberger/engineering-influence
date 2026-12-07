@@ -1,0 +1,25 @@
+# Genre profile: Worship and CCM. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "worship_ccm"
+title = "Worship and CCM"
+forms = [
+  ["intro", "verse", "verse", "chorus", "verse", "chorus", "bridge", "bridge", "chorus", "outro"],
+  ["verse", "chorus", "verse", "chorus", "bridge", "chorus"],
+]
+min_seconds = 210
+max_seconds = 330
+first_chorus_min = 40
+first_chorus_max = 90
+tempo_min = 65
+tempo_max = 90
+meters = ["4/4", "6/8"]
+harmony_style = "functional"
+max_borrowed = 2
+step_inertia = 0.25
+max_mean_interval = 3.5
+hook_low = 5
+hook_high = 9
+swing = 0.0
+instrumentation = [0, 27, 33, 88]
+drum_groove = "half_time"
+voice_styles = ["warm", "powerful"]
+singalong = true
