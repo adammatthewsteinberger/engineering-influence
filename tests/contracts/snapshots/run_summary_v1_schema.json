@@ -4,7 +4,8 @@
       "enum": [
         "nonfiction",
         "novel",
-        "screenplay"
+        "screenplay",
+        "album"
       ],
       "title": "BookKind",
       "type": "string"

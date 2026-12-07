@@ -5,8 +5,9 @@ from enum import StrEnum
 
 
 class BookKind(StrEnum):
-    """Whether a book is argued from sources, told as a story, or written as a screenplay."""
+    """Whether a work is argued from sources, told as a story, written as a screenplay, or made as an album."""
 
     NONFICTION = "nonfiction"
     NOVEL = "novel"
     SCREENPLAY = "screenplay"
+    ALBUM = "album"

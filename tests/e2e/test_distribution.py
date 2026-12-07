@@ -86,6 +86,14 @@ def test_the_wheel_ships_the_typing_marker_the_assets_and_their_licenses(dist: P
     pronunciation = "engineering_influence/infrastructure/pronunciation/assets/"
     for needed in ("cmudict.dict", "CMUDICT-LICENSE.txt", "CMUDICT-SOURCE.txt"):
         assert pronunciation + needed in names, needed
+    genres = "engineering_influence/infrastructure/music_profiles/genres/"
+    for needed in (
+        "blues", "country", "electronic_synthpop", "gospel", "hymn", "indie_folk",
+        "jazz_standard", "pop", "rnb_soul", "rock", "singer_songwriter", "worship_ccm",
+    ):  # fmt: skip
+        assert genres + needed + ".toml" in names, needed
+    assert "engineering_influence/infrastructure/voice_bank/catalog.toml" in names
+    assert "engineering_influence/infrastructure/voice_bank/corpora.toml" in names
     templates = "engineering_influence/infrastructure/prompt_library/templates/"
     assert templates + "context_pack.toml" in names
     assert templates + "skill_guidance.toml" in names
@@ -319,7 +327,7 @@ def test_the_prompt_templates_are_installed_and_load_without_any_extra(
     )
 
     assert result.stdout.strip() == (
-        "['context_pack', 'eval_judge', 'novel_beats', 'novel_brief', 'novel_context_pack', 'novel_copy_edit', "
+        "['album_concept', 'album_harmony_song', 'album_lyrics_song', 'album_melody_song', 'album_tracklist', 'context_pack', 'eval_judge', 'novel_beats', 'novel_brief', 'novel_context_pack', 'novel_copy_edit', "
         "'novel_metadata', 'novel_outline', 'novel_revise_continuity', 'novel_revise_lines', 'novel_revise_story', 'novel_story_bible', "
         "'novel_summary', 'screenplay_anchors', 'screenplay_audit', 'screenplay_beats', 'screenplay_brief', "
         "'screenplay_digest_source', 'screenplay_draft_scene', 'screenplay_pass_dialogue', 'screenplay_pass_structure', 'screenplay_revise_scene', 'screenplay_scene_cards', 'screenplay_visual_grammar', 'skill_guidance', "

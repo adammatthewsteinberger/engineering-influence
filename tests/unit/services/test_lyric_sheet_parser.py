@@ -4,9 +4,11 @@ import pytest
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.models.music.section_label import SectionLabel
+from engineering_influence.services.json_object_reader import JsonObjectReader
 from engineering_influence.services.lyric_sheet_parser import LyricSheetParser
+from engineering_influence.services.section_label_reader import SectionLabelReader
 
-parser = LyricSheetParser()
+parser = LyricSheetParser(JsonObjectReader(), SectionLabelReader())
 
 
 def sheet(**overrides: object) -> str:

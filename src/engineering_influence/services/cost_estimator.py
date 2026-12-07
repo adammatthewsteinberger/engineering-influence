@@ -4,6 +4,7 @@
 from collections.abc import Mapping
 from typing import ClassVar
 
+from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.stage_recipes_interface import StageRecipesInterface
 from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_kind import BookKind
@@ -11,6 +12,7 @@ from engineering_influence.models.cost_estimate import CostEstimate
 from engineering_influence.models.model_usage import ModelUsage
 from engineering_influence.models.provider_descriptor import ProviderDescriptor
 from engineering_influence.models.stage_plan import StagePlan
+from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.interfaces.cost_estimator_interface import (
     CostEstimatorInterface,
 )
@@ -101,15 +103,22 @@ class CostEstimator(CostEstimatorInterface):
 
     def estimate(self, brief: BookBrief) -> CostEstimate:
         """The expected cost of every stage of the plan for the brief's kind of book."""
-        plan = self._plans[brief.kind]
+        plan = self._plans.get(brief.kind)
+        if plan is None:
+            raise ApplicationError(
+                code="RUN_KIND_UNSUPPORTED",
+                message=f"this build has no plan for {brief.kind.value} runs yet",
+                http_status=422,
+            )
         words = brief.target_words or self.DEFAULT_TARGET_WORDS
         chapters = max(
             self.MIN_CHAPTERS, min(self.MAX_CHAPTERS, round(words / self.WORDS_PER_CHAPTER))
         )
         chapter_tokens = round(words / chapters * self.TOKENS_PER_WORD)
+        songs = brief.album.songs if brief.album else 0
         stages = []
         for stage in plan.stages:
-            cost = self._stage(brief.kind, stage, chapters, chapter_tokens)
+            cost = self._stage(brief.kind, stage, chapters, chapter_tokens, songs)
             stages.append(
                 (
                     stage,
@@ -124,6 +133,15 @@ class CostEstimator(CostEstimatorInterface):
     SCREENPLAY_SCENES: ClassVar[int] = 180
     SCENE_INPUT_TOKENS: ClassVar[int] = 4_000
     SCENE_OUTPUT_TOKENS: ClassVar[int] = 1_500
+    # An album's lyrics are one call per song: the concept, the tracklist and the profile in, one JSON sheet out.
+    LYRICS_INPUT_TOKENS: ClassVar[int] = 3_000
+    LYRICS_OUTPUT_TOKENS: ClassVar[int] = 1_200
+    # Its chords are one short call per song (the words' outline in, a bar-by-bar chart out); its tune is one long one
+    # (the numbered words and the chords in, a note for each syllable out, about 300 notes of 25 tokens).
+    HARMONY_INPUT_TOKENS: ClassVar[int] = 3_500
+    HARMONY_OUTPUT_TOKENS: ClassVar[int] = 800
+    MELODY_INPUT_TOKENS: ClassVar[int] = 6_000
+    MELODY_OUTPUT_TOKENS: ClassVar[int] = 9_000
     # Digesting is one call per source file. The file count is not known from the brief, so the estimate assumes one
     # file per sol of a film (about 90), each about a page of logs.
     SOURCE_DIGESTS: ClassVar[int] = 90
@@ -133,10 +151,21 @@ class CostEstimator(CostEstimatorInterface):
     # 80/15/5 model mix and three takes per kept second (docs/research/screenplay-to-video.md, ADR 0015).
     SCREENPLAY_VIDEO_MICRO_USD: ClassVar[int] = 1_604_000_000
 
-    def _stage(self, kind: BookKind, stage: str, chapters: int, chapter_tokens: int) -> int:
+    def _stage(
+        self, kind: BookKind, stage: str, chapters: int, chapter_tokens: int, songs: int
+    ) -> int:
         if kind is BookKind.SCREENPLAY and stage == ScreenplayRecipes.VIDEO_STAGE:
             return self.SCREENPLAY_VIDEO_MICRO_USD
         if stage in self.NO_MODEL:
+            return 0
+        if kind is BookKind.ALBUM and stage == AlbumRecipes.LYRICS_STAGE:
+            return songs * self._call(self.LYRICS_INPUT_TOKENS, self.LYRICS_OUTPUT_TOKENS)
+        if kind is BookKind.ALBUM and stage == AlbumRecipes.HARMONY_STAGE:
+            return songs * self._call(self.HARMONY_INPUT_TOKENS, self.HARMONY_OUTPUT_TOKENS)
+        if kind is BookKind.ALBUM and stage == AlbumRecipes.MELODY_STAGE:
+            return songs * self._call(self.MELODY_INPUT_TOKENS, self.MELODY_OUTPUT_TOKENS)
+        if kind is BookKind.ALBUM and stage not in (r.stage for r in AlbumRecipes.RECIPES):
+            # Each album stage after the melody adds its figure when its executor lands.
             return 0
         if kind is BookKind.SCREENPLAY and stage in (
             ScreenplayRecipes.DRAFT_STAGE,

@@ -1,0 +1,25 @@
+# Genre profile: Country. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "country"
+title = "Country"
+forms = [
+  ["intro", "verse", "chorus", "verse", "chorus", "bridge", "chorus", "outro"],
+  ["verse", "verse", "chorus", "verse", "chorus"],
+]
+min_seconds = 150
+max_seconds = 240
+first_chorus_min = 30
+first_chorus_max = 60
+tempo_min = 90
+tempo_max = 130
+meters = ["4/4", "3/4", "6/8"]
+harmony_style = "functional"
+max_borrowed = 2
+step_inertia = 0.3
+max_mean_interval = 3.5
+hook_low = 5
+hook_high = 9
+swing = 0.1
+instrumentation = [25, 27, 33, 40]
+drum_groove = "backbeat"
+voice_styles = ["twangy", "warm"]
+singalong = true
