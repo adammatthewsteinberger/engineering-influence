@@ -40,7 +40,10 @@ class VoiceEligibility(VoiceEligibilityInterface):
                 blocked.append("its terms forbid commercial use")
             if bank.vocoder_output_commercial == "no":
                 blocked.append("its vocoder's output may not be used commercially")
-            mine = [a for a in attestations if a.bank_id == bank.id]
+            # An attestation made before the terms were last retrieved read an older page.
+            mine = [
+                a for a in attestations if a.bank_id == bank.id and a.on >= bank.terms_retrieved
+            ]
             if bank.commercial in ("paid_license", "permission") and not any(
                 a.kind == "license" for a in mine
             ):

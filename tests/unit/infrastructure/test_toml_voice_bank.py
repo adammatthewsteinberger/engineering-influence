@@ -33,6 +33,7 @@ def test_the_shipped_catalog_never_calls_an_unstated_fact_allowed() -> None:
     assert by_id["hoshino_hanami_v1"].religious == "no_proselytizing"
     assert by_id["hoshino_hanami_v1"].vocoder_output_commercial == "unstated"
     assert by_id["chiaki_v1_7"].religious == "unstated"
+    assert by_id["chiaki_v1_7"].vocoder_output_commercial == "unstated"
     assert all(b.terms_sha256 == "" and not b.range_measured for b in by_id.values())
 
 
@@ -105,6 +106,20 @@ def test_attestations_are_appended_and_read_back(tmp_path: Path) -> None:
     records.attest(first)
     records.attest(second)
     assert records.attestations() == (first, second)
+
+
+def test_an_attestation_with_an_emoji_in_the_name_reads_back(tmp_path: Path) -> None:
+    records = bank(attestations=tmp_path / "attest.toml")
+    named = Attestation("lem_ds25", "license", "", 'Adam \U0001f3b5 \\ "A"', "2026-12-06")
+    records.attest(named)
+    assert records.attestations() == (named,)
+
+
+def test_a_non_table_entry_is_refused_not_crashed(tmp_path: Path) -> None:
+    (tmp_path / "bad.toml").write_text("voicebank = [1, 2]")
+    with pytest.raises(ApplicationError) as caught:
+        bank(tmp_path).banks()
+    assert "bad.toml" in caught.value.message
 
 
 def test_attestations_cannot_be_kept_without_a_file() -> None:

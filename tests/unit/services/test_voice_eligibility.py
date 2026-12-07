@@ -27,6 +27,13 @@ def test_a_free_bank_needs_only_a_terms_review_for_release(
     assert eligibility.check(make_bank(), [attest("terms_review")], RELEASE).eligible
 
 
+def test_a_review_made_before_the_terms_were_retrieved_is_stale(
+    make_bank: Callable[..., Voicebank],
+) -> None:
+    old = Attestation("lem_ds25", "terms_review", "", "Ada", "2020-01-01")
+    assert not eligibility.check(make_bank(), [old], RELEASE).eligible
+
+
 def test_a_changed_terms_page_needs_a_new_review(make_bank: Callable[..., Voicebank]) -> None:
     old = [attest("terms_review", terms="")]
     assert not eligibility.check(make_bank(terms_sha256=HASH), old, RELEASE).eligible

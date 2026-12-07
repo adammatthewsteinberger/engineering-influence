@@ -92,8 +92,8 @@ class Voicebank(VoicebankInterface):
             if (
                 not isinstance(values, tuple)
                 or not values
-                or len(set(values)) != len(values)
                 or any(not isinstance(v, str) or not v.strip() for v in values)
+                or len(set(values)) != len(values)
             ):
                 return f"{name} is a non-empty tuple of different text values"
         if any(not self.ID.fullmatch(m) for m in self.modes):

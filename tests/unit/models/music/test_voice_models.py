@@ -42,6 +42,7 @@ def test_an_attestation_is_recorded(terms: str) -> None:
         ("lem", "license", 5, "Ada", "2026-12-06"),
         ("lem", "license", "", " ", "2026-12-06"),
         ("lem", "license", "", 7, "2026-12-06"),
+        ("lem", "license", "", "Ada\nby", "2026-12-06"),
     ],
 )
 def test_a_bad_attestation_is_refused(
@@ -115,6 +116,7 @@ def test_eligibility_reasons_are_text() -> None:
         ({"range_measured": 1}, "range_measured"),
         ({"styles": ()}, "styles is"),
         ({"styles": ("a", "a")}, "styles is"),
+        ({"styles": (["a"],)}, "styles is"),
         ({"styles": (" ",)}, "styles is"),
         ({"modes": ()}, "modes is"),
         ({"modes": ["civet"]}, "modes is"),

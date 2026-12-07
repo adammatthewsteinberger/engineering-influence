@@ -31,6 +31,12 @@
 - Ruling: `EI_VOICE_CATALOGS` and `EI_VOICES_ATTESTATIONS` are read by the runtime wiring in M10, so they are not in `CONFIGURATION.md` yet; the adapter takes both as constructor arguments. The `attest` error already names `EI_VOICES_ATTESTATIONS`.
 - Ruling: the CHiAKi bank is assumed mezzo. Its terms changed three times in November 2026, so it ships with an empty hash and needs a fresh review before any release.
 
+- Ruling: an attestation counts only when its date is on or after the bank's `terms_retrieved`, because the catalog ships with empty hashes and a hash check alone would never mark a review stale. CHiAKi's vocoder output is `unstated` (its page names the vocoder licence, not the output's), so it also needs a `vocoder` attestation.
+
+## Deferred minors (from the review)
+
+- Dates accept any `date.fromisoformat` form and future dates; `cast` does not report requests no bank fits; `Voice.bank_id` and styles are not checked against a vocabulary; CHiAKi's `terms_url` and evidence paths differ; Hanami and CHiAKi hard bands are estimates, not sourced (`range_measured = false` says so).
+
 ## Tasks
 
 - [x] Models, parser, eligibility and caster, tests first.

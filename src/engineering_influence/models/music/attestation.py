@@ -37,6 +37,7 @@ class Attestation(AttestationInterface):
             and self.HASH.fullmatch(self.terms_sha256) is not None
             and isinstance(self.by, str)
             and bool(self.by.strip())
+            and self.by.isprintable()
         )
         if not ok:
             raise ValueError(

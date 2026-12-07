@@ -91,7 +91,10 @@ class TomlVoiceBank(VoiceBankInterface):
             ("bank_id", attestation.bank_id), ("kind", attestation.kind),
             ("terms_sha256", attestation.terms_sha256), ("by", attestation.by), ("on", attestation.on),
         )  # fmt: skip
-        block = "[[attestation]]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in fields)
+        block = "[[attestation]]\n" + "".join(
+            f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in fields
+        )
+        tomllib.loads(block)  # a block the reader cannot read is never appended
         with self._file.open("a", encoding="utf-8") as handle:
             handle.write(("\n" if self._file.stat().st_size else "") + block)
 
@@ -101,7 +104,7 @@ class TomlVoiceBank(VoiceBankInterface):
         except tomllib.TOMLDecodeError as error:
             raise self._invalid(source, str(error)) from error
         tables = data.get(key, [])
-        if not isinstance(tables, list):
+        if not isinstance(tables, list) or not all(isinstance(t, dict) for t in tables):
             raise self._invalid(source, f"[[{key}]] is a list of tables")
         return tables
 
