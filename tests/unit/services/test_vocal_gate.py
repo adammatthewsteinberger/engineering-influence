@@ -58,7 +58,7 @@ def test_a_note_with_no_pitched_frame_is_a_miss_and_too_many_misses_fail_the_tak
     take = VocalMeasure(sung(score, silent={0, 1}), LYRIC, VOICE)
     verdict = gate.judge(score, take, take)
     assert not verdict.passed and verdict.within_cents == pytest.approx(7 / 9, abs=1e-4)
-    assert verdict.reasons == ("78% of the notes are within 50 cents, and 85% are needed",)
+    assert verdict.reasons == ("77.8% of the notes are within 50 cents, and 85% are needed",)
 
 
 def test_only_the_middle_of_a_note_is_judged_so_an_onset_scoop_does_not_count() -> None:
@@ -96,7 +96,7 @@ def test_more_than_fifteen_percent_of_the_words_wrong_fails_the_take() -> None:
     take = VocalMeasure(sung(score), "amazing grace how sweat the sound", VOICE)
     verdict = gate.judge(score, take, take)
     assert not verdict.passed
-    assert verdict.reasons == ("17% of the words were heard wrong, and 15% is the most allowed",)
+    assert verdict.reasons == ("16.7% of the words were heard wrong, and 15% is the most allowed",)
 
 
 def test_a_lyric_with_no_words_cannot_be_heard_wrong() -> None:
@@ -111,6 +111,8 @@ def test_a_lyric_with_no_words_cannot_be_heard_wrong() -> None:
         ((1.0, 0.2, 0.0), 1 - 1 / (1 + 0.04) ** 0.5),
         ((1.0, 0.0), 1.0),
         ((0.0, 0.0, 0.0), 1.0),
+        ((-1e200, 0.0, 0.0), 2.0),
+        ((1e200, 1e200, 0.0), 1 - 1 / 2**0.5),
     ],
 )
 def test_the_voice_drift_is_the_cosine_distance_and_one_when_they_cannot_be_compared(
@@ -142,3 +144,15 @@ def test_every_failure_is_listed() -> None:
 
 def test_the_lyric_is_the_words_in_lower_case_without_punctuation() -> None:
     assert gate.lyric(amazing_grace()) == LYRIC
+
+
+def test_an_enormous_voice_neither_overflows_nor_passes_by_accident() -> None:
+    score = amazing_grace()
+    guide = VocalMeasure(sung(score), LYRIC, (1e200, 0.0))
+    opposite = replace(guide, voice=(-1e200, 0.0))
+    verdict = gate.judge(score, guide, opposite)
+    assert not verdict.passed and verdict.voice_drift == 2.0
+
+
+def test_a_curly_apostrophe_and_digits_are_heard_as_the_lyric_writes_them() -> None:
+    assert VocalGate._word_errors(["don't", "2"], "Don\u2019t 2") == 0.0

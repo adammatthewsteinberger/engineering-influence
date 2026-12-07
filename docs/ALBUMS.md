@@ -36,8 +36,8 @@ because the lyric rules read the English dictionary.
 | `engrave` | LilyPond | `sheets/song_NN.ly`, `.pdf` and `.svg` (the first page), and `sheets/songbook.pdf` |
 | `arrange` | code | `midi/song_NN_vocal.mid` (the melody with its lyrics), `midi/song_NN_band.mid` and one `midi/song_NN_band_<part>.mid` for each part of the band |
 | `render_band` | FluidSynth | `stems/song_NN/<part>.wav`, one for each part |
-| `polish_vocals` | your programs | `qc/polish_NN.json` for each song (whether a polished take replaced the guide, and the checks' numbers or the reasons it did not), and `stems/song_NN/vocal_polished.wav` only when it did |
 | `sing` | DiffSinger | `ds/song_NN.ds` (the score as the singer reads it), `stems/song_NN/vocal.wav` and `qc/vocal_NN.json` (the voice, and how long the singing ran against the score) |
+| `polish_vocals` | your programs | `qc/polish_NN.json` for each song (whether a polished take replaced the guide, and the checks' numbers or the reasons it did not), and `stems/song_NN/vocal_polished.wav` only when it did |
 
 The mixing and release stages (`mix`, `master`, `artwork` and `package`) are in the plan but
 have no code yet. `arrange`, `render_band`, `sing` and `polish_vocals` are built and tested, but no run reaches them: `--no-release` ends a run at
@@ -98,10 +98,12 @@ vocal, and `qc/polish_NN.json` says why. **Losing the polish costs realism, not 
 Neither engine ships. You point the package at two programs of your own, each run in a scratch folder, never imported:
 
 - `EI_VOCAL_POLISH` is run as `<program> --guide guide.wav --out polished.wav --lyrics lyrics.txt --style <text> --seed <number>`
-  and must write `polished.wav`.
+  and must write `polished.wav`. `lyrics.txt` holds the song's words in lower case, one space apart, without punctuation.
 - `EI_VOCAL_QC` is run as `<program> in.wav` and must print one JSON object:
   `{"step": <seconds between pitch frames>, "hertz": [<pitch of each frame, 0 for none>], "text": "<the words heard>", "voice": [<speaker embedding>]}`.
   It is run on the guide and on the polished take.
+
+Both programs get only an allow-listed environment (`PATH`, `HOME`, `LANG`, `TZ`, `TMP*` and `LC_*`), so a variable such as `HF_HOME`, `CUDA_VISIBLE_DEVICES` or `VIRTUAL_ENV` is dropped; make the program set what it needs itself. A program that runs past its time or memory limit, or cannot be started, is a failed polish, and the guide is kept.
 
 With `EI_VOCAL_POLISH` unset, every song keeps its guide and nothing is spent. Polishing is priced like singing, by
 `EI_RENDER_MICRO_USD_PER_SECOND`, and waits for your consent before the first song if the budget does not cover it. The

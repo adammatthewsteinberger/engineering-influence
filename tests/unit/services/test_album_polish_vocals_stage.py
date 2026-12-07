@@ -270,3 +270,24 @@ def test_a_run_that_is_not_an_album_is_refused() -> None:
     with pytest.raises(ApplicationError) as error:
         asyncio.run(stage(stocked(), Polisher(), Measurer()).execute(novel, 1))
     assert error.value.code == "STAGE_KIND_UNSUPPORTED"
+
+
+def test_a_run_that_stopped_after_storing_the_take_judges_that_take_and_does_not_polish_again() -> (
+    None
+):
+    store, polisher, measurer = stocked(), Polisher(), Measurer()
+    store.put("run-1", "stems/song_01/vocal_polished.wav", b"first attempt's take")
+    go(store, polisher, measurer)
+    assert [a[0] for a in polisher.asked] == [b"guide 2"]
+    assert measurer.asked[:2] == [b"guide 1", b"first attempt's take"]
+    assert record(store, 1)["polished"] is True
+    assert store.get("run-1", "stems/song_01/vocal_polished.wav") == b"first attempt's take"
+
+
+def test_a_stored_take_that_now_fails_the_checks_is_recorded_as_not_polished() -> None:
+    store = stocked()
+    store.put("run-1", "stems/song_01/vocal_polished.wav", b"old take")
+    go(store, Polisher(), Measurer(), Gate(passes=False))
+    assert record(store, 1)["polished"] is False and record(store, 1)["reasons"] == [
+        "too few notes"
+    ]

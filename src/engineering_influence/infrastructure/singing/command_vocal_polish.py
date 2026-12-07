@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.errors.typesetting.book_build_error import BookBuildError
 from engineering_influence.infrastructure.process.interfaces.process_runner_interface import (
     ProcessRunnerInterface,
 )
@@ -73,13 +74,16 @@ class CommandVocalPolish(VocalPolishInterface):
                 program, "--guide", "guide.wav", "--out", "polished.wav", "--lyrics", "lyrics.txt",
                 "--style", style, "--seed", str(seed),
             ]  # fmt: skip
-            status, stdout, stderr = self._runner.run(
-                command,
-                self._limits,
-                cwd=workdir,
-                env=ToolEnvironment(self._environ).build(),
-                watch=workdir,
-            )
+            try:
+                status, stdout, stderr = self._runner.run(
+                    command,
+                    self._limits,
+                    cwd=workdir,
+                    env=ToolEnvironment(self._environ).build(),
+                    watch=workdir,
+                )
+            except (BookBuildError, OSError) as error:  # past a limit, or not runnable
+                status, stdout, stderr = 1, "", str(error)
             log = "\n".join((stdout + stderr).splitlines()[-self.LOG_LINES :])
             made = workdir / "polished.wav"
             data = made.read_bytes() if status == 0 and made.exists() else b""

@@ -24,7 +24,7 @@ class VocalGate(VocalGateInterface):
     MAX_WORD_ERRORS: ClassVar[float] = 0.15
     MAX_DRIFT: ClassVar[float] = 0.25
     MIDDLE: ClassVar[tuple[float, float]] = (0.2, 0.8)
-    WORD: ClassVar[re.Pattern[str]] = re.compile(r"[^a-z']")
+    WORD: ClassVar[re.Pattern[str]] = re.compile(r"[^a-z0-9']")
 
     def lyric(self, score: Score) -> str:
         """The words of the song as the singer is to say them: lower case, one space between words, no punctuation."""
@@ -36,15 +36,15 @@ class VocalGate(VocalGateInterface):
         errors = self._word_errors(self._lyric(score), take.text)
         drift = self._drift(guide.voice, take.voice)
         reasons: list[str] = []
-        if within < self.MIN_WITHIN:
+        if not within >= self.MIN_WITHIN:
             reasons.append(
-                f"{within:.0%} of the notes are within {self.CENTS:.0f} cents, and {self.MIN_WITHIN:.0%} are needed"
+                f"{within:.1%} of the notes are within {self.CENTS:.0f} cents, and {self.MIN_WITHIN:.0%} are needed"
             )
-        if errors > self.MAX_WORD_ERRORS:
+        if not errors <= self.MAX_WORD_ERRORS:
             reasons.append(
-                f"{errors:.0%} of the words were heard wrong, and {self.MAX_WORD_ERRORS:.0%} is the most allowed"
+                f"{errors:.1%} of the words were heard wrong, and {self.MAX_WORD_ERRORS:.0%} is the most allowed"
             )
-        if drift > self.MAX_DRIFT:
+        if not drift <= self.MAX_DRIFT:
             reasons.append(
                 f"the voice drifted {drift:.2f} from the guide's, and {self.MAX_DRIFT:.2f} is the most allowed"
             )
@@ -78,7 +78,13 @@ class VocalGate(VocalGateInterface):
         """The edit distance between the words wanted and the words heard, over the words wanted."""
         if not wanted:
             return 0.0
-        got = [w for w in (cls.WORD.sub("", word.lower()) for word in heard.split()) if w]
+        got = [
+            w
+            for w in (
+                cls.WORD.sub("", word.lower().replace("\u2019", "'")) for word in heard.split()
+            )
+            if w
+        ]
         row = list(range(len(got) + 1))
         for i, word in enumerate(wanted, 1):
             row, last = [i], row
@@ -89,7 +95,12 @@ class VocalGate(VocalGateInterface):
     @staticmethod
     def _drift(guide: tuple[float, ...], take: tuple[float, ...]) -> float:
         """The cosine distance between two voices; 1 for voices that cannot be compared."""
-        reach = sqrt(sum(a * a for a in guide)) * sqrt(sum(b * b for b in take))
-        if len(guide) != len(take) or not reach:
+        if len(guide) != len(take):
             return 1.0
-        return 1.0 - sum(a * b for a, b in zip(guide, take, strict=True)) / reach
+        # scaled first, so that very large numbers cannot overflow into inf and nan
+        big, bigger = max(abs(a) for a in guide), max(abs(b) for b in take)
+        if not big or not bigger:
+            return 1.0
+        one, two = [a / big for a in guide], [b / bigger for b in take]
+        reach = sqrt(sum(a * a for a in one)) * sqrt(sum(b * b for b in two))
+        return 1.0 - sum(a * b for a, b in zip(one, two, strict=True)) / reach

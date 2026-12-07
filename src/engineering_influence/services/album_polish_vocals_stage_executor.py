@@ -30,7 +30,7 @@ from engineering_influence.services.interfaces.vocal_gate_interface import Vocal
 class AlbumPolishVocalsStageExecutor(StageExecutorInterface):
     """Each song gets ``qc/polish_NN.json``, stored last, which marks it done and says whether the polished take replaced the
     guide and, when it did not, why. A take that passes the checks is stored as ``stems/song_NN/vocal_polished.wav``;
-    otherwise the guide, ``vocal.wav``, is the vocal the mix uses. **Losing the polish costs realism, not correctness**, so
+    otherwise the guide, ``vocal.wav``, is the vocal the mix uses (the record, not the file, says which: a run that stopped after storing a take and before the record judges that take again on a resume). **Losing the polish costs realism, not correctness**, so
     a polish engine that fails, or checks that cannot run, keep the guide and say so in the record; they do not stop the run.
 
     Without a polish engine (``polisher`` is None) every song keeps its guide and nothing is spent. With one, the tools are
@@ -111,24 +111,32 @@ class AlbumPolishVocalsStageExecutor(StageExecutorInterface):
         number, score, guide = song
         polisher, measurer = tools
         seed = int.from_bytes(sha256(f"{run.run_id}:{number}:polish".encode()).digest()[:4], "big")
-        lyric = self._gate.lyric(score)
-        take = await asyncio.to_thread(polisher.polish, guide, lyric, style, seed)
-        if take.status != 0:
-            log = take.log[-self.LOG_CHARACTERS :]
-            await self._record(
-                run, number, {"polished": False, "reasons": [f"the polish engine failed: {log}"]}
-            )
-            return
+        name = f"stems/song_{number:02d}/vocal_polished.wav"
+        # a run that stopped after storing the take and before the record is judged on the take it stored, not polished again
+        kept = await asyncio.to_thread(self._artifacts.get, run.run_id, name)
+        wav = kept
+        if wav is None:
+            lyric = self._gate.lyric(score)
+            take = await asyncio.to_thread(polisher.polish, guide, lyric, style, seed)
+            if take.status != 0:
+                log = take.log[-self.LOG_CHARACTERS :]
+                await self._record(
+                    run,
+                    number,
+                    {"polished": False, "reasons": [f"the polish engine failed: {log}"]},
+                )
+                return
+            wav = take.wav
         try:
             before = await asyncio.to_thread(measurer.measure, guide)
-            after = await asyncio.to_thread(measurer.measure, take.wav)
+            after = await asyncio.to_thread(measurer.measure, wav)
         except ApplicationError as error:
             reason = f"the checks could not run, so the guide is kept: {error.message[-self.LOG_CHARACTERS :]}"
             await self._record(run, number, {"polished": False, "reasons": [reason]})
             return
         verdict = self._gate.judge(score, before, after)
-        if verdict.passed:
-            await self._put(run, f"stems/song_{number:02d}/vocal_polished.wav", take.wav)
+        if verdict.passed and kept is None:
+            await self._put(run, name, wav)
         await self._record(
             run,
             number,

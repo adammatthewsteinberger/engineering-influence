@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.errors.typesetting.book_build_error import BookBuildError
 from engineering_influence.infrastructure.process.interfaces.process_runner_interface import (
     ProcessRunnerInterface,
 )
@@ -67,17 +68,20 @@ class CommandVocalMeasurer(VocalMeasurerInterface):
         with tempfile.TemporaryDirectory(prefix="measure-") as scratch:
             workdir = Path(scratch)
             (workdir / "in.wav").write_bytes(wav)
-            status, stdout, stderr = self._runner.run(
-                [program, "in.wav"],
-                self._limits,
-                cwd=workdir,
-                env=ToolEnvironment(self._environ).build(),
-                watch=workdir,
-            )
+            try:
+                status, stdout, stderr = self._runner.run(
+                    [program, "in.wav"],
+                    self._limits,
+                    cwd=workdir,
+                    env=ToolEnvironment(self._environ).build(),
+                    watch=workdir,
+                )
+            except (BookBuildError, OSError) as error:
+                status, stdout, stderr = 1, "", str(error)
         if status == 0:
             try:
                 return self._parse(stdout)
-            except (ValueError, KeyError, TypeError) as error:
+            except (ValueError, KeyError, TypeError, OverflowError, RecursionError) as error:
                 stderr += f"\n(the program's output is not the measures it should print: {error})"
         raise ApplicationError(
             code="STAGE_OUTPUT_INVALID",

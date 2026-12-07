@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.errors.typesetting.book_build_error import BookBuildError
 from engineering_influence.infrastructure.process.interfaces.process_runner_interface import (
     ProcessRunnerInterface,
 )
@@ -36,6 +37,23 @@ class Finder(ExecutableFinderInterface):
 
     def find(self, name: str) -> str | None:
         return f"/opt/bin/{name}" if self.found else None
+
+
+class Failing(ProcessRunnerInterface):
+    """A runner whose tool runs past a limit, or cannot be started."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def run(
+        self,
+        command: list[str],
+        limits: ToolLimits,
+        cwd: Path | None = None,
+        env: Mapping[str, str] | None = None,
+        watch: Path | None = None,
+    ) -> tuple[int, str, str]:
+        raise self.error
 
 
 class Runner(ProcessRunnerInterface):
@@ -193,3 +211,33 @@ def test_output_that_is_not_the_measures_is_an_error_even_with_status_zero(outpu
         measurer(Runner(lambda cwd: (0, output))).measure(b"a")
     assert error.value.code == "STAGE_OUTPUT_INVALID"
     assert "not the measures it should print" in error.value.message
+
+
+LIMIT_ERRORS = [BookBuildError("the tool passed its time limit"), OSError("exec format error")]
+
+
+@pytest.mark.parametrize("error", LIMIT_ERRORS)
+def test_a_polish_program_past_its_limits_or_not_runnable_is_a_failed_render_not_a_crash(
+    error: Exception,
+) -> None:
+    result = polisher(Failing(error)).polish(b"g", "w", "Pop", 1)  # type: ignore[arg-type]
+    assert result.status == 1 and result.wav == b"" and str(error) in result.log
+
+
+@pytest.mark.parametrize("error", LIMIT_ERRORS)
+def test_a_checks_program_past_its_limits_or_not_runnable_is_the_checks_error_not_a_crash(
+    error: Exception,
+) -> None:
+    with pytest.raises(ApplicationError) as raised:
+        measurer(Failing(error)).measure(b"a")  # type: ignore[arg-type]
+    assert raised.value.code == "STAGE_OUTPUT_INVALID" and str(error) in raised.value.message
+
+
+@pytest.mark.parametrize(
+    "output",
+    ['{"step": 0.01, "hertz": [1], "text": "t", "voice": [' + "9" * 400 + "]}", "[" * 5000],
+)
+def test_output_that_overflows_or_nests_too_deep_is_an_error_not_a_crash(output: str) -> None:
+    with pytest.raises(ApplicationError) as raised:
+        measurer(Runner(lambda cwd: (0, output))).measure(b"a")
+    assert raised.value.code == "STAGE_OUTPUT_INVALID"

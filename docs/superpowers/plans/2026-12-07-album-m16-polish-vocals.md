@@ -32,7 +32,8 @@
 - Ruling: polish and the checks failing never stop the run (ADR 0021: losing the polish costs realism, not correctness); a missing tool does, because the user set it and it is wrong. Polish is optional: `EI_VOCAL_POLISH` unset keeps every guide.
 - Ruling: the price is the sing stage's `EI_RENDER_MICRO_USD_PER_SECOND`, applied to the song's score seconds.
 - Ruling: one new error code, `VOCAL_TOOL_NOT_FOUND` (500). The preflight does not locate the polish tools: they are optional, and a missing one is found by the stage before anything is read or priced.
-- Deferred minors: the polished take is not checked against the score's length; the guide is measured again for every polish (a resume re-measures it); the seed is 32 bits.
+- Ruling: the review found a polish or checks program past its limits (`BookBuildError`) or not runnable (`OSError`) would stop the run: the adapters now turn both into a failed polish or a checks error. A run that stored a take and stopped before its record judges that stored take on the resume, and does not polish again (the write-once store would refuse a different take). The gate scales the voices before the cosine, writes its checks so a NaN fails, and a pitch track's step is at least a microsecond; whole numbers too big for a float are refused. Word matching reads a curly apostrophe as a straight one and keeps digits.
+- Deferred minors: a hyphenated lyric word counts as one word against several heard; an unbounded stdout from the checks program is buffered whole; the ceiling of a price can overcharge a micro-dollar on float noise (as in the sing stage); the polished WAV may exist while the record says not polished, so the mix must read the record; the polished take is not checked against the score's length; the guide is measured again for every polish (a resume re-measures it); the seed is 32 bits.
 
 ## Tasks
 
