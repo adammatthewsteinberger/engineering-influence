@@ -62,6 +62,51 @@ def test_the_tex_image_is_the_ci_toolchain_plus_the_packages_the_page_names() ->
         assert f"`{name}`" in PAGE, f"WORKER_IMAGE.md does not name {name}"
 
 
+MUSIC = {"ffmpeg", "fluidsynth", "fluid-soundfont-gm", "lilypond"}
+
+
+def test_the_music_image_is_the_album_programs_plus_procps_and_the_page_names_each() -> None:
+    music = apt_packages(stage("worker-music"))
+
+    assert music == MUSIC | {"procps"}
+    for name in sorted(music):
+        assert f"`{name}`" in PAGE, f"WORKER_IMAGE.md does not name {name}"
+
+
+def test_the_music_image_ships_the_licence_notice_and_the_runtime_stays_the_default() -> None:
+    body = stage("worker-music")
+
+    assert (
+        "deploy/docker/music-notice.txt /usr/share/doc/engineering-influence-music/NOTICE" in body
+    )
+    assert (ROOT / "deploy" / "docker" / "music-notice.txt").is_file()
+    headers = re.findall(r"^FROM [^\n]+$", DOCKERFILE, flags=re.MULTILINE)
+    assert headers[-1].endswith(" AS runtime")  # still last, so still the default target
+    assert "HOME=/tmp" in body and "USER app" in body
+
+
+def test_the_ci_music_job_installs_the_music_packages_and_fails_on_a_skipped_test() -> None:
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    )
+    steps = workflow["jobs"]["toolchain-music"]["steps"]
+    install = next(step for step in steps if step.get("name") == "Install the album programs")
+    tests = next(step for step in steps if "album toolchain tests" in step.get("name", ""))
+
+    assert set(install["env"]["PACKAGES"].split()) == MUSIC
+    assert "-m toolchain tests/toolchain/test_album_*.py" in tests["run"]
+    assert "--color=no" in tests["run"] and "grep -q ' SKIPPED'" in tests["run"]
+    assert "pipefail" in tests["run"] and "exit 1" in tests["run"]
+    smoke = next(step for step in steps if step.get("name", "").startswith("Run each program"))
+    assert "--read-only" in smoke["run"] and "set -o pipefail" in smoke["run"]
+    assert "lilypond -o" in smoke["run"] and "-c:a flac" in smoke["run"]
+    tex = workflow["jobs"]["toolchain"]["steps"]
+    for program in ("lilypond", "fluidsynth", "ffmpeg"):
+        assert not any(program in str(step).lower() for step in tex)
+    tex_tests = next(step for step in tex if "pytest -m toolchain" in str(step.get("run", "")))
+    assert "--ignore-glob='tests/toolchain/test_album_*'" in tex_tests["run"]
+
+
 def test_the_ci_toolchain_job_installs_the_same_packages_the_page_describes() -> None:
     workflow = yaml.safe_load(
         (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")

@@ -4,6 +4,10 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from engineering_influence.models.book_brief import BookBrief
 
 
 class StageOutputCheckInterface(ABC):
@@ -18,6 +22,10 @@ class StageOutputCheckInterface(ABC):
         ``target_words`` is the brief's length, so an outline can be checked for the number of chapters it
         should have; it is None when the brief gives no length.
         """
+
+    def check_for(self, brief: BookBrief, stage: str, text: str) -> None:
+        """Check the answer against the whole brief; by default only its length is read, as ``check`` does."""
+        self.check(stage, text, brief.target_words)
 
     def repairable(self, stage: str) -> bool:
         """Whether a stage whose answer fails the check gets one more call, with the findings in its prompt."""

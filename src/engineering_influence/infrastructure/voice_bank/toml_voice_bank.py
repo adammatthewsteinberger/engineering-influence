@@ -86,7 +86,6 @@ class TomlVoiceBank(VoiceBankInterface):
             raise self._invalid(
                 "the attestation file", "is not set; name one with EI_VOICES_ATTESTATIONS"
             )
-        self._file.parent.mkdir(parents=True, exist_ok=True)
         fields = (
             ("bank_id", attestation.bank_id), ("kind", attestation.kind),
             ("terms_sha256", attestation.terms_sha256), ("by", attestation.by), ("on", attestation.on),
@@ -95,8 +94,12 @@ class TomlVoiceBank(VoiceBankInterface):
             f"{k} = {json.dumps(v, ensure_ascii=False)}\n" for k, v in fields
         )
         tomllib.loads(block)  # a block the reader cannot read is never appended
-        with self._file.open("a", encoding="utf-8") as handle:
-            handle.write(("\n" if self._file.stat().st_size else "") + block)
+        try:
+            self._file.parent.mkdir(parents=True, exist_ok=True)
+            with self._file.open("a", encoding="utf-8") as handle:
+                handle.write(("\n" if self._file.stat().st_size else "") + block)
+        except OSError as error:
+            raise self._invalid(str(self._file), f"cannot be written ({error})") from error
 
     def _tables(self, source: str, text: str, key: str) -> list[dict[str, Any]]:
         try:

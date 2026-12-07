@@ -1,9 +1,70 @@
 {
   "components": {
     "schemas": {
+      "AlbumBriefV1": {
+        "additionalProperties": false,
+        "properties": {
+          "explicit": {
+            "default": false,
+            "title": "Explicit",
+            "type": "boolean"
+          },
+          "genre": {
+            "minLength": 1,
+            "title": "Genre",
+            "type": "string"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "songs": {
+            "default": 10,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Songs",
+            "type": "integer"
+          },
+          "voice": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice"
+          }
+        },
+        "required": [
+          "genre"
+        ],
+        "title": "AlbumBriefV1",
+        "type": "object"
+      },
       "BookBriefV1": {
         "additionalProperties": false,
         "properties": {
+          "album": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AlbumBriefV1"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "audience": {
             "anyOf": [
               {
@@ -136,7 +197,8 @@
         "enum": [
           "nonfiction",
           "novel",
-          "screenplay"
+          "screenplay",
+          "album"
         ],
         "title": "BookKind",
         "type": "string"

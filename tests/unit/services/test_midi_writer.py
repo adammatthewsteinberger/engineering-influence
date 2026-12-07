@@ -5,6 +5,9 @@ from amazing_grace import amazing_grace
 from midi_reader import read
 
 from engineering_influence.errors.application_error import ApplicationError
+from engineering_influence.models.music.arrangement import Arrangement
+from engineering_influence.models.music.band_note import BandNote
+from engineering_influence.models.music.band_track import BandTrack
 from engineering_influence.models.music.score import Score
 from engineering_influence.models.music.syllable import Syllable
 from engineering_influence.models.music.time_signature import TimeSignature
@@ -100,3 +103,63 @@ def test_a_time_signature_with_more_than_255_beats_cannot_be_written(
 
 def test_the_same_score_gives_the_same_bytes() -> None:
     assert writer.write(amazing_grace()) == writer.write(amazing_grace())
+
+
+def _band() -> tuple[Score, Arrangement]:
+    piano = BandTrack("piano", 0, 4, (BandNote(0, 480, 60, 80), BandNote(480, 240, 64, 70)))
+    drums = BandTrack("drums", 9, 0, (BandNote(0, 120, 36, 100),))
+    return amazing_grace(), Arrangement(2**40 + 7, (piano, drums))
+
+
+def test_a_band_file_is_format_one_with_the_conductor_then_every_part() -> None:
+    score, arrangement = _band()
+    fmt, division, tracks = read(writer.write_band(score, arrangement))
+    assert (fmt, division, len(tracks)) == (1, 480, 3)
+
+
+def test_the_band_conductor_keeps_the_song_data_and_the_seed() -> None:
+    score, arrangement = _band()
+    _, _, tracks = read(writer.write_band(score, arrangement))
+    events = {kind: payload for tick, kind, payload in tracks[0] if tick == 0}
+    assert events["meta:03"] == b"Amazing Grace"
+    assert events["meta:58"] == bytes([3, 2, 24, 8])
+    assert events["meta:01"] == f"seed {2**40 + 7}".encode()
+
+
+def test_a_band_part_has_its_name_its_program_and_its_notes_on_its_channel() -> None:
+    score, arrangement = _band()
+    _, _, tracks = read(writer.write_band(score, arrangement))
+    piano = tracks[1]
+    assert (0, "meta:03", b"piano") in piano
+    assert (0, "program", bytes([0, 4])) in piano
+    assert [(t, k, p) for t, k, p in piano if k in ("on", "off")] == [
+        (0, "on", bytes([60, 80])), (480, "off", bytes([60, 0])),
+        (480, "on", bytes([64, 70])), (720, "off", bytes([64, 0])),
+    ]  # fmt: skip
+
+
+def test_the_drum_part_is_on_channel_ten_and_has_no_program_change() -> None:
+    score, arrangement = _band()
+    _, _, tracks = read(writer.write_band(score, arrangement))
+    drums = tracks[2]
+    assert (0, "on:9", bytes([36, 100])) in drums and (120, "off:9", bytes([36, 0])) in drums
+    assert all(kind != "program" for _, kind, _ in drums)
+
+
+def test_one_part_alone_is_a_file_of_its_own() -> None:
+    score, arrangement = _band()
+    _, _, tracks = read(writer.write_band(score, arrangement, ("drums",)))
+    assert len(tracks) == 2 and (0, "meta:03", b"drums") in tracks[1]
+
+
+def test_a_part_the_arrangement_lacks_or_no_part_at_all_is_refused() -> None:
+    score, arrangement = _band()
+    with pytest.raises(ValueError, match="no part 'bass'"):
+        writer.write_band(score, arrangement, ("bass",))
+    with pytest.raises(ValueError, match="at least one part"):
+        writer.write_band(score, arrangement, ())
+
+
+def test_a_band_file_is_the_same_bytes_every_time() -> None:
+    score, arrangement = _band()
+    assert writer.write_band(score, arrangement) == writer.write_band(score, arrangement)

@@ -37,5 +37,7 @@ class TextPolicy(TextPolicyInterface):
                 raise ManuscriptError(
                     f"the book kind must be 'nonfiction', 'novel' or 'screenplay', not {name!r}"
                 ) from None
+        if kind is BookKind.ALBUM:
+            raise ManuscriptError("an album has no manuscript to typeset")
         fiction = kind in (BookKind.NOVEL, BookKind.SCREENPLAY)
         return cls(kind, fiction, fiction, fiction)
