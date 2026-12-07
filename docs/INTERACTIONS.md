@@ -105,6 +105,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `ACP_METHOD_NOT_FOUND` | 400 |
 | `ACX_COVER_UNREADABLE` | 422 |
 | `ALBUM_CONCEPT_INVALID` | 422 |
+| `ALBUM_LYRICS_INVALID` | 422 |
 | `ALBUM_TRACKLIST_INVALID` | 422 |
 | `ARTIFACT_NOT_FOUND` | 404 |
 | `ARTIFACT_TOO_LARGE` | 413 |

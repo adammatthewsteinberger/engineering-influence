@@ -214,4 +214,19 @@ def test_an_album_with_a_plan_is_priced_for_its_model_stages_only() -> None:
     ).estimate(album)
     costs = {stage: cost for stage, cost, _ in priced.stages}
     assert costs["concept"] > 0 and costs["tracklist"] > costs["concept"]
-    assert {costs[s] for s in ("cast", "lyrics", "package")} == {0}
+    assert {costs[s] for s in ("cast", "package")} == {0}
+    assert costs["lyrics"] > 0
+
+
+def test_album_lyrics_are_priced_per_song() -> None:
+    from engineering_influence.models.music.album_spec import AlbumSpec
+    from engineering_influence.services.album_recipes import AlbumRecipes
+
+    def lyrics(songs: int) -> int:
+        album = BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop", songs=songs))
+        priced = CostEstimator(
+            PRICED, {BookKind.ALBUM: AlbumRecipes()}, {BookKind.ALBUM: AlbumRecipes().plan()}
+        ).estimate(album)
+        return {stage: cost for stage, cost, _ in priced.stages}["lyrics"]
+
+    assert lyrics(10) == 2 * lyrics(5) > 0

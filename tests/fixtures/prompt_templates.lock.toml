@@ -5,6 +5,10 @@
 version = 2
 fingerprint = "08cc937d2fdc9a2a79be79cd1eacd60593418017bb287a0d9616b752ca161fad"
 
+[album_lyrics_song]
+version = 1
+fingerprint = "1693a16b77e6c942f31ddbc064d9752c4842a8a9f5d14aa460896de871c23339"
+
 [album_tracklist]
 version = 2
 fingerprint = "b5c94cd0c07a4149851f0bdf12bea7f186f5e940a67a5d139572fef9589d5d16"

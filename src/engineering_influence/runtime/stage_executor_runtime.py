@@ -49,6 +49,9 @@ from engineering_influence.infrastructure.narration.pronunciation_file import Pr
 from engineering_influence.infrastructure.prompt_library.toml_prompt_library import (
     TomlPromptLibrary,
 )
+from engineering_influence.infrastructure.pronunciation.cmu_dict_pronunciations import (
+    CmuDictPronunciations,
+)
 from engineering_influence.infrastructure.publishing.pypdf_pdf_inspector import PypdfPdfInspector
 from engineering_influence.infrastructure.research.brave_search_provider import (
     BraveSearchProvider,
@@ -120,6 +123,8 @@ from engineering_influence.runtime.interfaces.stage_executor_runtime_interface i
 from engineering_influence.runtime.narrator_selector import NarratorSelector
 from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
 from engineering_influence.services.album_concept_check import AlbumConceptCheck
+from engineering_influence.services.album_lyrics_check import AlbumLyricsCheck
+from engineering_influence.services.album_lyrics_stage_executor import AlbumLyricsStageExecutor
 from engineering_influence.services.album_output_checks import AlbumOutputChecks
 from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.ask_model import AskModel
@@ -164,6 +169,7 @@ from engineering_influence.services.interfaces.cost_estimator_interface import (
 from engineering_influence.services.interfaces.tool_server_fleet_interface import (
     ToolServerFleetInterface,
 )
+from engineering_influence.services.json_object_reader import JsonObjectReader
 from engineering_influence.services.kind_stage_executor import KindStageExecutor
 from engineering_influence.services.local_default_model import LocalDefaultModel
 from engineering_influence.services.lock_shooting_script_stage_executor import (
@@ -171,6 +177,9 @@ from engineering_influence.services.lock_shooting_script_stage_executor import (
 )
 from engineering_influence.services.lock_stage_guidance import LockStageGuidance
 from engineering_influence.services.lock_tool_grants import LockToolGrants
+from engineering_influence.services.lyric_checker import LyricChecker
+from engineering_influence.services.lyric_sheet_json import LyricSheetJson
+from engineering_influence.services.lyric_sheet_parser import LyricSheetParser
 from engineering_influence.services.manuscript_project import ManuscriptProject
 from engineering_influence.services.mcp_client_factory import McpClientFactory
 from engineering_influence.services.mcp_server_launcher import McpServerLauncher
@@ -179,6 +188,7 @@ from engineering_influence.services.metadata_parser import MetadataParser
 from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.model_scene_drafter import ModelSceneDrafter
 from engineering_influence.services.model_scene_reviser import ModelSceneReviser
+from engineering_influence.services.model_song_lyrics_drafter import ModelSongLyricsDrafter
 from engineering_influence.services.model_source_digester import ModelSourceDigester
 from engineering_influence.services.model_stage_executor import ModelStageExecutor
 from engineering_influence.services.narration_gate import NarrationGate
@@ -204,6 +214,9 @@ from engineering_influence.services.revision_report_stage_executor import (
 )
 from engineering_influence.services.revision_report_writer import RevisionReportWriter
 from engineering_influence.services.revision_stage_executor import RevisionStageExecutor
+from engineering_influence.services.rhyme_classifier import RhymeClassifier
+from engineering_influence.services.rhyme_key_finder import RhymeKeyFinder
+from engineering_influence.services.rhyme_scheme_finder import RhymeSchemeFinder
 from engineering_influence.services.run_tool_loop import RunToolLoop
 from engineering_influence.services.scene_card_list import SceneCardList
 from engineering_influence.services.scene_pass_stage_executor import ScenePassStageExecutor
@@ -233,6 +246,7 @@ from engineering_influence.services.screenplay_section_check import ScreenplaySe
 from engineering_influence.services.screenplay_title_parser import ScreenplayTitleParser
 from engineering_influence.services.scripture_checker import ScriptureChecker
 from engineering_influence.services.scripture_draft_checks import ScriptureDraftChecks
+from engineering_influence.services.section_label_reader import SectionLabelReader
 from engineering_influence.services.server_activator import ServerActivator
 from engineering_influence.services.shooting_lock_codec import ShootingLockCodec
 from engineering_influence.services.shooting_lock_planner import ShootingLockPlanner
@@ -245,6 +259,7 @@ from engineering_influence.services.speech_normalizer import SpeechNormalizer
 from engineering_influence.services.spend_guard import SpendGuard
 from engineering_influence.services.stage_executor_router import StageExecutorRouter
 from engineering_influence.services.story_bible_parser import StoryBibleParser
+from engineering_influence.services.syllable_stress import SyllableStress
 from engineering_influence.services.tool_lock_verifier import ToolLockVerifier
 from engineering_influence.services.tool_registry import ToolRegistry
 from engineering_influence.services.tool_runner import ToolRunner
@@ -460,6 +475,21 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         cast = CastStageExecutor(
             artifacts, document, parser, self.voice_bank(), VoiceCaster(VoiceEligibility())
         )
+        pronunciations = CmuDictPronunciations()
+        lyrics = AlbumLyricsStageExecutor(
+            artifacts,
+            parser,
+            ModelSongLyricsDrafter(prompts, loop, SpendGuard, guidance),
+            LyricSheetParser(JsonObjectReader(), SectionLabelReader()),
+            AlbumLyricsCheck(
+                LyricChecker(
+                    SyllableStress(pronunciations),
+                    RhymeSchemeFinder(RhymeKeyFinder(pronunciations), RhymeClassifier()),
+                )
+            ),
+            LyricSheetJson(),
+            self.genres(),
+        )
         revising: dict[str, dict[BookKind, StageExecutorInterface]] = {}
         for editing in revisions.passes():
             revising.setdefault(editing.stage, {})[BookKind.NONFICTION] = RevisionStageExecutor(
@@ -522,6 +552,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             default,
             {
                 CastStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: cast}),
+                AlbumLyricsStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: lyrics}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,

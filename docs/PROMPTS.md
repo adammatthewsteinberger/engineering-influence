@@ -1,6 +1,6 @@
 # Prompts
 
-**BLUF:** The prompts are code: thirty-eight versioned TOML templates, generic, with no author's voice in them. Change
+**BLUF:** The prompts are code: thirty-nine versioned TOML templates, generic, with no author's voice in them. Change
 one word and its version must go up, which a locked test enforces. Every blank that takes free text from outside
 (your idea, a web page, an earlier stage's output) is declared untrusted and reaches the model fenced off as data,
 never as instructions. The exceptions are checked numbers and levels, and the skills a person installed, which are
@@ -92,6 +92,7 @@ its shape (`BookMetadata`). Em and en dashes in it are rewritten before it is re
 | `screenplay_pass_structure` | 1 | Structure pass over one revised scene of a screenplay: the scene's card must happen on screen and turn the story toward its next beat |
 | `screenplay_revise_scene` | 1 | Revises one drafted scene of a screenplay: sharper dialogue and a clean format, the same events, about the same length |
 | `album_concept` | 2 | Writes the concept of an album from its idea: the arc, themes, sound palette, sequencing and whether it touches religion or politics (a JSON object) |
+| `album_lyrics_song` | 1 | Writes the words of one song of an album from its plan: the sung sections in order, with syllable breaks, a title in the chorus and rhymes the dictionary can check (a JSON object) |
 | `album_tracklist` | 2 | Plans every song of an album from its concept: title, premise, form, key, tempo, meter, length, arousal and the voice it asks for (a JSON object) |
 | `screenplay_anchors` | 5 | Writes the anchors of a screenplay: spine, opening and closing images, All Is Lost, what can and cannot be lost, and the structural mode |
 | `screenplay_audit` | 1 | Audits a novel for its screenplay: a verdict on each source file, how each character is internalized, the source each beat comes from, and what the film adds |
