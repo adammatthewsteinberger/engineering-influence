@@ -91,6 +91,7 @@ from engineering_influence.infrastructure.singing.command_vocal_measurer import 
 )
 from engineering_influence.infrastructure.singing.command_vocal_polish import CommandVocalPolish
 from engineering_influence.infrastructure.singing.diffsinger_singer import DiffSingerSinger
+from engineering_influence.infrastructure.singing.onnx_voicebank_singer import OnnxVoicebankSinger
 from engineering_influence.infrastructure.skills.directory_skill_files import DirectorySkillFiles
 from engineering_influence.infrastructure.skills.toml_skill_lock_store import TomlSkillLockStore
 from engineering_influence.infrastructure.skills.toml_skill_parser import TomlSkillParser
@@ -1096,8 +1097,29 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         )
 
     def singer(self) -> SingerInterface:
-        """DiffSinger, run from the checkout ``EI_DIFFSINGER_HOME`` names with the interpreter ``EI_DIFFSINGER_PYTHON``
-        names (the first ``python3`` on ``PATH`` when unset); it runs as a subprocess, never imported."""
+        """The singer ``EI_SINGER`` names, run as a subprocess and never imported.
+
+        ``diffsinger`` (the default) runs DiffSinger from the checkout ``EI_DIFFSINGER_HOME`` names with the interpreter
+        ``EI_DIFFSINGER_PYTHON`` names. ``onnx`` sings with the ONNX models a bank ships for OpenUtau, as every bank in
+        the catalog does: the banks are in ``EI_VOICEBANKS``, the vocoders they name in ``EI_VOCODERS``, and the
+        interpreter, which needs onnxruntime, numpy and pyyaml, is ``EI_SINGER_PYTHON``. Either interpreter is the first
+        ``python3`` on ``PATH`` when unset."""
+        name = self._environment.get("EI_SINGER", "").strip().lower() or "diffsinger"
+        if name == "onnx":
+            return OnnxVoicebankSinger(
+                ProcessRunner(),
+                PathExecutableFinder(),
+                self._environment.get("EI_VOICEBANKS", "").strip() or None,
+                self._environment.get("EI_VOCODERS", "").strip() or None,
+                self._environment.get("EI_SINGER_PYTHON", "").strip() or None,
+                environ=self._environment,
+            )
+        if name != "diffsinger":
+            raise ApplicationError(
+                code="SINGER_NOT_FOUND",
+                message=f"EI_SINGER is {name!r}: use diffsinger (the default) or onnx",
+                http_status=500,
+            )
         home = self._environment.get("EI_DIFFSINGER_HOME", "").strip()
         python = self._environment.get("EI_DIFFSINGER_PYTHON", "").strip()
         return DiffSingerSinger(

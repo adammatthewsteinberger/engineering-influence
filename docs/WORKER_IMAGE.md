@@ -54,8 +54,9 @@ download or mirror. `ei` runs them as programs of its own process, so they have 
 servers and `ei run create` refuse every album brief with `RUN_KIND_UNSUPPORTED` (see [ALBUMS.md](ALBUMS.md)), so a
 worker started from any image, this one included (its default command is `serve worker`), never receives an album run,
 and its LilyPond, FluidSynth, SoundFont and ffmpeg sit unused. The programs in this image are for `ei book create` run
-inside it. A whole album is made by `ei book create` where DiffSinger is installed and `EI_DIFFSINGER_HOME` and
-`EI_DIFFSINGER_PYTHON` point at it: on the host, or in an image of your own built on this one. Without them that command
+inside it. A whole album is made by `ei book create` where a singer is set up: the ONNX singer (`EI_SINGER=onnx`, with
+`EI_VOICEBANKS`, `EI_VOCODERS` and an `EI_SINGER_PYTHON` that has `onnxruntime`), or DiffSinger (`EI_DIFFSINGER_HOME`
+and `EI_DIFFSINGER_PYTHON`): on the host, or in an image of your own built on this one. Without them that command
 is refused up front (`SINGER_NOT_FOUND`); `--no-release` still works in this image.
 
 **Licences.** Debian builds ffmpeg with GPL options (GPL-2+); FluidSynth is LGPL-2.1+ and LilyPond is GPL-3+ (it brings Ghostscript, AGPL-3+).

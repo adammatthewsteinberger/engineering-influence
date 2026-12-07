@@ -17199,6 +17199,18 @@ interface_style = "port"
 decision = "curated"
 
 [[class]]
+old = "engineering_influence.infrastructure.singing.onnx_voicebank_singer"
+name = "OnnxVoicebankSinger"
+new = "engineering_influence.infrastructure.singing.onnx_voicebank_singer"
+new_name = "OnnxVoicebankSinger"
+layer = "infrastructure"
+kind = "plain"
+interface = "SingerInterface"
+interface_module = "engineering_influence.interfaces.singer_interface"
+interface_style = "port"
+decision = "curated"
+
+[[class]]
 old = "engineering_influence.models.music.pitch_track"
 name = "PitchTrack"
 new = "engineering_influence.models.music.pitch_track"

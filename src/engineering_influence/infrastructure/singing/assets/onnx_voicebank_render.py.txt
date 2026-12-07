@@ -1,0 +1,376 @@
+# Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
+"""Sings a DiffSinger script with a voicebank's ONNX models, as OpenUtau banks ship them.
+
+This program is not part of the engineering_influence package's code: the package never imports it. OnnxVoicebankSinger
+runs it, as a subprocess, with an interpreter that has onnxruntime, numpy and pyyaml installed (EI_SINGER_PYTHON). It
+uses only those three and the standard library.
+
+    python onnx_voicebank_render.py.txt --bank DIR --speaker NAME --script song.ds --out vocal.wav [--vocoders DIR]
+
+The script is the JSON list of phrases the package's DiffSingerScript writes: ``offset``, ``ph_seq`` (ARPAbet, one group
+of phones per sung syllable), ``ph_num``, ``note_seq``, ``note_dur`` and ``note_slur``. The phones' lengths are laid out
+from the notes (an onset sung just before its note, the vowel held, a short coda), the pitch is the notes' pitch with a
+35 ms glide, and when the bank has a variance model it predicts voicing, breathiness, tension or energy, whichever the
+bank uses. The acoustic model turns that into a mel spectrogram and the vocoder into sound. Every phrase is placed at its
+offset in one mono 16-bit WAV. Spike A (docs/research/album-spike-a-vocal-chain.md) measured this pipeline.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import wave
+
+SAMPLE_RATE = 44100
+HOP = 512
+FRAME = HOP / SAMPLE_RATE
+LEAD = 0.3
+TAIL = 0.3
+ONSET = 0.075
+CODA = 0.09
+VOWELS = frozenset(
+    {"aa", "ae", "ah", "ao", "aw", "ax", "ay", "eh", "er", "ey", "ih", "iy", "ow", "oy", "uh", "uw"}
+)
+NOTE = re.compile(r"^([A-Ga-g])([#b]?)(-?\d+)$")
+STEPS = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
+VARIANCE = ("energy", "breathiness", "voicing", "tension")
+
+
+class RenderError(Exception):
+    """A bank, a vocoder or a script that cannot be sung; the message says what is wrong."""
+
+
+def midi(name):
+    """The MIDI number of a note name such as ``C#4`` or ``Bb3``, or None for ``rest``."""
+    if name == "rest":
+        return None
+    found = NOTE.match(name)
+    if found is None:
+        raise RenderError(f"the script names a note {name!r} that is not a pitch")
+    letter, accidental, octave = found.groups()
+    shift = {"#": 1, "b": -1}.get(accidental, 0)
+    return (int(octave) + 1) * 12 + STEPS[letter.lower()] + shift
+
+
+def syllables(phrase):
+    """The phrase as syllables in order: each a dict of ``phones`` and ``notes`` (MIDI or None, seconds); a slurred note
+    lengthens the syllable before it."""
+    phones = phrase["ph_seq"].split()
+    counts = [int(n) for n in phrase["ph_num"].split()]
+    notes = phrase["note_seq"].split()
+    lengths = [float(s) for s in phrase["note_dur"].split()]
+    slurs = [int(s) for s in phrase.get("note_slur", " ".join("0" * len(notes))).split()]
+    if not (len(notes) == len(lengths) == len(slurs)) or sum(counts) != len(phones):
+        raise RenderError("a phrase's notes, lengths, slurs and phone counts do not line up")
+    found, cursor, group = [], 0, 0
+    for note, length, slur in zip(notes, lengths, slurs):
+        if slur:
+            if not found:
+                raise RenderError("a phrase starts with a slurred note")
+            found[-1]["notes"].append((midi(note), length))
+            continue
+        if group >= len(counts):
+            raise RenderError("a phrase has more sung notes than phone groups")
+        span = phones[cursor : cursor + counts[group]]
+        cursor += counts[group]
+        group += 1
+        found.append({"phones": [p.lower() for p in span], "notes": [(midi(note), length)]})
+    if group != len(counts):
+        raise RenderError("a phrase has more phone groups than sung notes")
+    return found
+
+
+def _rest(syllable):
+    return all(p == "sp" for p in syllable["phones"]) or all(m is None for m, _ in syllable["notes"])
+
+
+def timing(sylls):
+    """The phones with their lengths in seconds, and the sung notes with their start and end, for one phrase that starts
+    ``LEAD`` seconds into its audio. An onset is sung before its note, a coda at the end of its syllable."""
+    t = LEAD
+    for s in sylls:
+        s["t0"] = t
+        t += sum(length for _, length in s["notes"])
+        s["t1"] = t
+        if _rest(s):
+            continue
+        sung = [i for i, p in enumerate(s["phones"]) if p in VOWELS]
+        nucleus = sung[0] if sung else len(s["phones"]) - 1
+        s["on"], s["v"], s["co"] = s["phones"][:nucleus], s["phones"][nucleus], s["phones"][nucleus + 1 :]
+        s["on_start"] = s["t0"] - min(ONSET * len(s["on"]), 0.4 * (s["t1"] - s["t0"]), LEAD)
+    for i, s in enumerate(sylls):
+        if _rest(s):
+            continue
+        after = sylls[i + 1] if i + 1 < len(sylls) else None
+        s["end"] = s["t1"] if after is None or _rest(after) else after["on_start"]
+    seq, notes, cursor = [], [], 0.0
+    for s in sylls:
+        if _rest(s):
+            if s["t1"] > cursor:
+                seq.append(("SP", s["t1"] - cursor))
+                cursor = s["t1"]
+            continue
+        if s["on_start"] > cursor + 1e-6:
+            seq.append(("SP", s["on_start"] - cursor))
+            cursor = s["on_start"]
+        coda = min(CODA * len(s["co"]), 0.35 * (s["end"] - s["t0"]))
+        for p in s["on"]:
+            seq.append((p, (s["t0"] - s["on_start"]) / len(s["on"])))
+        seq.append((s["v"], max(s["end"] - coda - s["t0"], 0.05)))
+        for p in s["co"]:
+            seq.append((p, coda / len(s["co"])))
+        cursor = s["end"]
+        start = s["t0"]
+        for pitch, length in s["notes"]:
+            notes.append((pitch, start, start + length))
+            start += length
+    seq.append(("SP", TAIL))
+    return seq, notes
+
+
+def frames(seq):
+    """Each phone's length in frames, rounded so the total never drifts from the seconds."""
+    total, previous, found = 0.0, 0, []
+    for _, seconds in seq:
+        total += seconds
+        now = round(total / FRAME)
+        found.append(now - previous)
+        previous = now
+    return found
+
+
+def pitch_curve(np, notes, count, transpose=0):
+    """The pitch in MIDI numbers for each frame: each note held, rests bridged, with a 35 ms glide between notes."""
+    curve = np.full(count, np.nan)
+    for pitch, start, end in notes:
+        if pitch is not None:
+            curve[round(start / FRAME) : round(end / FRAME)] = pitch + transpose
+    known = ~np.isnan(curve)
+    if not known.any():
+        raise RenderError("a phrase has no sung note")
+    index = np.arange(count)
+    curve = np.interp(index, index[known], curve[known])
+    window = np.hanning(7)
+    window /= window.sum()
+    return np.convolve(np.pad(curve, 3, mode="edge"), window, mode="valid")
+
+
+def token(phmap, phone, language):
+    """The bank's token for an ARPAbet phone: ``SP`` for a rest, ``<language>/<phone>`` where the bank prefixes its
+    tokens, else the phone itself; None when the bank has neither."""
+    if phone in ("sp", "SP"):
+        return "SP"
+    for name in (f"{language}/{phone}", phone):
+        if name in phmap:
+            return name
+    return None
+
+
+def read_yaml(yaml, path):
+    with open(path, encoding="utf-8") as handle:
+        return yaml.safe_load(handle) or {}
+
+
+def read_phonemes(path):
+    """A bank's phoneme table: a JSON object of token to id, or a text file of one token a line."""
+    if path.endswith(".json"):
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    with open(path, encoding="utf-8") as handle:
+        return {line.strip(): i for i, line in enumerate(handle) if line.strip()}
+
+
+def read_languages(folder, config):
+    if not config.get("languages"):
+        return {}
+    with open(os.path.join(folder, config["languages"]), encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def speaker_name(config, wanted):
+    """The bank's own spelling of a speaker named in any case, or RenderError naming the ones it has."""
+    names = config.get("speakers") or []
+    for name in names:
+        if name.lower() == wanted.lower():
+            return name
+    raise RenderError(f"the bank has no speaker {wanted!r}; it has {', '.join(names) or 'none'}")
+
+
+def vocoder_path(bank, config, vocoders):
+    """The vocoder the bank's config names, from the vocoders folder or the bank's own ``dsvocoder`` folder."""
+    name = str(config.get("vocoder", ""))
+    places = []
+    if vocoders and name:
+        places += [os.path.join(vocoders, f"{name}.onnx"), os.path.join(vocoders, name, f"{name}.onnx")]
+    own = os.path.join(bank, "dsvocoder")
+    if os.path.isdir(own):
+        places += sorted(os.path.join(own, f) for f in os.listdir(own) if f.endswith(".onnx"))
+    for place in places:
+        if os.path.isfile(place):
+            return place
+    raise RenderError(
+        f"the vocoder {name!r} the bank names is not installed: place {name}.onnx in the vocoders folder"
+        if name
+        else "the bank names no vocoder and has no dsvocoder folder"
+    )
+
+
+def session(ort, path):
+    options = ort.SessionOptions()
+    options.log_severity_level = 3
+    return ort.InferenceSession(path, options, providers=["CPUExecutionProvider"])
+
+
+def embedding(np, path, count):
+    if not os.path.isfile(path):
+        raise RenderError(f"the speaker embedding {path} is missing")
+    values = np.fromfile(path, dtype="<f4")
+    return np.tile(values[None, None, :], (1, count, 1)).astype(np.float32)
+
+
+def predict_variance(np, ort, yaml, bank, speaker, phones, durations, pitch, language):
+    """The variance curves the bank's variance model predicts (voicing, tension, ...), by input name, or nothing."""
+    folder = os.path.join(bank, "dsvariance")
+    path = os.path.join(folder, "dsconfig.yaml")
+    if not os.path.isfile(path):
+        return {}
+    config = read_yaml(yaml, path)
+    wanted = [name for name in VARIANCE if config.get(f"predict_{name}")]
+    if not wanted:
+        return {}
+    phmap = read_phonemes(os.path.join(folder, config["phonemes"]))
+    languages = read_languages(folder, config)
+    names = [token(phmap, p, language) or "SP" for p in phones]
+    count = int(durations.sum())
+    linguistic = session(ort, os.path.join(folder, config["linguistic"]))
+    feed = {"tokens": np.array([[phmap[n] for n in names]], dtype=np.int64), "ph_dur": durations[None, :]}
+    if "languages" in {i.name for i in linguistic.get_inputs()}:
+        feed["languages"] = np.array([[languages.get(n.split("/")[0], 0) if "/" in n else 0 for n in names]], dtype=np.int64)
+    encoded = linguistic.run(None, feed)[0]
+    model = session(ort, os.path.join(folder, config["variance"]))
+    inputs = {i.name for i in model.get_inputs()}
+    given = {
+        "encoder_out": encoded,
+        "ph_dur": durations[None, :],
+        "pitch": pitch.astype(np.float32)[None, :],
+        "retake": np.ones((1, count, len(wanted)), dtype=bool),
+        "spk_embed": embedding(np, os.path.join(folder, f"{speaker}.emb"), count),
+        "steps": np.array(20, dtype=np.int64),
+        **{name: np.zeros((1, count), dtype=np.float32) for name in wanted},
+    }
+    outputs = model.run(None, {k: v for k, v in given.items() if k in inputs})
+    found = {}
+    for meta, values in zip(model.get_outputs(), outputs):
+        for name in wanted:
+            if name in meta.name:
+                found[name] = values.astype(np.float32)
+    return found
+
+
+def sing_phrase(np, ort, yaml, bank, config, phmap, languages, speaker, vocoder, phrase, steps, transpose, missing):
+    """One phrase as float samples, starting ``LEAD`` seconds before its offset."""
+    seq, notes = timing(syllables(phrase))
+    durations = np.array(frames(seq), dtype=np.int64)
+    count = int(durations.sum())
+    curve = pitch_curve(np, notes, count, transpose)
+    f0 = (440.0 * 2 ** ((curve - 69) / 12)).astype(np.float32)
+    language = "en"
+    names = []
+    for phone, _ in seq:
+        name = token(phmap, phone, language)
+        if name is None:
+            missing.add(phone)
+            name = "SP"
+        names.append(name)
+    acoustic = session(ort, os.path.join(bank, config["acoustic"]))
+    inputs = {i.name: i for i in acoustic.get_inputs()}
+    feed = {
+        "tokens": np.array([[phmap[n] for n in names]], dtype=np.int64),
+        "durations": durations[None, :],
+        "f0": f0[None, :],
+        "languages": np.array([[languages.get(n.split("/")[0], 0) if "/" in n else 0 for n in names]], dtype=np.int64),
+        "spk_embed": embedding(np, os.path.join(bank, f"{speaker}.emb"), count),
+        "velocity": np.ones((1, count), dtype=np.float32),
+        "steps": np.array(steps, dtype=np.int64),
+        "speedup": np.array(max(1, 1000 // steps), dtype=np.int64),
+    }
+    for name in ("gender", *VARIANCE):
+        feed[name] = np.zeros((1, count), dtype=np.float32)
+    feed.update(predict_variance(np, ort, yaml, bank, speaker, [p for p, _ in seq], durations, curve, language))
+    if "depth" in inputs:
+        kind = np.float32 if "float" in inputs["depth"].type else np.int64
+        feed["depth"] = np.array(config.get("max_depth", 1.0), dtype=kind)
+    mel = acoustic.run(None, {k: v for k, v in feed.items() if k in inputs})[0]
+    voice = session(ort, vocoder)
+    return voice.run(None, {"mel": mel.astype(np.float32), "f0": f0[None, :]})[0][0]
+
+
+def write_wav(np, path, samples):
+    clipped = np.clip(samples, -1.0, 1.0)
+    pcm = (clipped * 32767.0).astype("<i2")
+    with wave.open(path, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(SAMPLE_RATE)
+        out.writeframes(pcm.tobytes())
+
+
+def render(arguments):
+    import numpy as np
+    import onnxruntime as ort
+    import yaml
+
+    bank = arguments.bank
+    config_path = os.path.join(bank, "dsconfig.yaml")
+    if not os.path.isfile(config_path):
+        raise RenderError(f"{bank} holds no dsconfig.yaml: point at the bank's folder as its maker ships it")
+    config = read_yaml(yaml, config_path)
+    if int(config.get("sample_rate", SAMPLE_RATE)) != SAMPLE_RATE or int(config.get("hop_size", HOP)) != HOP:
+        raise RenderError("only banks at 44100 Hz with a hop of 512 are supported")
+    phmap = read_phonemes(os.path.join(bank, config["phonemes"]))
+    languages = read_languages(bank, config)
+    speaker = speaker_name(config, arguments.speaker)
+    vocoder = vocoder_path(bank, config, arguments.vocoders)
+    with open(arguments.script, encoding="utf-8") as handle:
+        phrases = json.load(handle)
+    if not isinstance(phrases, list) or not phrases:
+        raise RenderError("the script holds no phrase")
+    missing, placed = set(), []
+    for phrase in phrases:
+        audio = sing_phrase(
+            np, ort, yaml, bank, config, phmap, languages, speaker, vocoder, phrase,
+            arguments.steps, arguments.transpose, missing,
+        )
+        start = round((float(phrase["offset"]) - LEAD) * SAMPLE_RATE)
+        if start < 0:
+            audio, start = audio[-start:], 0
+        placed.append((start, audio))
+    length = max(start + len(audio) for start, audio in placed)
+    song = np.zeros(length, dtype=np.float32)
+    for start, audio in placed:
+        song[start : start + len(audio)] += audio
+    write_wav(np, arguments.out, song)
+    print(json.dumps({"seconds": round(length / SAMPLE_RATE, 3), "phrases": len(phrases), "missing": sorted(missing)}))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Sing a DiffSinger script with an OpenUtau-format ONNX voicebank.")
+    parser.add_argument("--bank", required=True, help="the bank's folder, holding dsconfig.yaml")
+    parser.add_argument("--speaker", required=True, help="the speaker (the voice's mode), in any case")
+    parser.add_argument("--script", required=True, help="the .ds script")
+    parser.add_argument("--out", required=True, help="the WAV to write")
+    parser.add_argument("--vocoders", default="", help="a folder of vocoders, <name>.onnx or <name>/<name>.onnx")
+    parser.add_argument("--steps", type=int, default=20, help="diffusion steps")
+    parser.add_argument("--transpose", type=int, default=0, help="semitones to shift the sung pitch")
+    arguments = parser.parse_args(argv)
+    try:
+        render(arguments)
+    except RenderError as error:
+        print(f"onnx voicebank render: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -11,8 +11,9 @@ Uploads, webhook payloads, LLM output, and generated files are untrusted data.
 Some things the pipeline uses are chosen by you, not shipped here. They run, or
 are read, with your user's permissions, so install only ones you trust:
 
-- voicebanks for an album, and the DiffSinger checkout and interpreter that sing
-  with them (`EI_DIFFSINGER_HOME`, `EI_DIFFSINGER_PYTHON`);
+- voicebanks and vocoders for an album, and the DiffSinger checkout or the
+  ONNX interpreter that sing with them (`EI_VOICEBANKS`, `EI_VOCODERS`,
+  `EI_SINGER_PYTHON`, `EI_DIFFSINGER_HOME`, `EI_DIFFSINGER_PYTHON`);
 - extra genre profile and voice catalog folders (`EI_GENRE_PROFILES`,
   `EI_VOICE_CATALOGS`);
 - the vocal polish and vocal checks programs (`EI_VOCAL_POLISH`, `EI_VOCAL_QC`).

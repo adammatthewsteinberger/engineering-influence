@@ -94,6 +94,8 @@ def test_the_wheel_ships_the_typing_marker_the_assets_and_their_licenses(dist: P
         assert genres + needed + ".toml" in names, needed
     assert "engineering_influence/infrastructure/voice_bank/catalog.toml" in names
     assert "engineering_influence/infrastructure/voice_bank/corpora.toml" in names
+    singing = "engineering_influence/infrastructure/singing/assets/"
+    assert singing + "onnx_voicebank_render.py.txt" in names
     templates = "engineering_influence/infrastructure/prompt_library/templates/"
     assert templates + "context_pack.toml" in names
     assert templates + "skill_guidance.toml" in names
