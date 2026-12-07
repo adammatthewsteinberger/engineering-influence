@@ -15,8 +15,8 @@ def issue(*, blocking: bool = False) -> QualityIssue:
     return QualityIssue(stage="draft", code="thin-chapter", detail="400 words", blocking=blocking)
 
 
-def test_the_book_kinds_are_nonfiction_novel_and_screenplay() -> None:
-    assert [kind.value for kind in BookKind] == ["nonfiction", "novel", "screenplay"]
+def test_the_book_kinds_are_nonfiction_novel_screenplay_and_album() -> None:
+    assert [kind.value for kind in BookKind] == ["nonfiction", "novel", "screenplay", "album"]
     assert BookKind("novel") is BookKind.NOVEL
 
 

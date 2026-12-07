@@ -20,6 +20,7 @@ from engineering_influence.models.source_entry import SourceEntry
 from engineering_influence.models.stage_plan import StagePlan
 from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
 from engineering_influence.services.advance_run import AdvanceRun
+from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.audiobook_outline_stage_executor import (
     AudiobookOutlineStageExecutor,
 )
@@ -132,6 +133,7 @@ class CreateRun(CreateRunInterface):
         revision_date: str | None = None,
         servers: tuple[str, ...] | None = None,
         audiobook: bool = True,
+        release: bool = True,
     ) -> BookRun:
         """Save a new pending run for the brief and queue its first stage; return the run. A previous shooting script
         lock, when given, is kept as the run's previous lock, so the run's scene numbers carry over from it."""
@@ -147,9 +149,17 @@ class CreateRun(CreateRunInterface):
                 message="an audiobook run narrates a finished nonfiction manuscript or novel",
                 http_status=422,
             )
+        if not release and (brief.kind is not BookKind.ALBUM or mode == "audiobook"):
+            raise ApplicationError(
+                code="RUN_KIND_UNSUPPORTED",
+                message="--no-release applies to an album: it stops the run after the sheet music",
+                http_status=422,
+            )
         plan = (
             self.AUDIOBOOK_PLANS[brief.kind] if mode == "audiobook" else self._plans.get(brief.kind)
         )
+        if plan is not None and not release:
+            plan = self._stop_at(plan, AlbumRecipes.ENGRAVE_STAGE)
         if plan is not None and mode == "book" and not audiobook:
             plan = self._without_audiobook(plan)
         if plan is not None and stop_after is not None:
@@ -158,6 +168,12 @@ class CreateRun(CreateRunInterface):
             raise ApplicationError(
                 code="RUN_KIND_UNSUPPORTED",
                 message=f"this build cannot start a {brief.kind.value} book",
+                http_status=422,
+            )
+        if brief.kind is BookKind.ALBUM and sources:
+            raise ApplicationError(
+                code="RUN_KIND_UNSUPPORTED",
+                message="an album run takes no source folder: the idea is the brief",
                 http_status=422,
             )
         if brief.kind is BookKind.SCREENPLAY and not sources:

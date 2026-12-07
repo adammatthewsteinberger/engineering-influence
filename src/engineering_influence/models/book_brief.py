@@ -6,6 +6,7 @@ from typing import ClassVar
 
 from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.interfaces.book_brief_interface import BookBriefInterface
+from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.run_input import RunInput
 from engineering_influence.models.typesetting.trim_size import TrimSize
 
@@ -18,6 +19,7 @@ class BookBrief(BookBriefInterface):
     micro-dollars, the same unit as ``Budget``. ``inputs`` are blocks of text the person gave the run (notes, an
     excerpt, reference material): at most ``MAX_INPUTS``, each name once, ``MAX_INPUT_CHARS`` characters in all.
     They are untrusted data, and a brief with none is exactly what it was before they existed.
+    ``album`` is the genre, song count and other settings of an album, and is set for an album and only for one.
     ``violence`` and ``heat`` are how far a novel may go, each one of an ordered list (the lists are
     ``VIOLENCE_LEVELS`` and ``HEAT_LEVELS``, mildest first); they are unset by default and only a novel may set them.
     """
@@ -38,6 +40,7 @@ class BookBrief(BookBriefInterface):
     inputs: tuple[RunInput, ...] = ()
     violence: str | None = None
     heat: str | None = None
+    album: AlbumSpec | None = None
 
     def __post_init__(self) -> None:
         """Validate the brief's idea, kind and spending cap when it is built."""
@@ -56,6 +59,18 @@ class BookBrief(BookBriefInterface):
                 raise ValueError("optional brief text cannot be blank")
         self._check_inputs()
         self._check_levels()
+        self._check_album()
+
+    def _check_album(self) -> None:
+        if self.kind is not BookKind.ALBUM:
+            if self.album is not None:
+                raise ValueError("album settings apply to an album")
+            return
+        if self.album is None:
+            raise ValueError("an album brief needs its album settings: at least a genre")
+        for label, value in (("target words", self.target_words), ("trim size", self.trim_size)):
+            if value is not None:
+                raise ValueError(f"an album has no {label}")
 
     def _check_levels(self) -> None:
         for label, level, levels in (

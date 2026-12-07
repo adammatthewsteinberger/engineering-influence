@@ -126,6 +126,7 @@ class LocalBookRuntime(LocalBookCreatorInterface):
         revision: int = 1,
         revision_date: str | None = None,
         audiobook: bool = True,
+        release: bool = True,
     ) -> BookRun:
         """Run the brief's plan, with its source files, until the run finishes or stops."""
         return self._book.start(
@@ -141,6 +142,7 @@ class LocalBookRuntime(LocalBookCreatorInterface):
             revision=revision,
             revision_date=revision_date,
             audiobook=audiobook,
+            release=release,
         )
 
     def audiobook_status(self) -> str:

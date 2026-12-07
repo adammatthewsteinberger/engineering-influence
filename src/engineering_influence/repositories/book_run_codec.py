@@ -9,6 +9,7 @@ from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.book_run import BookRun
 from engineering_influence.models.budget import Budget
+from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.quality_issue import QualityIssue
 from engineering_influence.models.run_input import RunInput
 from engineering_influence.models.run_status import RunStatus
@@ -38,6 +39,7 @@ class BookRunCodec(BookRunCodecInterface):
                     **brief,
                     "kind": BookKind(brief["kind"]),
                     "inputs": tuple(RunInput(**item) for item in brief.get("inputs", ())),
+                    "album": None if brief.get("album") is None else AlbumSpec(**brief["album"]),
                 }
             ),
             plan=StagePlan(kind=BookKind(plan["kind"]), stages=tuple(plan["stages"])),
