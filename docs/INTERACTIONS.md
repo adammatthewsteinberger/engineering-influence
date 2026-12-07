@@ -183,6 +183,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `MODEL_UNPRICED` | 503 |
 | `NARRATION_FAILED` | 502 |
 | `NARRATOR_UNAVAILABLE` | 503 |
+| `NO_ELIGIBLE_VOICE` | 422 |
 | `OUTLINE_CHAPTER_COUNT` | 422 |
 | `OUTLINE_INVALID` | 422 |
 | `OUTSTANDING_BUDGET_EXCEEDED` | 422 |
@@ -319,6 +320,8 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `VIDEO_GENERATION_FAILED` | 502 |
 | `VIDEO_PROVIDER_UNAVAILABLE` | 503 |
 | `VIDEO_REJECTED` | 502 |
+| `VOICEBANK_INVALID` | 400 |
+| `VOICEBANK_LICENSE_UNVERIFIED` | 422 |
 | `WEBHOOK_TARGET_REJECTED` | 400 |
 
 ## REST API
