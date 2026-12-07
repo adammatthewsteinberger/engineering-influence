@@ -108,8 +108,25 @@ never imported). Install it (`brew install ffmpeg`, `apt install ffmpeg`), insta
 set `EI_FFMPEG` to its path. It must be version 4.4 or newer: the mix turns off `amix`'s normalising, which older builds cannot.
 Without it a run that asks for the release is refused up front (`MASTERING_NOT_CONFIGURED`).
 
-The vocals are sung by [DiffSinger](https://github.com/openvpi/DiffSinger) (Apache-2.0), run from a checkout of its own
-and a Python environment of its own, and never imported. Set `EI_DIFFSINGER_HOME` to the checkout and
+**Every bank in the catalog ships as ONNX models for OpenUtau, which DiffSinger's `infer.py` cannot load, so sing them
+with `EI_SINGER=onnx`.** That singer runs a renderer the package ships (`onnx_voicebank_render.py.txt`) with a Python
+environment of your own that has `onnxruntime`, `numpy` and `pyyaml` installed; it is never imported. Set:
+
+- `EI_SINGER=onnx`;
+- `EI_SINGER_PYTHON` to that environment's interpreter (unset, the first `python3` on `PATH` is used);
+- `EI_VOICEBANKS` to a folder that holds each bank as its maker ships it, in a folder named by the bank's id
+  (`<folder>/lem_ds25/dsconfig.yaml`);
+- `EI_VOCODERS` to a folder of the vocoders a bank names but does not bundle, as `<name>.onnx` or `<name>/<name>.onnx`
+  (Lem DS 2.5 names the OpenVPI PC-NSF-HiFiGAN 2025.02). A bank that bundles its vocoder in `dsvocoder/` needs none.
+
+A voice's mode is the bank's speaker (`lem_ds25:civet` sings as Civet). Only banks at 44100 Hz with a hop of 512 are
+supported. Up front, a run that asks for the release checks that the banks folder, the renderer and a Python are there;
+a song's bank is checked when the `sing` stage reaches it, and a phone the bank has no token for is sung as a rest and
+listed in the log. On Lem DS 2.5 (Civet) the renderer sang the golden *Amazing Grace* script with 9 of 9 notes within 50
+cents and every word heard back by Whisper.
+
+`EI_SINGER=diffsinger`, the default, sings with [DiffSinger](https://github.com/openvpi/DiffSinger) (Apache-2.0) instead,
+run from a checkout of its own and a Python environment of its own, and never imported. Set `EI_DIFFSINGER_HOME` to the checkout and
 `EI_DIFFSINGER_PYTHON` to the environment's interpreter (unset, the first `python3` on `PATH` is used). A voicebank is
 installed by placing its acoustic experiment at `<checkout>/checkpoints/<bank id>` and its variance experiment (the model
 that predicts how long each phone lasts and how the pitch moves) at `<checkout>/checkpoints/<bank id>_variance`; that

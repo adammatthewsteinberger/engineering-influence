@@ -848,3 +848,31 @@ def test_the_genre_profiles_and_voice_bank_come_from_the_package_then_the_named_
 def test_with_no_variables_the_shipped_catalogs_are_read() -> None:
     rt = runtime({})
     assert "pop" in rt.genres().names() and rt.voice_bank().attestations() == ()
+
+
+def test_the_singer_is_diffsinger_unless_ei_singer_asks_for_the_onnx_banks(tmp_path: Path) -> None:
+    from engineering_influence.infrastructure.singing.diffsinger_singer import DiffSingerSinger
+    from engineering_influence.infrastructure.singing.onnx_voicebank_singer import (
+        OnnxVoicebankSinger,
+    )
+
+    assert isinstance(runtime({}).singer(), DiffSingerSinger)
+    assert isinstance(runtime({"EI_SINGER": " DiffSinger "}).singer(), DiffSingerSinger)
+    python = tmp_path / "python"
+    python.write_text("")
+    onnx = runtime(
+        {
+            "EI_SINGER": "onnx",
+            "EI_SINGER_PYTHON": str(python),
+            "EI_VOICEBANKS": str(tmp_path),
+            "EI_VOCODERS": " ",
+        }
+    ).singer()
+    assert isinstance(onnx, OnnxVoicebankSinger) and onnx.locate() == str(python)
+
+
+def test_an_unknown_singer_is_refused_naming_the_ones_there_are() -> None:
+    with pytest.raises(ApplicationError) as error:
+        runtime({"EI_SINGER": "vocaloid"}).singer()
+    assert error.value.code == "SINGER_NOT_FOUND"
+    assert "'vocaloid'" in error.value.message and "onnx" in error.value.message

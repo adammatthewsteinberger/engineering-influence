@@ -36,3 +36,8 @@ What shipped differs from the decision above. Current behaviour is in [ALBUMS.md
 - **Checkpoints are recorded, not checked.** The catalog refuses a checkpoint listed without a sha256, but the singer does
   not compare the files against those hashes, and no shipped bank lists a checkpoint.
 - **Engine commits are not pinned.** DiffSinger runs from whatever checkout `EI_DIFFSINGER_HOME` names.
+- **The catalog's banks are ONNX, so a second singer ships.** All four free banks ship as ONNX models for OpenUtau, which
+  `infer.py` cannot load. `EI_SINGER=onnx` sings them with a renderer the package ships and runs with an interpreter
+  the user names (`EI_SINGER_PYTHON`, which needs onnxruntime), as Spike A did. It predicts the pitch curve's variance
+  (energy, breathiness, voicing, tension) from the bank's own variance model but times the phones itself: onsets before
+  the note, codas at the end of the syllable. DiffSinger stays the default.
