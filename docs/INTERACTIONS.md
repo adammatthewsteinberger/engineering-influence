@@ -222,6 +222,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `SCHEMA_OUT_OF_DATE` | 503 |
 | `SCORE_INVALID` | 422 |
 | `SCORE_LYRIC_MISMATCH` | 422 |
+| `SCORE_UNWRITABLE` | 422 |
 | `SCREENPLAY_ANCHORS_INVALID` | 422 |
 | `SCREENPLAY_ASSEMBLE_SCRIPT_INVALID` | 422 |
 | `SCREENPLAY_AUDIT_INVALID` | 422 |
