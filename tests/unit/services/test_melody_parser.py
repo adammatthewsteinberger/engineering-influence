@@ -83,3 +83,13 @@ def test_notes_that_touch_in_beats_touch_in_ticks(step: float) -> None:
         reply(*({"pitch": "C4", "start": n * step, "beats": step, "syllable": n} for n in range(3)))
     )
     assert [a.end_tick for a in notes[:-1]] == [b.start_tick for b in notes[1:]]
+
+
+def test_pitches_may_use_flat_and_sharp_signs() -> None:
+    notes = parser.parse(
+        reply(
+            {"pitch": "B♭3", "start": 0, "beats": 1, "syllable": 0},
+            {"pitch": "F♯4", "start": 1, "beats": 1, "syllable": 1},
+        )
+    )
+    assert [n.pitch.midi for n in notes] == [58, 66]

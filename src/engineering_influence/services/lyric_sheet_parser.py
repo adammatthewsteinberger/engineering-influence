@@ -71,7 +71,12 @@ class LyricSheetParser(LyricSheetParserInterface):
             raise self._refuse("a line is text")
         words: list[LyricWord] = []
         spaced = re.sub(
-            "[\u2014\u2013\u2026_]|\\.{2,}", " ", text.replace("\u2019", "'").replace("\u2018", "'")
+            "[\u2014\u2013\u2026_]|\\.{2,}",
+            " ",
+            text.replace("\u2019", "'")
+            .replace("\u2018", "'")
+            .replace("\u2010", "-")
+            .replace("\u2011", "-"),
         )
         for token in spaced.split():
             word = self.EDGE.sub("", token)

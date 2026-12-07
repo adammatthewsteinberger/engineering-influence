@@ -147,3 +147,38 @@ def test_a_key_may_use_flat_and_sharp_signs_and_lowercase() -> None:
         ("e♭ Major", "Eb"),
     ):
         assert PARSER.parse(tracklist(1, key=spelling)).songs[0].key.tonic == tonic
+
+
+@pytest.mark.parametrize(
+    ("spelling", "tonic", "mode"),
+    [
+        ("B flat minor", "Bb", "minor"),
+        ("F sharp Major", "F#", "major"),
+        ("e Flat major", "Eb", "major"),
+        ("D♭ minor", "C#", "minor"),
+        ("Gb minor", "F#", "minor"),
+        ("Cb minor", "B", "minor"),
+        ("A# major", "Bb", "major"),
+        ("G# major", "Ab", "major"),
+        ("D# major", "Eb", "major"),
+        ("E# minor", "F", "minor"),
+        ("Fb major", "E", "major"),
+        ("B# major", "C", "major"),
+        ("Ab minor", "Ab", "minor"),
+        ("C# major", "C#", "major"),
+    ],
+)
+def test_a_key_written_in_words_or_with_no_signature_of_its_own_is_respelled(
+    spelling: str, tonic: str, mode: str
+) -> None:
+    key = PARSER.parse(tracklist(1, key=spelling)).songs[0].key
+    assert (key.tonic, key.mode) == (tonic, mode)
+
+
+@pytest.mark.parametrize(
+    ("spelling", "message"),
+    [("B flat flat minor", "song 1: not a key: 'Bbb'"), ("B flat minor key", "tonic and a mode")],
+)
+def test_a_key_that_is_still_not_a_key_is_refused(spelling: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        PARSER.parse(tracklist(1, key=spelling))

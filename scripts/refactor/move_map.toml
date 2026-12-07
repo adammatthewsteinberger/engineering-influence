@@ -15447,6 +15447,30 @@ interface_style = "abc"
 decision = "curated"
 
 [[class]]
+old = "engineering_influence.services.lyric_syllabifier"
+name = "LyricSyllabifier"
+new = "engineering_influence.services.lyric_syllabifier"
+new_name = "LyricSyllabifier"
+layer = "services"
+kind = "plain"
+interface = "LyricSyllabifierInterface"
+interface_module = "engineering_influence.services.interfaces.lyric_syllabifier_interface"
+interface_style = "abc"
+decision = "curated"
+
+[[class]]
+old = "engineering_influence.services.interfaces.lyric_syllabifier_interface"
+name = "LyricSyllabifierInterface"
+new = "engineering_influence.services.interfaces.lyric_syllabifier_interface"
+new_name = "LyricSyllabifierInterface"
+layer = "services"
+kind = "interface"
+interface = ""
+interface_module = ""
+interface_style = "self"
+decision = "curated"
+
+[[class]]
 old = "engineering_influence.services.interfaces.lyric_checker_interface"
 name = "LyricCheckerInterface"
 new = "engineering_influence.services.interfaces.lyric_checker_interface"

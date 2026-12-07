@@ -43,7 +43,7 @@ class MelodyParser(MelodyParserInterface):
             length = self._beats(item.get("beats"), "beats")
             first = round(start * Duration.PPQ)
             return Note(
-                Pitch.parse(item.get("pitch")),  # type: ignore[arg-type]
+                Pitch.parse(self._spelled(item.get("pitch"))),  # type: ignore[arg-type]
                 first,
                 # round the end, not the length, so notes that touch in beats touch in ticks
                 Duration(round((start + length) * Duration.PPQ) - first),
@@ -57,6 +57,11 @@ class MelodyParser(MelodyParserInterface):
         if isinstance(beats, int | float) and not isinstance(beats, bool):
             return float(beats)
         raise ValueError(f"{name} is a number of beats")
+
+    @staticmethod
+    def _spelled(pitch: object) -> object:
+        """A pitch name with flat and sharp signs as b and #; anything else as given, for the reader to refuse."""
+        return pitch.replace("♭", "b").replace("♯", "#") if isinstance(pitch, str) else pitch
 
     @staticmethod
     def _refuse(reason: str) -> ApplicationError:

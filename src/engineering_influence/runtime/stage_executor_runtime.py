@@ -257,6 +257,7 @@ from engineering_influence.services.lock_tool_grants import LockToolGrants
 from engineering_influence.services.lyric_checker import LyricChecker
 from engineering_influence.services.lyric_sheet_json import LyricSheetJson
 from engineering_influence.services.lyric_sheet_parser import LyricSheetParser
+from engineering_influence.services.lyric_syllabifier import LyricSyllabifier
 from engineering_influence.services.manuscript_project import ManuscriptProject
 from engineering_influence.services.mastering_gate import MasteringGate
 from engineering_influence.services.mcp_client_factory import McpClientFactory
@@ -696,6 +697,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             parser,
             ModelSongLyricsDrafter(prompts, loop, guidance, tools),
             sheets,
+            LyricSyllabifier(SyllableStress(pronunciations)),
             AlbumLyricsCheck(
                 LyricChecker(
                     SyllableStress(pronunciations),

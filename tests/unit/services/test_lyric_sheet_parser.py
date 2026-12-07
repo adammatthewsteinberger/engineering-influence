@@ -129,3 +129,27 @@ def test_a_section_of_only_blank_lines_is_refused() -> None:
 @pytest.mark.parametrize("line", ["run & hide", "run - hide", "run ' hide"])
 def test_a_token_that_is_only_punctuation_is_dropped(line: str) -> None:
     assert words(line) == ["run", "hide"]
+
+
+@pytest.mark.parametrize("hyphen", ["‐", "‑"])
+def test_a_typographic_hyphen_marks_a_syllable_break_as_a_plain_one_does(hyphen: str) -> None:
+    result = parser.parse(
+        sheet(sections=[{"label": "verse", "lines": [f"night{hyphen}fall wa{hyphen}ter"]}])
+    )
+    assert [w.parts for w in result.sections[0].lines[0].words] == [
+        ("night", "fall"),
+        ("wa", "ter"),
+    ]
+
+
+def test_sections_written_as_one_object_with_repeated_keys_are_read_in_order() -> None:
+    text = (
+        '{"title": "T", "sections": [{"label": "verse", "lines": ["one"],'
+        ' "label": "chorus", "lines": ["two"], "label": "verse", "lines": ["three"]}]}'
+    )
+    result = parser.parse(text)
+    assert [(s.label, s.lines[0].words[0].text) for s in result.sections] == [
+        (SectionLabel.VERSE, "one"),
+        (SectionLabel.CHORUS, "two"),
+        (SectionLabel.VERSE, "three"),
+    ]

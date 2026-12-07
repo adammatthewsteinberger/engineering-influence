@@ -1,0 +1,114 @@
+"""LyricSyllabifier: a word the dictionary knows is split into a syllable count the dictionary gives it, so the melody
+gets one note for each: a word left whole, or split into a count no pronunciation has, takes the nearest count the
+dictionary gives; a word whose split the dictionary allows and a word it does not know are left as written."""
+
+import pytest
+
+from engineering_influence.interfaces.pronunciations_interface import PronunciationsInterface
+from engineering_influence.models.music.lyric_line import LyricLine
+from engineering_influence.models.music.lyric_section import LyricSection
+from engineering_influence.models.music.lyric_sheet import LyricSheet
+from engineering_influence.models.music.lyric_word import LyricWord
+from engineering_influence.models.music.section_label import SectionLabel
+from engineering_influence.services.lyric_syllabifier import LyricSyllabifier
+from engineering_influence.services.syllable_stress import SyllableStress
+
+
+@pytest.fixture
+def splitter(real_pronunciations: PronunciationsInterface) -> LyricSyllabifier:
+    return LyricSyllabifier(SyllableStress(real_pronunciations))
+
+
+def sheet(*lines: str) -> LyricSheet:
+    return LyricSheet(
+        "Walls and Leaks",
+        (
+            LyricSection(
+                SectionLabel.VERSE,
+                tuple(
+                    LyricLine(tuple(LyricWord(tuple(w.split("-"))) for w in line.split()))
+                    for line in lines
+                ),
+            ),
+        ),
+    )
+
+
+def written(result: LyricSheet) -> list[str]:
+    return [
+        " ".join("-".join(w.parts) for w in line.words)
+        for section in result.sections
+        for line in section.lines
+    ]
+
+
+@pytest.mark.parametrize(
+    ("word", "count", "parts"),
+    [
+        ("ticking", 2, ("tick", "ing")),
+        ("numbers", 2, ("num", "bers")),
+        ("pressure", 2, ("pres", "sure")),
+        ("water", 2, ("wa", "ter")),
+        ("Silence", 2, ("Si", "lence")),
+        ("being", 2, ("be", "ing")),
+        ("idea", 3, ("i", "de", "a")),
+        ("singing", 2, ("sing", "ing")),
+        ("father", 2, ("fa", "ther")),
+        ("Oxygen", 3, ("O", "xy", "gen")),
+        ("rhythm", 2, ("rhy", "thm")),
+        ("couldn't", 2, ("could", "n't")),
+        ("didn't", 2, ("did", "n't")),
+        ("wouldn't", 3, ("wo", "uld", "n't")),
+    ],
+)
+def test_a_word_is_spelled_as_that_many_syllables(
+    splitter: LyricSyllabifier, word: str, count: int, parts: tuple[str, ...]
+) -> None:
+    assert splitter.spell(word, count) == parts
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["a", "strengths", "queueing", "aeiou", "brrr", "Arcadia", "Planitia", "beautiful", "hmm"],
+)
+@pytest.mark.parametrize("count", [2, 3, 4, 5])
+def test_spelling_always_gives_the_count_and_keeps_every_letter(
+    splitter: LyricSyllabifier, word: str, count: int
+) -> None:
+    parts = splitter.spell(word, count)
+    assert "".join(parts) == word
+    if len(word) >= count:
+        assert len(parts) == count and all(parts)
+    else:
+        assert parts == (word,)
+
+
+def test_whole_words_are_split_and_the_rest_left_as_written(splitter: LyricSyllabifier) -> None:
+    result = splitter.split(
+        sheet(
+            "the ticking numbers drop",
+            "wa-ter on the pressure",
+            "fire and vibey stay",
+            "O-pen-ning every door",
+        )
+    )
+    assert written(result) == [
+        "the tick-ing num-bers drop",
+        "wa-ter on the pres-sure",
+        "fire and vibey stay",
+        "O-pen-ning e-very door",
+    ]
+    assert result.title == "Walls and Leaks"
+    assert result.sections[0].label is SectionLabel.VERSE
+
+
+def test_a_word_split_into_a_count_the_dictionary_does_not_give_is_split_again(
+    splitter: LyricSyllabifier,
+) -> None:
+    result = splitter.split(sheet("we can't ar-ri-ve with-ou-t them", "fi-r-e and wa-t-e-r"))
+    assert written(result) == ["we can't ar-rive wi-thout them", "fi-re and wa-ter"]
+
+
+def test_a_sheet_with_nothing_to_split_comes_back_unchanged(splitter: LyricSyllabifier) -> None:
+    original = sheet("rain falls on me", "wa-ter in the dark")
+    assert splitter.split(original) == original

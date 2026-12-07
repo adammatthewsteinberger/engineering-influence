@@ -78,7 +78,19 @@ written into the band file.
 
 **Code checks what a model writes, so a model never judges its own work.** Each song's words, chords and tune are read
 back and checked: the syllables against a dictionary, the stress against the beat, the notes against the range of the cast
-voice, the length against the plan. A song that fails is drafted once more with the problems quoted; if it fails again the
+voice, the length against the plan. Before the words are checked, a word the model left whole (`ticking`, where the
+prompt asks for `tick-ing`) or split into a count the dictionary does not give (`ar-ri-ve`) is split again into the nearest
+count one of its pronunciations has, the smaller on a tie, because a word's syllables are its notes. A word whose split the
+dictionary allows (`fire` whole or `fi-re`) and a word the dictionary does not know are left as written. A song's key
+may be written with a sign or a word (`B♭ minor`, `B flat minor`), and a key with no signature of its own (`Db minor`,
+which would need eight flats) is read as the key with the same notes that has one (`C# minor`). Chords and notes may use
+the signs too (`B♭m`, `F♯4`), and a chord's root may be lowercase. A chord's quality may be any common lead-sheet
+spelling (`Bbmin`, `C-7`, `CM7`, `CΔ`, `C°`, `Cø`, `C+`, `Csus`), read as the symbol it means, and a quality written as
+its own item in a bar (`["Bb", "m"]`) joins the chord before it. When a model writes a list's objects as one object with
+its keys repeated (`[{"label": "verse", "lines": [..], "label": "chorus", "lines": [..]}]`), which JSON would read as only
+the last section, the object is split into the sections it runs together, in order. A typographic hyphen (`‐`, `‑`) marks
+a syllable break as `-` does. Only the count comes from the dictionary;
+where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted once more with the problems quoted; if it fails again the
 run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 
 ## Skills
