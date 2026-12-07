@@ -93,3 +93,60 @@ def test_chords_may_use_flat_and_sharp_signs_and_a_lowercase_root() -> None:
         reply({"label": "verse", "bars": [["B♭m", "E♭"], ["F♯m7", "cm"], ["d♭/A♭"]]}), FOUR_FOUR
     )
     assert [c.chord.text for c in harmony.chords] == ["Bbm", "Eb", "F#m7", "Cm", "Db/Ab"]
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        ("Bbmin", "Bbm"),
+        ("Bbminor", "Bbm"),
+        ("Bb-", "Bbm"),
+        ("Cmi7", "Cm7"),
+        ("Cmin7", "Cm7"),
+        ("C-7", "Cm7"),
+        ("Cmaj", "C"),
+        ("Cmajor", "C"),
+        ("CM7", "Cmaj7"),
+        ("CΔ", "Cmaj7"),
+        ("CΔ7", "Cmaj7"),
+        ("Cma7", "Cmaj7"),
+        ("Cmin6", "Cm6"),
+        ("Cmin9", "Cm9"),
+        ("C°", "Cdim"),
+        ("Co", "Cdim"),
+        ("C°7", "Cdim7"),
+        ("Cø", "Cm7b5"),
+        ("Cø7", "Cm7b5"),
+        ("Cmin7b5", "Cm7b5"),
+        ("Cm7♭5", "Cm7b5"),
+        ("C+", "Caug"),
+        ("Csus", "Csus4"),
+        ("Cdom7", "C7"),
+        ("Cmin/G", "Cm/G"),
+        ("Bbm", "Bbm"),
+    ],
+)
+def test_common_chord_spellings_are_read_as_the_symbols_they_mean(written: str, read: str) -> None:
+    harmony = parser.parse(reply({"label": "verse", "bars": [[written]]}), FOUR_FOUR)
+    assert harmony.chords[0].chord.text == read
+
+
+def test_a_quality_with_no_meaning_is_still_refused() -> None:
+    assert "not a chord" in refused(reply({"label": "verse", "bars": [["Cblue"]]}))
+
+
+def test_a_quality_written_as_its_own_item_joins_the_chord_before_it() -> None:
+    harmony = parser.parse(
+        reply({"label": "verse", "bars": [["Bb", "m"], ["Eb", "m", "G", "7"], ["F", "maj7"]]}),
+        FOUR_FOUR,
+    )
+    assert [(c.chord.text, c.start_tick, c.duration.ticks) for c in harmony.chords] == [
+        ("Bbm", 0, 1920),
+        ("Ebm", 1920, 960),
+        ("G7", 2880, 960),
+        ("Fmaj7", 3840, 1920),
+    ]
+
+
+def test_a_bar_that_starts_with_a_quality_is_still_refused() -> None:
+    assert "not a chord" in refused(reply({"label": "verse", "bars": [["m", "C"]]}))

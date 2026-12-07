@@ -84,7 +84,9 @@ count one of its pronunciations has, the smaller on a tie, because a word's syll
 dictionary allows (`fire` whole or `fi-re`) and a word the dictionary does not know are left as written. A song's key
 may be written with a sign or a word (`B♭ minor`, `B flat minor`), and a key with no signature of its own (`Db minor`,
 which would need eight flats) is read as the key with the same notes that has one (`C# minor`). Chords and notes may use
-the signs too (`B♭m`, `F♯4`), and a chord's root may be lowercase. Only the count comes from the dictionary;
+the signs too (`B♭m`, `F♯4`), and a chord's root may be lowercase. A chord's quality may be any common lead-sheet
+spelling (`Bbmin`, `C-7`, `CM7`, `CΔ`, `C°`, `Cø`, `C+`, `Csus`), read as the symbol it means, and a quality written as
+its own item in a bar (`["Bb", "m"]`) joins the chord before it. Only the count comes from the dictionary;
 where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted once more with the problems quoted; if it fails again the
 run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 

@@ -1,6 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Reads the chords a model wrote for a song."""
 
+from typing import ClassVar
+
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.models.music.chord_span import ChordSpan
 from engineering_influence.models.music.chord_symbol import ChordSymbol
@@ -24,6 +26,18 @@ class HarmonyParser(HarmonyParserInterface):
 
     A bar is a list of chord symbols that share it equally (a bare symbol is a whole bar). A bar the chords cannot
     share evenly, or a symbol the lead sheet does not use, is refused."""
+
+    # Lead-sheet spellings of the qualities ChordSymbol knows; case matters (M7 is major, m7 is minor).
+    QUALITY_SPELLINGS: ClassVar[dict[str, str]] = {
+        "min": "m", "minor": "m", "mi": "m", "-": "m",
+        "min7": "m7", "mi7": "m7", "-7": "m7",
+        "maj": "", "major": "", "M": "",
+        "M7": "maj7", "ma7": "maj7", "Δ": "maj7", "Δ7": "maj7",
+        "min6": "m6", "min9": "m9", "M9": "maj9", "Δ9": "maj9",
+        "°": "dim", "o": "dim", "°7": "dim7", "o7": "dim7",
+        "ø": "m7b5", "ø7": "m7b5", "min7b5": "m7b5", "-7b5": "m7b5",
+        "+": "aug", "sus": "sus4", "dom7": "7",
+    }  # fmt: skip
 
     def __init__(
         self, reader: JsonObjectReaderInterface, labels: SectionLabelReaderInterface
@@ -68,6 +82,7 @@ class HarmonyParser(HarmonyParserInterface):
             or any(not isinstance(name, str) for name in names)
         ):
             raise self._refuse(f"a bar in the {label} section is a chord or a list of chords")
+        names = self._joined(names)
         if time.ticks_per_bar % len(names):
             raise self._refuse(
                 f"{len(names)} chords cannot share a bar of {time.numerator}/{time.denominator} evenly"
@@ -83,10 +98,28 @@ class HarmonyParser(HarmonyParserInterface):
         return spans
 
     @staticmethod
-    def _spelled(name: str) -> str:
-        """The chord with flat and sharp signs as b and #, and its root and bass capitalised (``d♭/a♭`` is ``Db/Ab``)."""
+    def _joined(names: list[str]) -> list[str]:
+        """The bar's chords, with an item that starts with no note letter (``m`` after ``Bb``) joined to the chord before."""
+        joined: list[str] = []
+        for name in names:
+            first = name.strip()[:1]
+            if joined and first and first.upper() not in "ABCDEFG":
+                joined[-1] += name.strip()
+            else:
+                joined.append(name)
+        return joined
+
+    @classmethod
+    def _spelled(cls, name: str) -> str:
+        """The chord with flat and sharp signs as b and #, its root and bass capitalised (``d♭/a♭`` is ``Db/Ab``), and a
+        common spelling of its quality read as the one it means (``Bbmin`` is ``Bbm``, ``CΔ7`` is ``Cmaj7``)."""
         head, slash, bass = name.strip().replace("♭", "b").replace("♯", "#").partition("/")
-        return head[:1].upper() + head[1:] + slash + bass[:1].upper() + bass[1:]
+        head = head[:1].upper() + head[1:]
+        root = head[: 2 if head[1:2] in ("#", "b") else 1]
+        quality = head[len(root) :]
+        return (
+            root + cls.QUALITY_SPELLINGS.get(quality, quality) + slash + bass[:1].upper() + bass[1:]
+        )
 
     @staticmethod
     def _refuse(reason: str) -> ApplicationError:
