@@ -59,3 +59,17 @@ def test_a_grouping_limit_that_is_not_a_number_is_a_mistake_in_the_setting() -> 
     with pytest.raises(ApplicationError) as error:
         runtime({"EI_AUDIOBOOK_GROUP_MINUTES": "soon"})._group_minutes()
     assert "EI_AUDIOBOOK_GROUP_MINUTES" in error.value.message
+
+
+@pytest.mark.parametrize(("value", "price"), [("", 0), ("0", 0), (" 25000 ", 25000)])
+def test_the_singing_price_is_whole_micro_dollars_and_free_by_default(
+    value: str, price: int
+) -> None:
+    assert runtime({"EI_RENDER_MICRO_USD_PER_SECOND": value})._render_price() == price
+
+
+@pytest.mark.parametrize("value", ["cheap", "-1", "1.5"])
+def test_a_singing_price_that_is_not_a_whole_number_is_a_mistake_in_the_setting(value: str) -> None:
+    with pytest.raises(ApplicationError) as error:
+        runtime({"EI_RENDER_MICRO_USD_PER_SECOND": value})._render_price()
+    assert "EI_RENDER_MICRO_USD_PER_SECOND" in error.value.message

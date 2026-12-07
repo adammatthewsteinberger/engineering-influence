@@ -10,6 +10,7 @@ from engineering_influence.interfaces.accompaniment_renderer_interface import (
     AccompanimentRendererInterface,
 )
 from engineering_influence.interfaces.engraver_interface import EngraverInterface
+from engineering_influence.interfaces.singer_interface import SingerInterface
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_kind import BookKind
@@ -94,6 +95,23 @@ class Renderer(AccompanimentRendererInterface):
         raise AssertionError("pre-flight never renders")
 
 
+class Singer(SingerInterface):
+    def __init__(self, installed: bool = True) -> None:
+        self.installed = installed
+        self.located = 0
+
+    def locate(self) -> str:
+        self.located += 1
+        if not self.installed:
+            raise ApplicationError(
+                code="SINGER_NOT_FOUND", message="no DiffSinger", http_status=500
+            )
+        return "/opt/venv/bin/python"
+
+    def sing(self, script: str, voice: Voice) -> RenderedAudio:
+        raise AssertionError("pre-flight never sings")
+
+
 def album(genre: str = "pop", **settings: object) -> BookBrief:
     return BookBrief(
         BookKind.ALBUM,
@@ -107,9 +125,15 @@ def preflight(
     caster: Caster | None = None,
     engraver: Engraver | None = None,
     renderer: Renderer | None = None,
+    singer: Singer | None = None,
 ) -> AlbumPreflight:
     return AlbumPreflight(
-        GENRES, Bank(), caster or Caster(), engraver or Engraver(), renderer or Renderer()
+        GENRES,
+        Bank(),
+        caster or Caster(),
+        engraver or Engraver(),
+        renderer or Renderer(),
+        singer or Singer(),
     )
 
 
@@ -171,4 +195,20 @@ def test_a_release_without_a_renderer_is_refused_before_casting() -> None:
     with pytest.raises(ApplicationError) as refused:
         preflight(caster, renderer=Renderer(installed=False)).check(album(), release=True)
     assert refused.value.code == "RENDERER_NOT_FOUND"
+    assert caster.needs == []
+
+
+def test_a_release_needs_the_singer_and_a_run_with_no_release_does_not() -> None:
+    singer = Singer()
+    preflight(singer=singer).check(album(), release=False)
+    assert singer.located == 0
+    preflight(singer=singer).check(album(), release=True)
+    assert singer.located == 1
+
+
+def test_a_release_without_a_singer_is_refused_before_casting() -> None:
+    caster = Caster()
+    with pytest.raises(ApplicationError) as refused:
+        preflight(caster, singer=Singer(installed=False)).check(album(), release=True)
+    assert refused.value.code == "SINGER_NOT_FOUND"
     assert caster.needs == []

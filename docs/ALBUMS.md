@@ -1,9 +1,9 @@
 # Albums: an idea to sheet music
 
 An album run turns one idea into a concept, a tracklist, the words and the score of every song, and engraved sheet music
-for each, with a songbook that binds them. **A run stops there.** The band's MIDI and its sound are built (see below), but
-no run reaches them yet: the singing, mixing, mastering and release stages are designed but not built, so a run needs
-`--no-release`, which stops it at the sheet music, and nothing sings yet.
+for each, with a songbook that binds them. **A run stops there.** The band's MIDI and its sound, and the singing, are built (see below), but
+no run reaches them yet: the vocal polish, mixing, mastering and release stages are designed but not built, so a run needs
+`--no-release`, which stops it at the sheet music.
 
 ## Make one
 
@@ -36,9 +36,10 @@ because the lyric rules read the English dictionary.
 | `engrave` | LilyPond | `sheets/song_NN.ly`, `.pdf` and `.svg` (the first page), and `sheets/songbook.pdf` |
 | `arrange` | code | `midi/song_NN_vocal.mid` (the melody with its lyrics), `midi/song_NN_band.mid` and one `midi/song_NN_band_<part>.mid` for each part of the band |
 | `render_band` | FluidSynth | `stems/song_NN/<part>.wav`, one for each part |
+| `sing` | DiffSinger | `ds/song_NN.ds` (the score as the singer reads it), `stems/song_NN/vocal.wav` and `qc/vocal_NN.json` (the voice, and how long the singing ran against the score) |
 
-The singing and release stages (`sing`, `polish_vocals`, `mix`, `master`, `artwork` and `package`) are in the plan but
-have no code yet. `arrange` and `render_band` are built and tested, but no run reaches them: `--no-release` ends a run at
+The vocal polish and release stages (`polish_vocals`, `mix`, `master`, `artwork` and `package`) are in the plan but
+have no code yet. `arrange`, `render_band` and `sing` are built and tested, but no run reaches them: `--no-release` ends a run at
 `engrave`, and a run with a release is refused until the stages after them exist.
 
 **The band is written by code, not a model.** Each of the genre's instruments is a part, named for its General MIDI family
@@ -65,6 +66,25 @@ never imported), with a General MIDI SoundFont, a file of instrument sounds. Ins
 `apt install fluidsynth`) or set `EI_FLUIDSYNTH` to its path, and set `EI_SOUNDFONT` to a General MIDI `.sf2` file
 (`apt install fluid-soundfont-gm` puts one in `/usr/share/sounds/sf2`; the package bundles none). Without them a run that
 asks for the release is refused up front (`RENDERER_NOT_FOUND`).
+
+The vocals are sung by [DiffSinger](https://github.com/openvpi/DiffSinger) (Apache-2.0), run from a checkout of its own
+and a Python environment of its own, and never imported. Set `EI_DIFFSINGER_HOME` to the checkout and
+`EI_DIFFSINGER_PYTHON` to the environment's interpreter. A voicebank is installed by placing its acoustic experiment at
+`<checkout>/checkpoints/<bank id>` and its variance experiment (the model that predicts how long each phone lasts and how
+the pitch moves) at `<checkout>/checkpoints/<bank id>_variance`; that layout is this package's own. `ei voices show <id>`
+says where to get a bank, and the package never downloads one.
+Without them a run that asks for the release is refused up front (`SINGER_NOT_FOUND`).
+
+**Singing is the first stage that can cost money.** `EI_RENDER_MICRO_USD_PER_SECOND` (0, a local engine, by default) prices
+each second still to sing. If the songs left do not fit the run's budget, the run stops before the first song is sung and
+waits for your consent to raise the cap, as the video stage does.
+
+**The singer's command line is not yet proven.** A song takes two runs of `infer.py`: `variance` (with `--predict dur
+--predict pitch`) fills in the script's lengths and pitch, and `acoustic` (with `--spk <mode>`) sings the result. DiffSinger's
+documentation confirms only the `infer.py <task> <file> --exp` shape. It also says `ph_num` is the phone count of each
+"word", but not whether a word of several syllables is one group or one per syllable; the script writer groups per sung
+syllable, as the sample DiffSinger ships does for its one-syllable words. The first real singing run settles all of this,
+and a failed run quotes DiffSinger's own message.
 
 ## Voices and licences
 

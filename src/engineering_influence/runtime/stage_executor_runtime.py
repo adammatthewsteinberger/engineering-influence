@@ -72,6 +72,7 @@ from engineering_influence.infrastructure.security.public_https_url_pinner impor
 from engineering_influence.infrastructure.security.public_https_url_policy import (
     PublicHttpsUrlPolicy,
 )
+from engineering_influence.infrastructure.singing.diffsinger_singer import DiffSingerSinger
 from engineering_influence.infrastructure.skills.directory_skill_files import DirectorySkillFiles
 from engineering_influence.infrastructure.skills.toml_skill_lock_store import TomlSkillLockStore
 from engineering_influence.infrastructure.skills.toml_skill_parser import TomlSkillParser
@@ -113,6 +114,7 @@ from engineering_influence.interfaces.model_interface import ModelInterface
 from engineering_influence.interfaces.publish_pipeline_interface import PublishPipelineInterface
 from engineering_influence.interfaces.search_provider_interface import SearchProviderInterface
 from engineering_influence.interfaces.secret_provider_interface import SecretProviderInterface
+from engineering_influence.interfaces.singer_interface import SingerInterface
 from engineering_influence.interfaces.source_fetcher_interface import SourceFetcherInterface
 from engineering_influence.interfaces.stage_executor_interface import StageExecutorInterface
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
@@ -152,6 +154,7 @@ from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.album_render_band_stage_executor import (
     AlbumRenderBandStageExecutor,
 )
+from engineering_influence.services.album_sing_stage_executor import AlbumSingStageExecutor
 from engineering_influence.services.arranger import Arranger
 from engineering_influence.services.ask_model import AskModel
 from engineering_influence.services.assemble_stage_executor import AssembleStageExecutor
@@ -179,6 +182,7 @@ from engineering_influence.services.continuity_checker import ContinuityChecker
 from engineering_influence.services.cost_estimator import CostEstimator
 from engineering_influence.services.create_run import CreateRun
 from engineering_influence.services.dash_rewriter import DashRewriter
+from engineering_influence.services.diff_singer_script import DiffSingerScript
 from engineering_influence.services.draft_stage_executor import DraftStageExecutor
 from engineering_influence.services.drum_grooves import DrumGrooves
 from engineering_influence.services.fact_check_stage_executor import FactCheckStageExecutor
@@ -323,6 +327,7 @@ from engineering_influence.services.voice_eligibility import VoiceEligibility
 from engineering_influence.services.voicebank_parser import VoicebankParser
 from engineering_influence.services.web_search_tool import WebSearchTool
 from engineering_influence.services.word_grouper import WordGrouper
+from engineering_influence.services.word_phonemes import WordPhonemes
 
 
 class StageExecutorRuntime(StageExecutorRuntimeInterface):
@@ -598,6 +603,18 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             MidiWriter(),
         )
         render_band = AlbumRenderBandStageExecutor(artifacts, parser, self.renderer())
+        sing = AlbumSingStageExecutor(
+            artifacts,
+            parser,
+            ScoreJson(),
+            DiffSingerScript(
+                WordGrouper(),
+                WordPhonemes(pronunciations),
+                {phone: phone for phone in DiffSingerScript.ARPABET},
+            ),
+            self.singer(),
+            self._render_price(),
+        )
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
@@ -683,6 +700,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 AlbumRenderBandStageExecutor.STAGE: KindStageExecutor(
                     {BookKind.ALBUM: render_band}
                 ),
+                AlbumSingStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: sing}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,
@@ -993,7 +1011,34 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             VoiceCaster(VoiceEligibility()),
             self.engraver(),
             self.renderer(),
+            self.singer(),
         )
+
+    def singer(self) -> SingerInterface:
+        """DiffSinger, run from the checkout ``EI_DIFFSINGER_HOME`` names with the interpreter ``EI_DIFFSINGER_PYTHON``
+        names (the first ``python3`` on ``PATH`` when unset); it runs as a subprocess, never imported."""
+        home = self._environment.get("EI_DIFFSINGER_HOME", "").strip()
+        python = self._environment.get("EI_DIFFSINGER_PYTHON", "").strip()
+        return DiffSingerSinger(
+            ProcessRunner(),
+            PathExecutableFinder(),
+            home or None,
+            python or None,
+            environ=self._environment,
+        )
+
+    def _render_price(self) -> int:
+        """Micro-dollars to sing one second (``EI_RENDER_MICRO_USD_PER_SECOND``); 0 for a local engine, the default."""
+        value = self._environment.get("EI_RENDER_MICRO_USD_PER_SECOND", "").strip()
+        if not value:
+            return 0
+        if not value.isdigit():
+            raise ApplicationError(
+                code="SINGER_NOT_FOUND",
+                message=f"EI_RENDER_MICRO_USD_PER_SECOND {value!r} is not a whole number of micro-dollars",
+                http_status=500,
+            )
+        return int(value)
 
     def renderer(self) -> AccompanimentRendererInterface:
         """FluidSynth, found on ``PATH`` or at the path ``EI_FLUIDSYNTH`` names, playing the SoundFont ``EI_SOUNDFONT`` names

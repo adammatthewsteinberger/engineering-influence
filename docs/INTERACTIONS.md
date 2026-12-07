@@ -132,6 +132,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `BUILD_FAILED` | 422 |
 | `ENGRAVER_NOT_FOUND` | 500 |
 | `RENDERER_NOT_FOUND` | 500 |
+| `SINGER_NOT_FOUND` | 500 |
 | `BUNDLE_HTTP_ERROR` | 422, 502 |
 | `BUNDLE_NEEDS_EXTRA` | 503 |
 | `BUNDLE_NOT_FOUND` | 422, 502 |
