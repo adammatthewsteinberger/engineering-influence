@@ -1,0 +1,35 @@
+{
+  "title": "Amazing Grace",
+  "tune": "NEW BRITAIN (public domain)",
+  "key": "G", "beats": 3, "beat_type": 4, "divisions": 2,
+  "verses": ["1", "2"],
+  "pickup": {"notes": [
+    {"p": "D4", "d": 2, "l": {"1": {"t": "A", "s": "begin"}, "2": {"t": "’Twas", "s": "single"}}}]},
+  "measures": [
+    {"chords": [[0, "G"]], "notes": [
+      {"p": "G4", "d": 4, "l": {"1": {"t": "ma", "s": "middle"}, "2": {"t": "grace", "s": "single"}}},
+      {"p": "B4", "d": 2, "l": {"1": {"t": "zing", "s": "end"}, "2": {"t": "that", "s": "single"}}}]},
+    {"chords": [[0, "G/B"]], "notes": [
+      {"p": "B4", "d": 4, "l": {"1": {"t": "grace", "s": "single"}, "2": {"t": "taught", "s": "single"}}},
+      {"p": "A4", "d": 2, "l": {"1": {"t": "how", "s": "single"}, "2": {"t": "my", "s": "single"}}}]},
+    {"chords": [[0, "C"]], "notes": [
+      {"p": "G4", "d": 4, "l": {"1": {"t": "sweet", "s": "single"}, "2": {"t": "heart", "s": "single"}}},
+      {"p": "E4", "d": 2, "l": {"1": {"t": "the", "s": "single"}, "2": {"t": "to", "s": "single"}}}]},
+    {"chords": [[0, "G"]], "notes": [
+      {"p": "D4", "d": 4, "l": {"1": {"t": "sound", "s": "single"}, "2": {"t": "fear", "s": "single"}}},
+      {"p": "D4", "d": 2, "l": {"1": {"t": "that", "s": "single"}, "2": {"t": "and", "s": "single"}}}]},
+    {"chords": [[0, "G"]], "notes": [
+      {"p": "G4", "d": 4, "l": {"1": {"t": "saved", "s": "single"}, "2": {"t": "grace", "s": "single"}}},
+      {"p": "B4", "d": 1, "l": {"1": {"t": "a", "s": "single"}, "2": {"t": "my", "s": "single"}}},
+      {"p": "G4", "d": 1, "l": {"1": {"t": "wretch", "s": "single"}, "2": {"t": "fears", "s": "single"}}}]},
+    {"chords": [[0, "Em"], [4, "Am7"]], "notes": [
+      {"p": "B4", "d": 4, "l": {"1": {"t": "like", "s": "single"}, "2": {"t": "re", "s": "begin"}}},
+      {"p": "A4", "d": 2, "l": {"1": {"t": "me", "s": "single", "x": "start"}, "2": {"t": "lieved", "s": "end", "x": "start"}}}]}
+  ],
+  "endings": [
+    {"number": "1", "chords": [[0, "D7"]], "notes": [
+      {"p": "D5", "d": 6, "l": {"1": {"x": "stop"}, "2": {"x": "stop"}}}]},
+    {"number": "2", "chords": [[0, "G"]], "notes": [
+      {"p": "G4", "d": 6, "l": {"1": {"x": "stop"}, "2": {"x": "stop"}}}]}
+  ]
+}
