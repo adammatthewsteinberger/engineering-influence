@@ -1,5 +1,7 @@
 # Album Kind, M10 Concept, Tracklist and Cast Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** The first three album stages run: a model writes the concept and the tracklist and checks them, then a deterministic stage casts a voice per song from the licence-checked bank.

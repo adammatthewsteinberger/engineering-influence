@@ -3,7 +3,9 @@
 **BLUF:** "KDP-ready" here means a folder Amazon's upload form will accept: an interior PDF at KDP's trim and
 margins, an EPUB, covers at the exact page count, a listing with seven keywords, and a report that says what
 passed. `ei book create` produces it from an idea, and `ei book publish` produces it from a manuscript you
-already have. It is checked by the build, and it still needs a person to read it before it is published.
+already have. It is checked by the build, and it still needs a person to read it before it is published. A
+novel gets the same package; a screenplay gets a PDF and an EPUB but no KDP bundle; an album gets no KDP package at
+all ([ALBUMS.md](ALBUMS.md)).
 
 ## What "ready" really means
 
@@ -31,13 +33,27 @@ already have. It is checked by the build, and it still needs a person to read it
 >
 > **Daniel:** Then "ready" means the mechanical rejections are behind me, and the reading is still mine.
 
-**engineering-influence exists to write complete books, fiction and non-fiction, fully autonomously, and to hand
-you a package that is ready to upload to Amazon KDP.** Everything else in this repository (the API, MCP server,
+**engineering-influence exists to make complete works fully autonomously: non-fiction books and novels with a
+package that is ready to upload to Amazon KDP, and also screenplays, audiobooks and albums.** This page is about the
+books and their KDP package; the other kinds have their own pages ([SCREENPLAYS.md](SCREENPLAYS.md),
+[AUDIOBOOKS.md](AUDIOBOOKS.md), [ALBUMS.md](ALBUMS.md)). Everything else in this repository (the API, MCP server,
 CLI, SDK, webhooks, queue and ledger) is the machinery that makes that run unattended, recoverably and
 auditably.
 
-You supply a project: a title, governing postulates (the claims and limits the book must
-stay inside) and the stages to run. The pipeline does the rest.
+`ei book create` (and a run started through the API, SDK, MCP or `ei run create`) follows the plan for its kind:
+
+| Kind | Its stages, in order |
+|---|---|
+| `nonfiction` | `brief`, `positioning`, `research`, `outline`, `metadata`, `draft`, `revise_structure`, `revise_lines`, `copy_edit`, `fact_check`, `assemble`, `audit`, `build`, then the audiobook phase: `audiobook`, `narration` |
+| `novel` | `brief`, `story_bible`, `beats`, `outline`, `metadata`, `draft`, `revise_story`, `revise_lines`, `copy_edit`, `revise_continuity`, `assemble`, `audit`, `build`, then `audiobook`, `narration` ([NOVELS.md](NOVELS.md)) |
+| `screenplay` | `digest_sources`, `brief`, `anchors`, `audit`, `beats`, `scene_cards`, `visual_grammar`, `draft`, `revise_scenes`, `structure_scenes`, `dialogue_scenes`, `assemble_script`, `lock_script`, `log_revisions`, `check_canon`, `render_script`, `build_epub`, `video` ([SCREENPLAYS.md](SCREENPLAYS.md)) |
+| `album` | `concept`, `tracklist`, `cast`, `lyrics`, `harmony`, `melody`, `engrave`, then the release: `arrange`, `render_band`, `sing`, `polish_vocals`, `mix`, `master`, `artwork`, `package` ([ALBUMS.md](ALBUMS.md)). Only `ei book create` starts one |
+
+`--no-audiobook` leaves out the audiobook phase, and an album's `--no-release` stops it after `engrave`.
+
+The older stage pipeline behind `/v1/pipelines` (`ei pipeline start`) is a different thing. It takes a project (a
+title, governing postulates, which are the claims and limits the book must stay inside, and the stages to run) and
+still uses the placeholder runner, which writes fixed text:
 
 ```text
 postulates ─▶ thesis ─▶ book | novel | screenplay ─▶ hub ─▶ spokes ─▶ distribution ─▶ publish
@@ -66,38 +82,41 @@ A book is **release-ready** only when every audit passes. The report ends with
 
 ## What is built, and what is not
 
-Be exact about today's state (version `1.0.0`):
+Be exact about today's state (version `1.0.2`):
 
 | | Status |
 |---|---|
 | Orchestration: queue, worker, ledger, gates, dead-letter, API, MCP, CLI, SDK, webhooks | Built and tested |
 | KDP packaging and verification (`ei book …`): audits, PDF, EPUB, covers, QA, readiness report | Built, tested, used to build ten real books |
-| **The writing itself** | **Built, run once, not proven.** With `EI_STAGE_EXECUTOR=model` a non-fiction run goes brief, positioning, research, outline, metadata, draft, three editing passes, assemble, audit and build. It has been run end to end once on the free local model, on one seven-chapter non-fiction book that passed the audit and built a PDF and an EPUB that passes EPUBCheck. That draft invented example people and attributed reworded quotations to its one source, nothing in the pipeline checks claims, and the editing passes kept almost none of their edits on that run (a later change fixed the cause; it has not been rerun end to end), so a person must read a book before it is published. A capped test against a real model is in [LIVE_SMOKE_TEST.md](LIVE_SMOKE_TEST.md). With no setting the same stages run on the free local model ([LOCAL_MODEL.md](LOCAL_MODEL.md)); `EI_STAGE_EXECUTOR=deterministic` is the placeholder that returns fixed text |
+| **The writing itself** | **Built, run once, not proven.** With `EI_STAGE_EXECUTOR=model` a non-fiction run goes brief, positioning, research, outline, metadata, draft, three editing passes, fact check, assemble, audit and build, then the audiobook phase. It has been run end to end once on the free local model, on one seven-chapter non-fiction book that passed the audit and built a PDF and an EPUB that passes EPUBCheck. That run came before the `fact_check` stage existed: its draft invented example people and attributed reworded quotations to its one source, nothing on that run checked claims, and the `fact_check` stage added since (ADR 0013) has not been run end to end on a book. The editing passes kept almost none of their edits on that run (a later change fixed the cause; it has not been rerun end to end), so a person must read a book before it is published. A capped test against a real model is in [LIVE_SMOKE_TEST.md](LIVE_SMOKE_TEST.md). With no setting the same stages run on the free local model ([LOCAL_MODEL.md](LOCAL_MODEL.md)); `EI_STAGE_EXECUTOR=deterministic` is the placeholder that returns fixed text |
 | Web search and page fetch | Built as model tools and used by the research stage: SearXNG first (a local one ships in `examples/searxng/`), Brave Search as backup, and a safe fetcher with a hidden-text-stripping extractor. Used once, by the research stage of that run through a local SearXNG; otherwise tested against local servers and fakes |
-| Non-fiction stages | Built through the finished book: brief, positioning, research, outline, metadata, draft (each chapter written one section per outline beat, joined under its heading, so a chapter can run past one model reply), structure, line and copy edits, fact check, assemble, audit and **build**, run end to end once, on the free local model. `build` runs the same publish pipeline as `ei book publish` on the run's own manuscript, in a scratch folder, and packages the KDP bundle. It stores the interior PDF, EPUB, covers, listing and manifest under `book/`, the readiness reports and tool logs under `build/`, a `quality-report.json` (status, errors, warnings, and a checksum for every file) and `build.md`. **Money:** the editing passes are optional, so a pass that runs out of budget does not stop the run: that chapter and the rest of the pass keep the text they had, one tolerated issue (`revision-skipped-budget`) goes into the quality report, and nothing more is paid for. The planning stages and the draft are essential, so a cap that runs out there still stops the run to ask for more. `quality-report.json` has a `spend` block (the cap, what was spent, and what the brief was expected to cost, from a first-pass estimate whose constants are to be calibrated against real runs: `spent_over_estimated` is the figure to watch). It needs the TeX worker image ([WORKER_IMAGE.md](WORKER_IMAGE.md)); a failed build still stores what it produced, then fails the run. Pricing and sales-source details are the author's, so by default a missing price is a warning in the report; set `EI_BUILD_STRICT_RELEASE=1` to make any such warning fail the build. A whole book is made from an idea with `ei book create` ([INTERACTIONS.md](INTERACTIONS.md)). Claim checking is the `fact_check` stage: a claim is supported only by a quotation the stage found in a page it read, and a claim no page supports is softened or removed (ADR 0013). Not built: a fact tracker across chapters, and a cover from the author's own design (the covers a run builds use the book's configuration only) |
-| Novel stages | Built through the finished book, with three editing passes (story, lines and copy): brief, story bible, beats, outline, metadata, draft, assemble, audit and build, then the optional audiobook phase ([AUDIOBOOKS.md](AUDIOBOOKS.md)), never run against a live model. A novel keeps its dashes and uses the brief's trim size; `build` is the same stage as for non-fiction. Not built: a repair pass for continuity findings ([NOVELS.md](NOVELS.md)) |
+| Non-fiction stages | Built through the finished book: brief, positioning, research, outline, metadata, draft (each chapter written one section per outline beat, joined under its heading, so a chapter can run past one model reply), structure, line and copy edits, fact check, assemble, audit and **build**, then the optional audiobook phase (`audiobook` and `narration`, [AUDIOBOOKS.md](AUDIOBOOKS.md)); everything up to `build` except the fact check was run end to end once, on the free local model. `build` runs the same publish pipeline as `ei book publish` on the run's own manuscript, in a scratch folder, and packages the KDP bundle. It stores the interior PDF, EPUB, covers, listing and manifest under `book/`, the readiness reports and tool logs under `build/`, a `quality-report.json` (status, errors, warnings, and a checksum for every file) and `build.md`. **Money:** the editing passes are optional, so a pass that runs out of budget does not stop the run: that chapter and the rest of the pass keep the text they had, one tolerated issue (`revision-skipped-budget`) goes into the quality report, and nothing more is paid for. The planning stages and the draft are essential, so a cap that runs out there still stops the run to ask for more. `quality-report.json` has a `spend` block (the cap, what was spent, and what the brief was expected to cost, from a first-pass estimate whose constants are to be calibrated against real runs: `spent_over_estimated` is the figure to watch). It needs the TeX worker image ([WORKER_IMAGE.md](WORKER_IMAGE.md)); a failed build still stores what it produced, then fails the run. Pricing and sales-source details are the author's, so by default a missing price is a warning in the report; set `EI_BUILD_STRICT_RELEASE=1` to make any such warning fail the build. A whole book is made from an idea with `ei book create` ([INTERACTIONS.md](INTERACTIONS.md)). Claim checking is the `fact_check` stage: a claim is supported only by a quotation the stage found in a page it read, and a claim no page supports is softened or removed (ADR 0013). Not built: a fact tracker across chapters, and a cover from the author's own design (the covers a run builds use the book's configuration only) |
+| Novel stages | Built through the finished book, with four editing passes (story, lines, copy and continuity): brief, story bible, beats, outline, metadata, draft, `revise_story`, `revise_lines`, `copy_edit`, `revise_continuity`, assemble, audit and build, then the optional audiobook phase ([AUDIOBOOKS.md](AUDIOBOOKS.md)), never run against a live model. A novel keeps its dashes and uses the brief's trim size; `build` is the same stage as for non-fiction. Not built: a pass that is handed the continuity checker's findings ([NOVELS.md](NOVELS.md)) |
+| Screenplay stages | Built: eighteen stages from the source digests to a locked, typeset script (`screenplay.pdf`, `screenplay.epub`) and an optional video stage that spends nothing unless a provider is set ([SCREENPLAYS.md](SCREENPLAYS.md)). Not run against a live model. A screenplay gets no KDP bundle; its files are under `run/`, not `run/book/` |
+| Album stages | Built: fifteen stages from a concept to sheet music and, unless `--no-release`, a mixed and mastered release package to send to a distributor yourself ([ALBUMS.md](ALBUMS.md)). Only `ei book create` can start one. An album has no manuscript, so it gets no PDF, EPUB or KDP package |
 | Methodology stages (P1 to P14), autonomy modes | Not built |
 | Budget caps, and retry of a run's transient stage failures | Built and tested against scripted servers, including a budget stop and a retry through the real HTTP adapter; not yet exercised by a live model run |
 | Uploading to KDP | Never automatic: KDP has no publishing API. You upload the verified files and paste the verified metadata yourself |
 
 So today you can run the full orchestration end to end and produce KDP-ready packaging from
 a manuscript; drafting is built but unproven against a live model, and `ei book create` is the entry point. The
-`/v1/pipelines` stage pipeline still uses the placeholder runner. This page is updated as each row changes.
+older `/v1/pipelines` stage pipeline still uses the placeholder runner. This page is updated as each row changes.
 
 ## Fiction and non-fiction
 
-Both use the same stages and the same publish step. Non-fiction is bounded by its postulates
-and research apparatus (claims need sources; the research check enforces it). Fiction adds the
-`novel` and `screenplay` stages. Choose the stages in the request, for example
-`["thesis", "book"]` or `["novel", "distribution", "publish"]`.
+A non-fiction book and a novel built with `ei book create` share the drafting loop, the build and the publish step;
+their plans differ as the table above shows. In the older `/v1/pipelines` stage pipeline, non-fiction is bounded by its
+postulates and research apparatus, fiction adds the `novel` and `screenplay` stages, and you choose the stages in the
+request, for example `["thesis", "book"]` or `["novel", "distribution", "publish"]`.
 
 ### Book kind and the text rules
 
-A book's config (`books/<slug>.toml`) may say `kind = "novel"`; without it the book is
-non-fiction. The kind picks the text rules the typesetter and the checks apply. An unknown kind
-stops the build with a message naming the two valid ones.
+A book's config (`books/<slug>.toml`) may say `kind = "novel"` or `kind = "screenplay"`; without it the book is
+non-fiction. The kind picks the text rules the typesetter and the checks apply, and a screenplay follows the novel's
+rules. An unknown kind stops the build with a message naming the three valid ones (`nonfiction`, `novel`,
+`screenplay`), and `kind = "album"` stops it with `an album has no manuscript to typeset`.
 
-| Rule | `nonfiction` (the default) | `novel` |
+| Rule | `nonfiction` (the default) | `novel` and `screenplay` |
 |---|---|---|
 | Em dash (`—`) in the text | Refused, in the manuscript, the PDF and the EPUB | Allowed |
 | En dash (`–`) | Refused | Refused |

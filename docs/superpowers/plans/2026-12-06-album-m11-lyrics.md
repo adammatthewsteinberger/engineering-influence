@@ -1,5 +1,7 @@
 # Album Kind, M11 Lyrics Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** The `lyrics` stage runs: for each song of the tracklist a model writes the words, programs check them, one repair is allowed, and the checked words are stored as `lyrics/song_NN.json`.

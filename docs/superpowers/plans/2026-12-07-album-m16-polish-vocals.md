@@ -1,5 +1,7 @@
 # Album Kind, M16 Vocal Checks and Polish Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md). Spike A has since run: 0 of 30 ACE-Step tries passed, so polish via ACE-Step is deferred and no polish engine ships.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** The `polish_vocals` stage re-renders each sung guide with a polish engine and keeps the take only if it passes the vocal checks (ADR 0021), recording the outcome in `qc/polish_NN.json`. Registered; unreachable from a run until M18.

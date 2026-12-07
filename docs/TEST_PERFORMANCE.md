@@ -20,9 +20,14 @@ takes 3 to 7 seconds each. Most of the time is spread across thousands of small 
 - Eleven publishing tests failed only under parallel runs, because pypdf 7 compares the `jbig2dec` path it found when its
   `filters` module was first imported with the default configuration. That module was imported lazily, which could happen
   inside a test that narrows `PATH`. `tests/conftest.py` now imports `pypdf.filters` before any test runs.
+- uv's cache is on (`enable-cache: true`, keyed on `uv.lock`) in the Python matrix, the toolchain, integration and
+  provenance jobs and the workflow checks; the `toolchain-music` job turns it off.
+- The `kubernetes` job builds the image with BuildKit and the GitHub Actions layer cache, except its `runtime` stage,
+  which is rebuilt every time so its `apt-get upgrade` picks up the fixes Debian has published since.
+- A path filter (the `changes` job) skips the jobs that build, test or package the code when only `docs/`, Markdown files
+  or `changelog.d/` change. The Python matrix is not among them: it holds the docs tests, so it still runs on every change.
 
 ## Still to do
 
-Sharding by test file or by marker, fixtures that reuse LaTeX and `kubectl` output across tests, caching of the uv
-environment and the Docker layers, and path filters so docs-only changes skip the Python matrix. Each is measured before it
-is adopted.
+Sharding by test file or by marker, fixtures that reuse LaTeX and `kubectl` output across tests, and a way for a
+docs-only change to run only the docs tests instead of the whole Python matrix. Each is measured before it is adopted.

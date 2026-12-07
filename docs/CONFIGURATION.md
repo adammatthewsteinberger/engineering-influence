@@ -87,7 +87,7 @@ Wire these adapters in the process entry point. Nothing is global except what
 | JSON logs | `JsonLoggingConfigurator(level).configure()`: one JSON line per record on stderr, secrets masked, `correlation_id` on every line. Safe to call twice. |
 | Correlation | `ContextVarCorrelation` plus `CorrelatingQueue(queue, correlation)` on the API side and `CorrelatedPhaseHandler(handler, correlation)` on the worker side. |
 | Request metrics | `ApiObservability(readiness, metrics, correlation)` passed to `ApiApplication`. |
-| Health | `ReadinessProbe((TcpHealthCheck("postgres", host, 5432), TcpHealthCheck("rabbitmq", host, 5672)))`. `ToolchainHealthCheck()` exists but the API does not add it, since the runtime image has no TeX. |
+| Health | `ReadinessProbe` with two TCP checks built by `EndpointChecks.tcp`: `database` (the host and port of `EI_DATABASE_URL`, default 5432) and `rabbitmq` (of `EI_RABBITMQ_URL`, default 5672). A URL with no host, such as a SQLite file, gets no check. The S3 bucket is not checked. `ToolchainHealthCheck()` exists but the API does not add it, since the runtime image has no TeX. |
 | Service spans | `TracedStartPipeline`, `TracedRunPhase`, `TracedDispatchOutbox` wrap the services. |
 | Crash alerts | `ProcessCrashHooks().install()`, once per process. |
 | Worker liveness | `WorkerHeartbeat(metrics, alerts).start()`, `.record_progress()` per job, `.stop()`. |
@@ -208,7 +208,7 @@ when this index names one nothing uses. The two `compose only` rows are read by 
 | `EI_NARRATOR_VOICE` | the Kokoro voice: `am_michael` is the default for the ONNX narrator, `af_heart` for `kokoro` (mlx-audio); for example `bf_emma` | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR_MODELS` | the folder that holds the two Kokoro-ONNX model files, `kokoro-v1.0.onnx` and `voices-v1.0.bin` (default `~/.cache/engineering-influence/kokoro`). They are never downloaded for you | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR_SPEED` | how fast the ONNX narrator reads, a number (default `0.97`) | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
-| `EI_GENRE_PROFILES` | folders of genre profile TOML files, separated as a PATH is, read after the profiles shipped with the package; a file with a shipped profile's name replaces it | [INTERACTIONS.md](INTERACTIONS.md) |
+| `EI_GENRE_PROFILES` | folders of genre profile TOML files, separated as a PATH is, read after the profiles shipped with the package; a profile whose `name` field matches a shipped profile's replaces it (the file name does not matter) | [INTERACTIONS.md](INTERACTIONS.md) |
 | `EI_VOICE_CATALOGS` | folders of voicebank TOML files, separated as a PATH is, read after the catalog shipped with the package; a bank with a shipped bank's id replaces it | [INTERACTIONS.md](INTERACTIONS.md) |
 | `EI_FLUIDSYNTH` | the path of the `fluidsynth` program that plays an album's band parts to sound; default is `fluidsynth` on `PATH`. It runs as a separate program and is never imported | [ALBUMS.md](ALBUMS.md) |
 | `EI_DIFFSINGER_HOME` | the checkout of DiffSinger (it holds `scripts/infer.py`) that sings an album's vocals; a voicebank's acoustic experiment goes at `<checkout>/checkpoints/<bank id>` and its variance experiment at `<checkout>/checkpoints/<bank id>_variance`. No default. It runs as a separate program and is never imported | [ALBUMS.md](ALBUMS.md) |
@@ -221,7 +221,7 @@ when this index names one nothing uses. The two `compose only` rows are read by 
 | `EI_MASTER_TRUE_PEAK` | the highest true peak, in dBTP, an album master may have, -6 to 0 (default -1.0); a master above it stops the run | [ALBUMS.md](ALBUMS.md) |
 | `EI_SOUNDFONT` | the General MIDI SoundFont (`.sf2`) FluidSynth plays with; default is the first of the usual install paths that has one (for example `/usr/share/sounds/sf2/FluidR3_GM.sf2`). The package bundles none | [ALBUMS.md](ALBUMS.md) |
 | `EI_LILYPOND` | the path of the `lilypond` program that engraves an album's sheet music; default is `lilypond` on `PATH`. It runs as a separate program and is never imported | [ALBUMS.md](ALBUMS.md) |
-| `EI_VOICES_ATTESTATIONS` | the TOML file where a person's licence attestations for voicebanks are kept; the package ships none | [INTERACTIONS.md](INTERACTIONS.md) |
+| `EI_VOICES_ATTESTATIONS` | the TOML file where a person's licence attestations for voicebanks are kept; the package ships none. No default: unset, no attestation is read and `ei voices attest` refuses | [INTERACTIONS.md](INTERACTIONS.md) |
 | `EI_NARRATOR_PRONUNCIATIONS` | a TOML file with a `[pronunciations]` table of words and how to say them, applied to every audiobook | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_AUDIOBOOK_GROUP_MINUTES` | pack consecutive short chapters into one retail MP3 of up to this many minutes (0 to 120; default `0`, one file a chapter) | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR` | the narrator for the audiobook a book run makes by default: unset, `auto` or `kokoro-onnx` is Kokoro-82M through ONNX Runtime (the `audiobook` extra, any platform); `kokoro` is the same model through mlx-audio (the `audio` extra, Apple Silicon); `none` switches the audiobook off; any other name is refused | [Audiobooks](AUDIOBOOKS.md) |
@@ -325,8 +325,10 @@ A failed run carries one blocking issue that says why: `stage-failed` (a failure
   acknowledging the job runs it again and records the stage twice.
 - **Nothing resolves a human gate yet.** There is no endpoint for it, so a pipeline that
   reaches one stays parked.
-- **No webhook is emitted.** The outbox, signing and dispatch exist, but no service
-  creates outbox intents, and the worker does not run the dispatcher.
+- **Webhooks come from the worker's book runs only.** When the worker advances a run, each change writes the
+  run's events to the outbox, and when `EI_WEBHOOK_URLS` is set the worker also runs the dispatcher that delivers
+  them ([WEBHOOKS.md](WEBHOOKS.md)). A run made by `ei book create` sends none: that command builds its runs with
+  no event builder. The older `pipeline.*` jobs write no events either.
 - **The read API covers book runs only.** `GET /v1/runs/{id}` and `ei run status` show a run;
   pipeline progress is still visible only in the ledger table and the logs.
 - **The base images are tags, not digests**, and the worker has no container
@@ -366,8 +368,10 @@ is held to https and a public address, with a 30-second request limit, and its t
 `--bearer-env`, read from the environment when the connection is made.
 
 **A run reads a lock only when `EI_TOOL_LOCK` names it** (the file in the current directory is not read).
-Its servers are then started and verified when the stage executor is built, a changed one stops the process
-(`TOOL_LOCK_MISMATCH`), a named file that does not exist is `TOOL_LOCK_MISSING`, and a stage is offered only the
+Every server's files are checked against the lock when the process starts, and a changed one stops the process
+(`TOOL_LOCK_MISMATCH`) before anything runs. No server is started then: each one starts the first time a stage needs
+it. One that differs or fails to start fails that run, and the servers already running stay running. A named file
+that does not exist is `TOOL_LOCK_MISSING`, and a stage is offered only the
 locked tools the lock grants it (`ei tools grant`). For the life of the process each server may use four
 hours, 2 GiB of memory and 1 GiB of disk. See [TOOL_LOCK.md](TOOL_LOCK.md#in-a-run).
 
@@ -448,6 +452,11 @@ A run's files (the stages' answers, the sources, the book's parts) are kept in o
 
 - `database` (the default): in Postgres, as before.
 - `s3`: one object per file, at `runs/<run id>/<name>` in `EI_S3_BUCKET`. Any S3-compatible service works: AWS S3, or SeaweedFS run in the cluster (set `EI_S3_ENDPOINT_URL` to its address). The bucket must exist; the store does not create it.
+
+An album's sound is run files too: the band stems (`stems/song_NN/<part>.wav`), the mixes (`mix/song_NN.wav`) and the
+masters (`masters/song_NN.wav`) are WAV files, much larger than any text file. Today an album runs only under
+`ei book create`, which keeps them in its own SQLite state, so neither stack store holds them; if an album ever ran on
+the stack's default `database` store, each WAV would be one Postgres row.
 
 The files are write-once, as in the database: a file written again with the same bytes is accepted, and different bytes are refused. The `s3` extra (`pip install 'engineering-influence[s3]'`) provides boto3; it is needed only for the `s3` store.
 

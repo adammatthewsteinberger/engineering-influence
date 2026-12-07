@@ -1,10 +1,11 @@
 # Guidance for coding agents and contributors
 
-This project writes complete books (fiction and non-fiction) autonomously and packages them
-for Amazon KDP. Keep that purpose in mind: every change should serve an unattended run that
-ends in a verified, KDP-ready package, and docs must stay honest about what is built
-(`docs/BOOKS_AND_KDP.md`). Read `README.md`, `docs/ARCHITECTURE.md` and `docs/adr/` before changing models, services or
-infrastructure code. `llms.txt` lists the documents.
+This project turns an idea into a finished work with nobody in the loop: a book (non-fiction or a novel) packaged
+for Amazon KDP, with an audiobook by default; a screenplay; or an album with lyrics, a score, sheet music and, with
+the music programs installed, mastered audio and a release package. Keep that purpose in mind: every change should
+serve an unattended run that ends in a verified package, and docs must stay honest about what is built
+(`docs/BOOKS_AND_KDP.md`, `docs/SCREENPLAYS.md`, `docs/ALBUMS.md`). Read `README.md`, `docs/ARCHITECTURE.md` and
+`docs/adr/` before changing models, services or infrastructure code. `llms.txt` lists the documents.
 
 ## Rules
 
@@ -17,13 +18,20 @@ infrastructure code. `llms.txt` lists the documents.
 - Every pipeline side effect must be bounded, idempotent, observable and recoverable.
 - Fail closed: missing keys, secrets and settings stop the process; they never open it.
 - Never log or print secrets; pass them as `extra` fields so masking applies.
+- Never import a GPL library (`cmudict`, `pronouncing`, `pedalboard`, `matchering`, `dawdreamer`, `phonemizer`,
+  `abjad`, `ly`, `mingus`, `espeakng`). Run a GPL program as a subprocess through `ProcessRunnerInterface`
+  (`docs/adr/0020-gpl-tools-run-as-subprocesses-and-cmudict-data-is-vendored.md`); the architecture rule
+  `gpl_library_imports_anywhere` in `tests/architecture/` fails the build otherwise.
+- Every file under `src/` and `packages/*/src/` carries the provenance header (`.vibey-gh.toml`).
+  `uv run vibey-gh check --apply` adds it; the `pre-push` hook in `.githooks/` and the CI `provenance` job
+  (`vibey-gh check --ci`) refuse a file without it.
 
 ## Before you finish
 
 ```bash
 uv sync --extra test --extra runtime --extra dev --extra publishing
 uv run ruff check . && uv run ruff format --check . && uv run lint-imports
-uv run bandit -q -r src packages && uv lock --check
+uv run bandit -q -r src packages && uv run pip-audit && uv lock --check
 uv run mypy --strict src packages
 uv run pytest --cov --cov-branch --cov-fail-under=100
 sh examples/compose_smoke.sh     # if you changed the runtime, compose file or an example

@@ -1,6 +1,6 @@
 # ADR 0019: An album is a work kind, written score-first
 
-Status: accepted
+Status: accepted. Amended 2026-12-07: see the amendment at the end.
 
 ## Context
 
@@ -32,3 +32,15 @@ lead sheets, but a language model can write a structured score that deterministi
   parser pattern for checks, the process runner for tools.
 - Checkers land before the kind, and the kind before the stage executors, one pull request each, as for screenplays.
 - The three M0 spikes (LLM melody, vocal chain, engraving) gate the first `src/` change; a failed pass bar changes the plan.
+
+## Amendment (2026-12-07)
+
+What shipped differs from the decision above in three ways. Current behaviour is in [ALBUMS.md](../ALBUMS.md).
+
+- **The storage requirement is not built.** Creating a run makes no check of the artifact store. `ei book create` keeps an
+  album, its stems included, in its local SQLite state file (`state.db` in the state folder), and nothing requires S3.
+- **Failures differ by kind of stage.** The per-song *model* stages (`lyrics`, `harmony`, `melody`) redraft once with the
+  checker's findings, then fail with `ALBUM_<STAGE>_INVALID`. The per-song *tool* stages (`engrave`, `render_band`, `sing`,
+  `mix`, `master`, `package`) do not redraft: a tool that fails stops the run with `STAGE_OUTPUT_INVALID`.
+- **Only `ei book create` can start an album.** The REST API, the SDK, MCP, ACP and `ei run create` refuse every album
+  brief with `RUN_KIND_UNSUPPORTED`, because the brief has no way to ask for no release.

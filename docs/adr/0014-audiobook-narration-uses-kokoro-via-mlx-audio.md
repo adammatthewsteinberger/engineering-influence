@@ -1,6 +1,7 @@
 # ADR 0014: Audiobook narration uses Kokoro-82M through mlx-audio
 
-Status: accepted for the default narrator (Kokoro-82M through mlx-audio, built in `KokoroMlxNarrator`). The Kyutai fallback in the decision below is not built yet.
+Status: accepted for the default narrator (Kokoro-82M through mlx-audio, built in `KokoroMlxNarrator`). The Kyutai fallback in the decision below is not built yet. Amended on 2026-12-07: the default engine
+is now Kokoro-82M through kokoro-onnx; see the amendment at the end.
 
 ## Context
 
@@ -44,3 +45,15 @@ Narration sits behind a `NarratorPort` in `interfaces/` with one adapter per eng
   so the core package and Linux CI are unaffected.
 - Before this ADR is accepted: an A/B listening test of Kokoro against Pocket TTS on ten
   chapters of a real manuscript, with render times on the maintainer's Mac.
+
+## Amendment of 2026-12-07: the default engine is kokoro-onnx
+
+Recorded on 2026-12-07 to match what is built. The decision above is left as written.
+
+- **The default narrator is Kokoro-82M through kokoro-onnx** (`KokoroOnnxNarrator`), installed by the `audiobook` extra
+  on any platform. It is chosen when `EI_NARRATOR` is unset, `auto` or `kokoro-onnx`.
+- **mlx-audio is opt-in.** `EI_NARRATOR=kokoro` selects the same model through mlx-audio (`KokoroMlxNarrator`, the
+  `audio` extra, Apple Silicon only). `none`, `off`, `false`, `0` or `no` turns narration off.
+- **The Kyutai Pocket TTS fallback is not built.**
+- **The port is `NarratorInterface`** in `interfaces/`, not `NarratorPort`; the adapters are in
+  `infrastructure/narration/`.

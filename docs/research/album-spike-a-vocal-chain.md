@@ -1,6 +1,6 @@
 # Spike A: the vocal chain on Apple Silicon
 
-Status: brief (throwaway; results appended below)
+Status: run 2026-12-06 (throwaway; results below)
 
 **Questions.** (1) Do the four free-for-commercial English DiffSinger banks sing a golden score correctly from `.ds`
 files, and how long does a song take? (2) Do the Lotte V banks render with the OpenVPI vocoder, so their vocoder's

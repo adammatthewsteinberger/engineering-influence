@@ -1,10 +1,11 @@
 # engineering-influence
 
-> Writes a complete book, non-fiction or a novel, with nobody in the loop, and produces the files Amazon KDP asks for: interior PDF, EPUB, covers, listing and a quality report. A person reviews and uploads; KDP has no publishing API. Install with one command, write a book with one command (`ei book create`), on a free local model by default. Public software only: author-owned books and profiles are not in this repository.
+> Turns an idea into a finished work with nobody in the loop: a book (non-fiction or a novel) with the files Amazon KDP asks for (interior PDF, EPUB, covers, listing and a quality report) and, by default, an audiobook; a screenplay; or an album with lyrics, a score and sheet music and, with the music programs installed, mastered audio and a release package. A person reviews and uploads; nothing is uploaded for you, and KDP has no publishing API. Install with one command, make a work with one command (`ei book create`), on a free local model by default. Public software only: author-owned books and profiles are not in this repository.
 
 Install: `curl -fsSL https://raw.githubusercontent.com/adammatthewsteinberger/engineering-influence/main/install.sh | sh`
 Check: `ei doctor --ready`
 Write a book: `ei book create --kind nonfiction "IDEA" --budget-usd 5 --out ./BOOK --profile ~/.config/engineering-influence/author.toml`
+Make an album: `ei book create --kind album "IDEA" --genre pop --budget-usd 5 --out ./ALBUM --profile ~/.config/engineering-influence/author.toml` (`--genre` is required; `--no-release` stops after the sheet music, and LilyPond is the only music program it needs; `ei voices list` shows which voices may sing a released album). Only `ei book create` can start an album: the REST API, SDK, MCP, ACP and `ei run create` refuse one.
 Exit codes of `ei book create`: 0 written, 1 failed (output kept), 2 could not start, 3 stopped to ask for more budget (resume with `--resume --approve-spend`, only with the user's agreement).
 Interfaces: CLI (`ei`), REST API, Python SDK, MCP server (stdio, `ei serve mcp`: start_pipeline, create_run, get_run, list_runs, resume_run, cancel_run and read_artifact, plus grant_run and deny_run only with EI_MCP_ALLOW_SPEND), Agent Client Protocol (`ei acp`) and signed webhooks.
 
@@ -47,6 +48,7 @@ Interfaces: CLI (`ei`), REST API, Python SDK, MCP server (stdio, `ei serve mcp`:
 - [Evaluation](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/EVALUATION.md): `ei evaluate`, the rubric, the judge, and the bar a release must meet (spends real money)
 - [Live smoke test](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/LIVE_SMOKE_TEST.md): the capped test against a real model
 - [Architecture decision records](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/docs/adr)
+- [Research notes](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/docs/research): the sources behind the album, audiobook and screenplay decisions (licences, mastering, voicebanks, engraving)
 
 ## Contribute
 

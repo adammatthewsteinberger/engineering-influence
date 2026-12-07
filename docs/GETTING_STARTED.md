@@ -105,6 +105,10 @@ It exits `0` when everything passed, `1` when a check failed and `2` on setup tr
 completion to the local model, which stays on your machine, and one search request to each search you have
 configured.
 
+It does not check the audiobook narrator or an album's tools, and the install script does not install the
+`audiobook` extra. `ei book create` says what the narrator needs on its `audiobook:` line
+([AUDIOBOOKS.md](AUDIOBOOKS.md)), and checks an album's tools itself before a run starts ([ALBUMS.md](ALBUMS.md)).
+
 ## 3. Fill in your author profile
 
 Open `~/.config/engineering-influence/author.toml` and replace every value with your own. It is the title page,
@@ -127,16 +131,28 @@ ei book create --kind nonfiction "how to keep herbs alive indoors" --budget-usd 
   --out ./my-book --profile ~/.config/engineering-influence/author.toml
 ```
 
-It prints an estimate, then one line per stage as each finishes, then a summary. `--kind novel` writes a novel.
-`--out` must be a new or empty folder. `--budget-usd` is required even with the free model, where it is only a
+It prints an estimate, then an `audiobook:` line that says whether the book will also be narrated, then one line per
+stage as each finishes, then a summary. `--out` must be a new or empty folder. `--budget-usd` is required even with the free model, where it is only a
 cap. A whole book takes a long time; how long on your machine is not yet measured.
 
-`--source DIR` gives the run a folder of source files (`.md` and `.txt`, hidden files skipped, at most 2,000,000 bytes each). They are read when the run is created, numbered in name order, and kept inside the run as `source/NNN.md`, so the run never reads the folder again and the folder may be moved or deleted afterwards. An empty or missing folder is refused before any money is spent.
+`--kind` is one of four:
+
+| `--kind` | What it makes | What it needs | Page |
+|---|---|---|---|
+| `nonfiction` | a book argued from research | an idea | [BOOKS_AND_KDP.md](BOOKS_AND_KDP.md) |
+| `novel` | a novel, checked against its own story bible | an idea | [NOVELS.md](NOVELS.md) |
+| `screenplay` | a film script adapted from your files, as a PDF and an EPUB | `--source DIR` | [SCREENPLAYS.md](SCREENPLAYS.md) |
+| `album` | songs, sheet music and, unless `--no-release`, a recorded and mastered release package | `--genre`, and its own tools; it takes no `--source` | [ALBUMS.md](ALBUMS.md) |
+
+`--mode audiobook --source DIR` narrates a finished non-fiction manuscript or novel instead of writing one
+([AUDIOBOOKS.md](AUDIOBOOKS.md)).
+
+`--source DIR` gives the run a folder of source files (`.md` and `.txt`, hidden files skipped, at most 2,000,000 bytes each). They are read when the run is created, numbered in name order, and kept inside the run as `source/NNN.md`, so the run never reads the folder again and the folder may be moved or deleted afterwards. An empty or missing folder is refused before any money is spent. A `title.toml` in the folder is read too, and only a screenplay may have one ([SCREENPLAYS.md](SCREENPLAYS.md#the-title-page)).
 
 | Exit | Meaning | What to do |
 |---|---|---|
-| `0` | The book is written | Open `my-book/run/book/` and read `my-book/run/quality-report.json` |
-| `1` | The run failed, and a failed run is final; what it made is still in `my-book/` | Read the `issue:` lines it printed, fix the cause, and start a new run with a new `--out` |
+| `0` | The book is written | Open `my-book/run/book/` and read `my-book/run/quality-report.json`. A screenplay's or an album's files are under `run/` itself, not `run/book/`, whatever the closing line says |
+| `1` | The run failed, and a failed run is final; what it made is still in `my-book/`. Also when the `runtime` or `publishing` extra is missing, before anything starts | Read the `issue:` lines it printed, fix the cause, and start a new run with a new `--out`; for a missing extra, install it |
 | `2` | It could not start | The message says why |
 | `3` | It stopped to ask for more budget; nothing is lost | `ei book create --out ./my-book --resume --approve-spend` |
 
@@ -208,6 +224,10 @@ The gates a change must pass are in [CONTRIBUTING.md](../CONTRIBUTING.md) and [T
 
 ## Where to go next
 
+- Other kinds of work: [NOVELS.md](NOVELS.md), [SCREENPLAYS.md](SCREENPLAYS.md), [AUDIOBOOKS.md](AUDIOBOOKS.md) and
+  [ALBUMS.md](ALBUMS.md).
+- How the research stage searches, and how claims are checked: [RESEARCH.md](RESEARCH.md).
+- Give a stage your own guidance: [SKILLS.md](SKILLS.md).
 - Let an AI agent run it for you: [AGENTS_DRIVING.md](AGENTS_DRIVING.md).
 - Something went wrong: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - Every variable and what fails closed: [CONFIGURATION.md](CONFIGURATION.md).

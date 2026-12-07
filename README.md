@@ -3,8 +3,11 @@
 **Give it an idea. Get back a book you can publish.**
 
 **BLUF:** engineering-influence writes a complete book, non-fiction or a novel, with nobody in the loop, and
-hands you the files Amazon KDP asks for: interior PDF, EPUB, covers, listing and a quality report. One command
-installs it, one command writes a book, and a free model on your own machine does the writing.
+hands you the files Amazon KDP asks for: interior PDF, EPUB, covers, listing and a quality report, and an audiobook
+when the narrator is installed. The same command also adapts your notes into a screenplay (`--kind screenplay`) or
+makes an album (`--kind album`): lyrics, a score and sheet music and, with the music programs installed, sung and
+mastered audio and a release package. One command installs it, one command writes a book, and a free model on your
+own machine does the writing.
 
 ```bash
 # 1. Install everything a book needs (macOS with Homebrew, or Linux with apt-get)
@@ -53,6 +56,7 @@ The book lands in `./my-book/run/book/`. Nothing is uploaded: you read it, then 
 | `run/book/<slug>-ebook.jpg`, `<slug>-paperback-wrap.pdf` | The ebook cover, and the paperback wrap at the exact page count |
 | `run/book/listing.md` | Title, subtitle, description and seven keywords, ready to paste |
 | `run/book/MANIFEST.json` | What is in the bundle, with a checksum of every file |
+| `run/audiobook/chapters/*.mp3`, `run/audiobook/<title>.m4b` | The audiobook, when the narrator is installed (`--no-audiobook` skips it; [Audiobooks](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/AUDIOBOOKS.md)) |
 | `run/quality-report.json` | Pass or fail, every error and warning, and what was spent against the estimate |
 | `src/chapter_NN.md`, `books/*.toml` | The manuscript and its settings, to edit and rebuild with `ei book build` |
 
@@ -85,7 +89,7 @@ before it approves any extra spend.
 
 ## Choose your interface
 
-One controller layer, reached six ways.
+One controller layer, reached many ways.
 
 | You are… | Use | Start here |
 |---|---|---|
@@ -95,16 +99,20 @@ One controller layer, reached six ways.
 | Writing Python | SDK, sync or async | [`examples/sdk/`](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/examples/sdk) |
 | Wiring an AI host to a running stack | MCP server (stdio, `ei serve mcp`) | [`examples/mcp/`](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/examples/mcp) |
 | Receiving events | Signed webhooks | [`examples/webhooks/`](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/examples/webhooks) |
+| An editor that speaks the Agent Client Protocol | `ei acp` (stdio) | [docs/INTERACTIONS.md](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/INTERACTIONS.md#agent-client-protocol) |
 | Operating it | Health, metrics, logs | [`examples/observability/`](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/examples/observability) |
 
 The REST API, the SDK, the MCP server and the webhooks need the stack (a database, a broker and a worker):
 `sh examples/up.sh` starts one with generated credentials
 ([Getting started](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/GETTING_STARTED.md#run-the-stack)).
-`ei book create` needs none of that.
+`ei book create` needs none of that. An album can only be started with `ei book create`: the REST API, the SDK, MCP,
+ACP and `ei run create` refuse an album brief ([Albums](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/ALBUMS.md)).
 
-Prefer to install by hand? `uv tool install "engineering-influence[runtime,publishing,mcp] @ git+https://github.com/adammatthewsteinberger/engineering-influence"`
-installs `ei` alone. It is not on PyPI yet. The extras are `api`, `webhooks`, `runtime`, `mcp` and `publishing`
-(and `test` and `dev` for contributors).
+Prefer to install by hand? `uv tool install "engineering-influence[runtime,publishing,mcp,audiobook]"` installs
+the latest release of `ei` alone from PyPI; add `@ git+https://github.com/adammatthewsteinberger/engineering-influence@develop`
+for work not yet released. The extras are `api`, `webhooks`, `runtime`, `mcp`, `publishing`, `audiobook` (the default
+narrator), `audio` (the Apple-silicon narrator), `s3` and `tracing` (and `test` and `dev` for contributors). No extra
+installs an album's programs ([Albums](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/ALBUMS.md)).
 
 ## Documentation
 
@@ -136,21 +144,25 @@ installs `ei` alone. It is not on PyPI yet. The extras are `api`, `webhooks`, `r
 | [Testing](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/TESTING.md), [compatibility](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/COMPATIBILITY.md), [releasing](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/RELEASING.md) | The gates, what is promised to callers, and cutting a release |
 | [The documentation site](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/DOCUMENTATION_SITE.md) | How these pages become a website, and how to publish it |
 | [How these documents are written](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/STYLE.md) | The page pattern, and who the Professor and Daniel are |
-| [Decision records](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/docs/adr), [changelog](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/CHANGELOG.md) | Why it is built this way, and what changed |
+| [Decision records](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/docs/adr), [research notes](https://github.com/adammatthewsteinberger/engineering-influence/tree/main/docs/research), [changelog](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/CHANGELOG.md) | Why it is built this way, the sources behind it (licences included), and what changed |
 
 ## Limitations
 
 Read these before you depend on it.
 
-- **The writing is unproven.** It has run only against scripted servers, never a live model. No real model has
-  been measured against the quality bar.
+- **The writing is checked, not judged.** Complete books have been written end to end on a model, but no model has
+  been scored against the quality bar ([Evaluation](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/EVALUATION.md)).
 - **A person must read the book.** Checks catch a broken file, not a dull chapter. A fact-check stage accepts a claim
   only when it finds a quotation in a page it read; a claim no page supports is softened or removed, and reported in the
   quality report. It does not judge whether a page is right, so a wrong fact can still pass.
 - **Nothing uploads to KDP.** KDP has no publishing API. You upload the files and paste the listing.
 - **The first run needs a big download**: about 13 GB for the model and several GB for TeX.
-- **A novel gets three editing passes** (story, lines and copy) before its audit and build. It has no continuity repair
-  pass yet.
+- **A novel gets four editing passes** (story, lines, copy and continuity) before its audit and build. The continuity
+  pass re-reads each chapter against the story bible; it is not handed the continuity checker's findings.
+- **An album has never been sung with a real voicebank.** Its sheet music needs LilyPond; its audio needs FluidSynth
+  with a SoundFont, DiffSinger, ffmpeg and a voice whose terms you have attested with `ei voices attest`. The installer
+  adds none of them and `ei doctor --ready` does not check them; `ei book create --kind album` checks them before it
+  spends anything ([Albums](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/ALBUMS.md)).
 - **On the stack**, delivery is at least once (a crash can re-run a stage), run events go to any receivers you
   configure (see [WEBHOOKS.md](docs/WEBHOOKS.md)), and a run that fails sends `pipeline.failed`; the example compose file runs the worker on placeholder text
   (`EI_STAGE_EXECUTOR=deterministic`) until you point it at a model. A worker started any other way uses the free
@@ -186,3 +198,11 @@ The author's book on the thinking behind this project is *Engineering Influence:
 ## License
 
 MIT. See [LICENSE](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/LICENSE).
+
+The package also ships third-party data under its own terms, kept beside it: the CMU Pronouncing Dictionary
+(`src/engineering_influence/infrastructure/pronunciation/assets/`, BSD-style) and the DejaVu, EB Garamond and
+Libertinus fonts (`src/engineering_influence/infrastructure/publishing/assets/fonts/`, the DejaVu licence and the SIL
+Open Font License). The programs an album runs (LilyPond, FluidSynth, ffmpeg, DiffSinger) keep their own licences:
+they are installed separately and only run, never imported
+([ADR 0020](https://github.com/adammatthewsteinberger/engineering-influence/blob/main/docs/adr/0020-gpl-tools-run-as-subprocesses-and-cmudict-data-is-vendored.md)), and the
+`worker-music` image carries their notice at `/usr/share/doc/engineering-influence-music/NOTICE`.

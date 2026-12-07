@@ -38,3 +38,12 @@ The `screenplay` stage produces a script; the next step is video. The research i
   Omni Flash 1.2, scored for character and voice consistency, with real cost recorded.
 - The `pipeline-ai-film-production` skill names Sora 2 and older models and should be updated.
 - Prices and rankings move monthly; re-check them before each production.
+
+## Amendment of 2026-12-07: what is built
+
+Recorded on 2026-12-07. The status stays proposed, and the decision above is left as written.
+
+- **The OpenRouter adapter is built**: `OpenRouterVideoGenerator` in `infrastructure/video/`, behind
+  `VideoGeneratorInterface` in `interfaces/` (named `VideoGeneratorPort` above). The screenplay's `video` stage uses it
+  when `EI_VIDEO_PROVIDER=openrouter` and `EI_OPENROUTER_API_KEY` is set ([SCREENPLAYS.md](../SCREENPLAYS.md)).
+- **The local previsualisation adapter is not built.** There is no LTX-2.3 or MLX video adapter.

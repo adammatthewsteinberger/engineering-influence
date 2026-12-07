@@ -2,6 +2,8 @@
 
 Status: run 2026-12-06 (throwaway; results below)
 
+**What shipped (2026-12-07).** LilyPond makes both the PDF and the first-page SVG preview (`infrastructure/engraving/lilypond_engraver.py` runs it twice, once with `-dbackend=svg`). Verovio is not used: the package has no `verovio` dependency and no `music` extra. The recommendation below is kept as the spike wrote it.
+
 **Question.** Which of LilyPond 2.24, LilyPond 2.26 and Verovio handles each feature a lead sheet needs, and how is each installed on Debian stable and on arm64 Linux?
 
 **Method.** Hand-build one lead sheet in each, with chord names, syllable hyphens and extenders, multiple verses, and

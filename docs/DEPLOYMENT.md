@@ -10,13 +10,15 @@ optional ones are listed after the table.
 | Object | Purpose |
 |---|---|
 | `ServiceAccount` | The pods' identity. The API token is not mounted into any pod. |
-| `ConfigMap` | Non-secret settings: `EI_HOST`, `EI_PORT`, `EI_QUEUE_NAME`. |
+| `ConfigMap` | Non-secret settings: every key under `config:` in the values (by default `EI_HOST`, `EI_PORT`, `EI_QUEUE_NAME`), plus the S3 settings when `artifactStore.kind=s3` and `EI_OTLP_ENDPOINT` when tracing or the collector is on. |
 | `Service` | Cluster-internal access to the API on port 8000. |
 | `Deployment` (API) | `ei serve api`, with liveness on `/health/live` and readiness on `/health/ready`. |
 | `Deployment` (worker) | `ei serve worker`, which runs the book stages. |
-| `Job` (migration) | `ei db upgrade`, run as a Helm hook before each install and upgrade. |
+| `Job` (migration) | `ei db upgrade`, run as a Helm hook: before each install and upgrade, or after them when `postgres.enabled` is on, since the in-cluster database is created by the same install (the Job then waits for its port). |
 
-Every pod runs as a non-root user with a read-only root filesystem, all capabilities dropped and `/tmp` on an `emptyDir`.
+Every app pod (the API, the worker and the migration Job) runs as a non-root user with a read-only root filesystem, all
+capabilities dropped and `/tmp` on an `emptyDir`. The optional in-cluster Postgres and RabbitMQ run as non-root with every
+capability dropped, but their root filesystems are writable.
 
 Optional objects, each behind its own value: the in-cluster Postgres and RabbitMQ (`postgres.enabled`, `rabbitmq.enabled`);
 SeaweedFS for run files (`seaweedfs.enabled`, with its NetworkPolicy and bucket Job); OpenBao and the External Secrets
@@ -47,7 +49,14 @@ Create the Secret before installing. It must hold:
 - `EI_DATABASE_URL`: a SQLAlchemy URL, for example `postgresql+psycopg://user:pw@postgres:5432/ei`
 - `EI_RABBITMQ_URL`: for example `amqp://user:pw@rabbitmq:5672/`
 - `EI_API_KEYS`: comma-separated keys, each at least 24 characters
-- any model or search keys your run settings name (see [CONFIGURATION.md](CONFIGURATION.md))
+- with `artifactStore.kind=s3`: `EI_S3_ACCESS_KEY_ID` and `EI_S3_SECRET_ACCESS_KEY`
+- with `observability.enabled`: the key the API accepts on `/metrics` (`EI_METRICS_API_KEY`, or the name in
+  `observability.metricsApiKeyName`)
+
+**Limit:** the pods read only these keys of the Secret, each by name. The chart has no `envFrom` for the Secret, so any
+other key you put there (a model key, a search key, `EI_WEBHOOK_SECRET`) never reaches a pod. The only other way in is
+`config:`, which becomes a plain ConfigMap, so do not put a secret there. Until the chart passes more keys, a deployed
+worker cannot use a paid model, a search key or signed webhooks without putting a secret in that ConfigMap.
 
 ```bash
 kubectl create secret generic ei-secrets \
@@ -64,11 +73,24 @@ helm install ei deploy/helm/engineering-influence \
   --set image.repository=registry.example.com/engineering-influence
 ```
 
-`image.repository` is a placeholder in the defaults; set it to the registry you push the image to. The image tag
-defaults to the chart's `appVersion`.
+`image.repository` defaults to the project's GHCR image, `ghcr.io/adammatthewsteinberger/engineering-influence`, and
+`image.tag` to `"0.1.0"` in `values.yaml`; there is no fallback to the chart's `appVersion`. Set `image.tag` to the
+release you mean to run (the release workflow publishes `<version>` and `<version>-tex`, for example `1.0.2` and
+`1.0.2-tex`), and `image.repository` to your own registry if you push the image there.
 
 To build books, the worker needs the TeX image, so set `worker.image.tag` to a `worker-tex` build (see
 [WORKER_IMAGE.md](WORKER_IMAGE.md)). The slim worker writes every chapter but fails at `build`.
+
+The chart never sets `EI_STAGE_EXECUTOR`, so the worker uses its default, `local`: a model served at `127.0.0.1`, which
+inside the pod is the pod itself, where nothing listens, so a run fails when its first stage calls the model (the worker
+starts without contacting it). For a trial with no model, add `--set config.EI_STAGE_EXECUTOR=deterministic`, which writes
+placeholder stages at no cost. A local model elsewhere needs `config.EI_LOCAL_URL` (and `config.EI_SEARXNG_URL` for the
+research stage) set to addresses the pod can reach. The chart mounts no volume for profile, catalog or lock
+files, so `EI_STAGE_EXECUTOR=model` cannot be used from it as it stands, and its key could not reach the pod anyway (see
+[The Secret](#the-secret)).
+
+A worker never receives an album run. The REST API, the SDK, the MCP and ACP servers and `ei run create` refuse every
+album brief with `RUN_KIND_UNSUPPORTED`; only `ei book create`, which runs every stage in its own process, starts one.
 
 ## Checks
 
@@ -77,12 +99,16 @@ helm lint deploy/helm/engineering-influence --set existingSecret=ei-secrets
 helm template ei deploy/helm/engineering-influence --set existingSecret=ei-secrets
 ```
 
-The chart's version is `0.1.0`, the same as the package's `__version__`.
+The chart's version is `0.1.0`. It is versioned separately from the package, whose `__version__` is `1.0.2`.
 
-CI runs these checks on every push (the `kubernetes` job in `.github/workflows/ci.yml`): `helm lint` and a `kubeconform`
-validation of the render, once with the defaults and once with every optional object on; `kubectl kustomize` plus the same
-validation for the `dev` and `prod` overlays; and a Trivy scan of the image that fails on fixable HIGH and CRITICAL
-findings. `kubeconform` skips the CRDs it has no schema for (External Secrets, KEDA), so a typo in those objects is not
+CI runs these checks on every push and pull request that changes more than docs (the `kubernetes` job in
+`.github/workflows/ci.yml` is skipped when only `docs/`, Markdown files or `changelog.d/` change): `helm lint` and a
+`kubeconform` validation of the render, once with the defaults and once with most optional objects on; `kubectl
+kustomize` plus the same validation for the `dev` and `prod` overlays; and a Trivy scan of the runtime image that fails
+on fixable HIGH and CRITICAL findings. The second render turns on OpenBao, Postgres, RabbitMQ, the observability, log and
+tracing stacks, SeaweedFS with `artifactStore.kind=s3`, and both autoscalers. It leaves `otelCollector`, `ingress`,
+`networkPolicy` and `podDisruptionBudget` off, so CI does not render those. The `worker-tex` and `worker-music` images
+are not scanned. `kubeconform` skips the CRDs it has no schema for (External Secrets, KEDA), so a typo in those objects is not
 caught by CI; check them with `kubectl apply --dry-run=server` against a cluster that has the CRDs.
 
 ## Object storage
@@ -96,8 +122,9 @@ By default a run's files stay in Postgres. To keep them in a bucket, set `artifa
   This is a single replica with one volume: it is not highly available, so use an external service for production.
 
 The S3 credentials are two keys of the same Secret, `EI_S3_ACCESS_KEY_ID` and `EI_S3_SECRET_ACCESS_KEY`, read by the
-API, the worker and SeaweedFS's identity file. The image tags in `values.yaml` (`chrislusf/seaweedfs`, `curlimages/curl`,
-`busybox`) are pinned to versions you should check against your registry before production.
+API, the worker and SeaweedFS's identity file. The image tags in `values.yaml` (`chrislusf/seaweedfs`, `curlimages/curl`)
+are pinned to versions you should check against your registry before production. `busybox:1.37` (the SeaweedFS and
+migration init containers) is fixed in the templates, not in `values.yaml`, so changing it means editing the chart.
 
 ```bash
 helm install ei deploy/helm/engineering-influence \
@@ -220,8 +247,9 @@ Each overlay sets its namespace (`ei-dev` or `ei`), its replica counts and its i
 kubectl apply -k deploy/kustomize/overlays/prod
 ```
 
-The base expects the `ei-secrets` Secret in the overlay's namespace. The image is a placeholder repository; change the
-overlay's `images` entry to yours.
+The base expects the `ei-secrets` Secret in the overlay's namespace. Both overlays name the project's GHCR image,
+`ghcr.io/adammatthewsteinberger/engineering-influence`, with the tag `0.1.0`; change the overlay's `images` entry to the
+release and registry you use.
 
 ## GitOps with Argo CD
 
@@ -240,8 +268,9 @@ kubectl apply -f deploy/argocd/application.yaml
 
 The dev values put Postgres, OpenBao and the object store outside the chart, so they must exist before the first sync:
 
-1. A Postgres and an S3-compatible store for dev, reachable from `ei-dev`. Their addresses go in the `EI_DATABASE_URL`,
-   `EI_S3_*` and related keys below.
+1. A Postgres for dev, reachable from `ei-dev`. Its address goes in the `EI_DATABASE_URL` key below. `values-dev.yaml`
+   does not set `artifactStore.kind`, so run files stay in that Postgres; an S3-compatible store (and the `EI_S3_*`
+   keys) is needed only if you add `artifactStore.kind=s3`.
 2. An OpenBao you run, and its address in `openbao.server` in `values-dev.yaml`. The chart refuses to render without it.
    The Application shows a render error until that address is set.
 3. The app's values stored once in that OpenBao's KV path `secret/ei`, under the keys in `openbao.keys` (the chart's
@@ -259,8 +288,22 @@ ExternalSecret). If the chart gains a kind, add it to the project's `namespaceRe
 Because the sync is automated, `develop` should require reviewed pull requests, since a merge there reaches the cluster.
 
 The `ei-secrets` Secret is created by the External Secrets Operator from OpenBao, never from git. The image is the release
-tag `0.1.0rc1` in `values-dev.yaml`, which the registry must allow the cluster to pull. The Kustomize overlays under
+tag `0.1.0rc2` in `values-dev.yaml`, which the registry must allow the cluster to pull. The Kustomize overlays under
 `deploy/kustomize/overlays` remain for clusters that do not use Helm; the dev Application no longer syncs them.
+
+## Signed images and admission policies
+
+A release publishes two images to GHCR, the runtime image (`<version>`) and the TeX worker (`<version>-tex`), and the
+release workflow signs each by digest with cosign, keyless, under the workflow's own GitHub identity, and attaches build
+provenance. No key is stored. The `worker-music` image is not published.
+
+`deploy/kyverno/policies.yaml` holds Kyverno policies for namespaces labelled `policy.ei/restricted=true`. Two deny: a pod
+that is not non-root or has a privileged container, and an app pod (the API, the worker or the migration) with a container
+or init container that has no memory limit. Two only audit: any container without a memory limit, and an app image from
+`ghcr.io/adammatthewsteinberger/engineering-influence` that the release workflow on `main` did not sign. The signature
+check reports an unsigned image; it does not refuse it yet. It needs a Kyverno that serves the `policies.kyverno.io/v1`
+`ImageValidatingPolicy`.
+
 ## Not in this chart yet
 
 The Loki, Prometheus and OpenBao pieces are not built as subcharts: the plan's subchart approach needs remote chart

@@ -1,6 +1,6 @@
 # ADR 0021: Vocals are sung by DiffSinger and polished only if the checks pass
 
-Status: accepted
+Status: accepted. Amended 2026-12-07: see the amendment at the end.
 
 ## Context
 
@@ -24,3 +24,15 @@ voice. The user chose a hybrid with automatic checks and no human review pause.
 
 - The release never depends on the polish engine; losing it costs realism, not correctness.
 - GPU engines are host-run (Apple Silicon) or a separate worker, not part of the base image.
+
+## Amendment (2026-12-07)
+
+What shipped differs from the decision above. Current behaviour is in [ALBUMS.md](../ALBUMS.md).
+
+- **Spike A failed the gate**: 0 of 30 ACE-Step 1.5 cover tries passed ([the results](../research/album-spike-a-vocal-chain.md)).
+  Polish is deferred and the DiffSinger take is the vocal. No polish engine ships; the `polish_vocals` stage runs only a
+  program the user names in `EI_VOCAL_POLISH`, with a checks program in `EI_VOCAL_QC`.
+- **The drift limit of 0.25 is a first guess.** Spike A's covers drifted 0.11 to 0.29 from their guide.
+- **Checkpoints are recorded, not checked.** The catalog refuses a checkpoint listed without a sha256, but the singer does
+  not compare the files against those hashes, and no shipped bank lists a checkpoint.
+- **Engine commits are not pinned.** DiffSinger runs from whatever checkout `EI_DIFFSINGER_HOME` names.

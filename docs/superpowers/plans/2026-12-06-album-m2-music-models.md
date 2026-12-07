@@ -1,5 +1,7 @@
 # Album Kind, M2 Music Models Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** Add the frozen, validated score primitives under `src/engineering_influence/models/music/` that M3 to M7 build on.

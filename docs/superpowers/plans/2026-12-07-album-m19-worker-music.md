@@ -1,5 +1,7 @@
 # Album Kind, M19 Music Worker Image Implementation Plan
 
+Status: done; historical plan. Current behaviour is in [docs/ALBUMS.md](../../ALBUMS.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** A `worker-music` Docker target holds the programs an album runs as separate programs, a CI job runs the album toolchain tests and the image for real, and the docs say what is and is not in the image.
