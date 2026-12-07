@@ -125,8 +125,6 @@ fail_under = 100
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-# `spikes/` holds throwaway experiments whose results are written up in docs/research; they are not shipped code.
-extend-exclude = ["spikes"]
 
 [tool.ruff.lint]
 # Docstring rules (E21): every public module, class, function, method and magic method is documented.
