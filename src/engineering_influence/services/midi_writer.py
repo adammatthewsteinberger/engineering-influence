@@ -4,6 +4,7 @@
 import struct
 from typing import ClassVar
 
+from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.models.music.duration import Duration
 from engineering_influence.models.music.score import Score
 from engineering_influence.services.interfaces.midi_writer_interface import MidiWriterInterface
@@ -28,6 +29,12 @@ class MidiWriter(MidiWriterInterface):
 
     def _conductor(self, score: Score) -> list[tuple[int, int, bytes]]:
         time, key = score.time, score.key
+        if time.numerator > 255:
+            raise ApplicationError(
+                code="SCORE_UNWRITABLE",
+                message=f"the score cannot be written out: a MIDI time signature holds at most 255 beats, not {time.numerator}",
+                http_status=422,
+            )
         beat = {1: 0, 2: 1, 4: 2, 8: 3, 16: 4, 32: 5}[time.denominator]
         minor = 1 if key.mode == "minor" else 0
         return [

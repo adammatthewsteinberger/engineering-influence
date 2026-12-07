@@ -56,6 +56,11 @@ def test_a_held_syllable_inside_a_word_gets_a_hyphen_not_an_extender(
         (36, ("C", "major"), "c,4"),
         (48, ("C", "major"), "c4"),
         (24, ("C", "major"), "c,,4"),
+        (67, ("G", "minor"), "g'4"),
+        (66, ("G", "minor"), "fis'4"),
+        (65, ("F#", "major"), "eis'4"),
+        (71, ("Gb", "major"), "ces''4"),
+        (69, ("A#", "minor"), "gisis'4"),
     ],
 )
 def test_pitches_are_spelled_by_key_with_octave_marks(

@@ -31,7 +31,7 @@ class NoteSplitter(NoteSplitterInterface):
             raise ApplicationError(
                 code="SCORE_UNWRITABLE",
                 message=(
-                    f"the score cannot be written out: the stretch of {ticks} ticks at tick {start_tick} is not a "
+                    f"the score cannot be written out: the note, rest or chord of {ticks} ticks at tick {start_tick} is not a "
                     f"multiple of {self.GRID} ticks (a 64th note); triplets and finer lengths are not supported"
                 ),
                 http_status=422,

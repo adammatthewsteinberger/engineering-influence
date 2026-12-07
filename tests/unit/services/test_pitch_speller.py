@@ -18,6 +18,14 @@ speller = PitchSpeller()
         (("A", "minor"), "D#5", ("D", 1, 5)),
         (("D", "minor"), "A#4", ("B", -1, 4)),
         (("C", "major"), "B3", ("B", 0, 3)),
+        (("G", "minor"), "F#4", ("F", 1, 4)),
+        (("D", "minor"), "C#5", ("C", 1, 5)),
+        (("G", "minor"), "E4", ("E", 0, 4)),
+        (("F#", "major"), "F4", ("E", 1, 4)),
+        (("Gb", "major"), "B4", ("C", -1, 5)),
+        (("Cb", "major"), "B3", ("C", -1, 4)),
+        (("A#", "minor"), "A4", ("G", 2, 4)),
+        (("A#", "minor"), "G4", ("F", 2, 4)),
     ],
 )
 def test_a_pitch_is_spelled_the_way_its_key_writes_it(

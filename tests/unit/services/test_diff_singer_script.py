@@ -67,6 +67,27 @@ def test_a_leading_rest_puts_the_first_note_at_its_offset(
     assert phrase["offset"] == 1.0
 
 
+@pytest.mark.parametrize(
+    "notes, syllables",
+    [
+        ([(60, 0, 480, 0), (62, 480, 480, None), (64, 2400, 480, None)], (Syllable("rain", 1),)),
+        ([(60, 0, 480, 0), (62, 480, 480, None), (64, 1200, 480, None)], (Syllable("rain", 1),)),
+        ([(60, 0, 480, 0), (62, 2400, 480, 1)], WORDS[:2]),
+    ],
+)
+def test_a_rest_inside_a_word_or_before_a_held_note_is_refused(
+    build_score: Callable[..., Score],
+    pronunciations: object,
+    notes: list[tuple[int, int, int, int | None]],
+    syllables: tuple[Syllable, ...],
+) -> None:
+    score = build_score(notes, syllables)
+    with pytest.raises(ApplicationError) as caught:
+        script(pronunciations).write(score)
+    assert caught.value.code == "SCORE_UNWRITABLE"
+    assert "inside a word or before a held note" in caught.value.message
+
+
 def test_a_phone_the_bank_map_lacks_is_refused(
     build_score: Callable[..., Score], pronunciations: object
 ) -> None:

@@ -48,6 +48,15 @@ class DiffSingerScript(DiffSingerScriptInterface):
         cursor = 0
         for note in score.notes:
             gap = score.tempo.seconds(note.start_tick - cursor)
+            if note.start_tick > cursor and note.syllable_index not in spoken:
+                raise ApplicationError(
+                    code="SCORE_UNWRITABLE",
+                    message=(
+                        f"the score cannot be written out: a rest at tick {cursor} falls inside a word or before "
+                        "a held note, which a DiffSinger script cannot express"
+                    ),
+                    http_status=422,
+                )
             if not phrases or gap >= self._min_rest:
                 phrases.append([])
                 texts.append([])

@@ -4,6 +4,7 @@ import pytest
 from amazing_grace import amazing_grace
 from midi_reader import read
 
+from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.models.music.score import Score
 from engineering_influence.models.music.syllable import Syllable
 from engineering_influence.models.music.time_signature import TimeSignature
@@ -87,6 +88,14 @@ def test_a_single_syllable_word_ends_with_a_space(build_score: Callable[..., Sco
     score = build_score([(60, 0, 480, 0)], (Syllable("la", 1),))
     _, _, tracks = read(writer.write(score))
     assert [p for _, k, p in tracks[1] if k == "meta:05"] == [b"la "]
+
+
+def test_a_time_signature_with_more_than_255_beats_cannot_be_written(
+    build_score: Callable[..., Score],
+) -> None:
+    with pytest.raises(ApplicationError) as caught:
+        writer.write(build_score([(60, 0, 480, 0)], time=TimeSignature(256, 4)))
+    assert caught.value.code == "SCORE_UNWRITABLE"
 
 
 def test_the_same_score_gives_the_same_bytes() -> None:

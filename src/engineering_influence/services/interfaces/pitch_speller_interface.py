@@ -18,4 +18,4 @@ class PitchSpellerInterface(ABC):
 
     @abstractmethod
     def spell(self, pitch: Pitch, key: KeySignature) -> tuple[str, int, int]:
-        """The letter, the alteration (-1, 0 or 1) and the octave of the pitch."""
+        """The letter, the alteration (-2 to 2) and the octave of the pitch."""

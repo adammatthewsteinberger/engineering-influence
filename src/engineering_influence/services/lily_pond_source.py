@@ -140,7 +140,7 @@ class LilyPondSource(LilyPondSourceInterface):
 
     @staticmethod
     def _name(step: str, alter: int) -> str:
-        return step.lower() + ("is" if alter > 0 else "es" if alter < 0 else "")
+        return step.lower() + ("is" * alter if alter > 0 else "es" * -alter)
 
     @staticmethod
     def _quote(text: str) -> str:
