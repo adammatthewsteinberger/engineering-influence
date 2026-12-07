@@ -1,0 +1,25 @@
+# Genre profile: Rock. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "rock"
+title = "Rock"
+forms = [
+  ["intro", "verse", "chorus", "verse", "chorus", "bridge", "chorus", "outro"],
+  ["verse", "pre_chorus", "chorus", "verse", "pre_chorus", "chorus", "bridge", "chorus"],
+]
+min_seconds = 170
+max_seconds = 260
+first_chorus_min = 35
+first_chorus_max = 60
+tempo_min = 100
+tempo_max = 150
+meters = ["4/4"]
+harmony_style = "functional"
+max_borrowed = 3
+step_inertia = 0.1
+max_mean_interval = 4.5
+hook_low = 5
+hook_high = 9
+swing = 0.0
+instrumentation = [29, 27, 33]
+drum_groove = "backbeat"
+voice_styles = ["raspy", "powerful"]
+singalong = false

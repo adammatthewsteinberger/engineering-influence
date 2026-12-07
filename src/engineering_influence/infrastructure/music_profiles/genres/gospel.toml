@@ -1,0 +1,25 @@
+# Genre profile: Gospel. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "gospel"
+title = "Gospel"
+forms = [
+  ["intro", "verse", "chorus", "verse", "chorus", "bridge", "chorus", "chorus", "outro"],
+  ["verse", "chorus", "bridge", "chorus", "chorus"],
+]
+min_seconds = 180
+max_seconds = 330
+first_chorus_min = 40
+first_chorus_max = 90
+tempo_min = 70
+tempo_max = 130
+meters = ["4/4", "12/8", "6/8"]
+harmony_style = "functional"
+max_borrowed = 5
+step_inertia = 0.1
+max_mean_interval = 4.5
+hook_low = 5
+hook_high = 12
+swing = 0.15
+instrumentation = [16, 0, 33]
+drum_groove = "gospel_backbeat"
+voice_styles = ["powerful", "soulful"]
+singalong = true

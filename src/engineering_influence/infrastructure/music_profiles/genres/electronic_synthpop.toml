@@ -1,0 +1,25 @@
+# Genre profile: Electronic and synth-pop. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "electronic_synthpop"
+title = "Electronic and synth-pop"
+forms = [
+  ["intro", "verse", "pre_chorus", "chorus", "verse", "pre_chorus", "chorus", "bridge", "chorus", "outro"],
+  ["intro", "verse", "chorus", "verse", "chorus", "bridge", "chorus", "outro"],
+]
+min_seconds = 150
+max_seconds = 240
+first_chorus_min = 30
+first_chorus_max = 60
+tempo_min = 100
+tempo_max = 135
+meters = ["4/4"]
+harmony_style = "loop"
+max_borrowed = 3
+step_inertia = 0.02
+max_mean_interval = 4.0
+hook_low = 5
+hook_high = 7
+swing = 0.0
+instrumentation = [80, 88, 38]
+drum_groove = "four_on_floor"
+voice_styles = ["bright", "breathy"]
+singalong = false

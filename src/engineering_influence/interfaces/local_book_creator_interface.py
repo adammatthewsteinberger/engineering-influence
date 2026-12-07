@@ -42,6 +42,7 @@ class LocalBookCreatorInterface(ABC):
         revision: int = 1,
         revision_date: str | None = None,
         audiobook: bool = True,
+        release: bool = True,
     ) -> BookRun:
         """Run the brief's plan, with its source files, until the run finishes or stops."""
 

@@ -265,3 +265,21 @@ def test_a_book_run_can_leave_the_audiobook_out_and_says_what_the_audiobook_woul
             creator.close()
     assert run.status is RunStatus.COMPLETED
     assert len(heard) == 13 and heard[-1] == "build: completed"
+
+
+def test_an_album_is_started_with_its_release_and_the_tools_are_checked_first(
+    tmp_path: Path,
+) -> None:
+    """The release gate is open here: the refusal is the tool check, not "only ``ei book create`` can"."""
+    from engineering_influence.models.book_brief import BookBrief
+    from engineering_influence.models.music.album_spec import AlbumSpec
+
+    brief = BookBrief(BookKind.ALBUM, "a long drive", 5_000_000, album=AlbumSpec("pop"))
+    with serve() as server:
+        creator = made(tmp_path, server.url, EI_LILYPOND=str(tmp_path / "no-lilypond"))
+        try:
+            with pytest.raises(ApplicationError) as refused:
+                creator.start(brief, lambda line: None)
+        finally:
+            creator.close()
+    assert refused.value.code != "RUN_KIND_UNSUPPORTED"

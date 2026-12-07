@@ -1,0 +1,25 @@
+# Genre profile: Jazz standard. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "jazz_standard"
+title = "Jazz standard"
+forms = [
+  ["intro", "verse", "verse", "bridge", "verse", "outro"],
+  ["verse", "verse", "bridge", "verse"],
+]
+min_seconds = 120
+max_seconds = 300
+first_chorus_min = 30
+first_chorus_max = 90
+tempo_min = 80
+tempo_max = 200
+meters = ["4/4", "3/4"]
+harmony_style = "functional"
+max_borrowed = 8
+step_inertia = 0.15
+max_mean_interval = 4.0
+hook_low = 5
+hook_high = 12
+swing = 0.6
+instrumentation = [0, 32, 65]
+drum_groove = "swing_brushes"
+voice_styles = ["smooth", "breathy"]
+singalong = false
