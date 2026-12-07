@@ -1,7 +1,8 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Reads the tracklist a model wrote."""
 
-from typing import Any
+import re
+from typing import Any, ClassVar
 
 from engineering_influence.models.music.key_signature import KeySignature
 from engineering_influence.models.music.song_plan import SongPlan
@@ -17,7 +18,17 @@ from engineering_influence.services.interfaces.tracklist_parser_interface import
 class TracklistParser(TracklistParserInterface):
     """The answer is a JSON object with a ``songs`` list. Each song has ``title``, ``premise``, ``form`` (a number),
     ``key`` (such as ``Bb minor``), ``bpm``, ``meter``, ``seconds`` and ``arousal``, and may have a ``voice`` of
-    ``part`` and ``style``. Songs are numbered in the order given."""
+    ``part`` and ``style``. Songs are numbered in the order given.
+
+    A key may spell its accidental as a sign (``B♭``) or a word (``B flat``). A key with no signature of its own, such
+    as ``Db minor`` (eight flats), is respelled as the key with the same notes that has one (``C# minor``), so a model's
+    unusual spelling never stops a run."""
+
+    ACCIDENTAL: ClassVar[re.Pattern[str]] = re.compile(r"\s+(flat|sharp)\b", re.IGNORECASE)
+    RESPELLED: ClassVar[dict[str, dict[str, str]]] = {
+        "major": {"D#": "Eb", "G#": "Ab", "A#": "Bb", "E#": "F", "B#": "C", "Fb": "E"},
+        "minor": {"Db": "C#", "Gb": "F#", "Cb": "B", "Fb": "E", "E#": "F", "B#": "C"},
+    }
 
     def __init__(self, document: ModelJsonInterface) -> None:
         """Read the JSON with `document`."""
@@ -39,22 +50,29 @@ class TracklistParser(TracklistParserInterface):
     def _song(self, number: int, item: Any) -> SongPlan:
         if type(item) is not dict:
             raise ValueError("a song is a JSON object")
-        key = str(self._field(item, "key")).split()
-        if len(key) != 2:
-            raise ValueError("the key is a tonic and a mode, such as 'Bb minor'")
-        tonic = key[0].replace("♭", "b").replace("♯", "#")
+        key = self._key(str(self._field(item, "key")))
         return SongPlan(
             number=number,
             title=self._field(item, "title"),
             premise=self._field(item, "premise"),
             form=self._field(item, "form"),
-            key=KeySignature(tonic[:1].upper() + tonic[1:], key[1].lower()),
+            key=key,
             bpm=self._field(item, "bpm"),
             meter=self._field(item, "meter"),
             seconds=self._field(item, "seconds"),
             arousal=self._field(item, "arousal"),
             request=self._request(item.get("voice")),
         )
+
+    def _key(self, text: str) -> KeySignature:
+        words = self.ACCIDENTAL.sub(
+            lambda found: "b" if found.group(1).lower() == "flat" else "#", text
+        ).split()
+        if len(words) != 2:
+            raise ValueError("the key is a tonic and a mode, such as 'Bb minor'")
+        tonic = words[0].replace("♭", "b").replace("♯", "#")
+        tonic, mode = tonic[:1].upper() + tonic[1:], words[1].lower()
+        return KeySignature(self.RESPELLED.get(mode, {}).get(tonic, tonic), mode)
 
     @staticmethod
     def _field(item: dict[str, Any], name: str) -> Any:

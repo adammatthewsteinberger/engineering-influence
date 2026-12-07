@@ -76,11 +76,17 @@ class HarmonyParser(HarmonyParserInterface):
         spans: list[ChordSpan] = []
         for number, name in enumerate(names):
             try:
-                chord = ChordSymbol.parse(name)
+                chord = ChordSymbol.parse(self._spelled(name))
             except ValueError as error:
                 raise self._refuse(str(error)) from error
             spans.append(ChordSpan(chord, start + number * each, Duration(each)))
         return spans
+
+    @staticmethod
+    def _spelled(name: str) -> str:
+        """The chord with flat and sharp signs as b and #, and its root and bass capitalised (``d♭/a♭`` is ``Db/Ab``)."""
+        head, slash, bass = name.strip().replace("♭", "b").replace("♯", "#").partition("/")
+        return head[:1].upper() + head[1:] + slash + bass[:1].upper() + bass[1:]
 
     @staticmethod
     def _refuse(reason: str) -> ApplicationError:

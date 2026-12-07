@@ -81,7 +81,10 @@ back and checked: the syllables against a dictionary, the stress against the bea
 voice, the length against the plan. Before the words are checked, a word the model left whole (`ticking`, where the
 prompt asks for `tick-ing`) or split into a count the dictionary does not give (`ar-ri-ve`) is split again into the nearest
 count one of its pronunciations has, the smaller on a tie, because a word's syllables are its notes. A word whose split the
-dictionary allows (`fire` whole or `fi-re`) and a word the dictionary does not know are left as written. Only the count comes from the dictionary;
+dictionary allows (`fire` whole or `fi-re`) and a word the dictionary does not know are left as written. A song's key
+may be written with a sign or a word (`B♭ minor`, `B flat minor`), and a key with no signature of its own (`Db minor`,
+which would need eight flats) is read as the key with the same notes that has one (`C# minor`). Chords and notes may use
+the signs too (`B♭m`, `F♯4`), and a chord's root may be lowercase. Only the count comes from the dictionary;
 where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted once more with the problems quoted; if it fails again the
 run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 

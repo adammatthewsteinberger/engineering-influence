@@ -86,3 +86,10 @@ def test_chords_that_cannot_share_a_bar_evenly_are_refused() -> None:
 
 def test_a_chord_the_lead_sheet_does_not_use_is_refused() -> None:
     assert "not a chord" in refused(reply({"label": "verse", "bars": ["H#"]}))
+
+
+def test_chords_may_use_flat_and_sharp_signs_and_a_lowercase_root() -> None:
+    harmony = parser.parse(
+        reply({"label": "verse", "bars": [["B♭m", "E♭"], ["F♯m7", "cm"], ["d♭/A♭"]]}), FOUR_FOUR
+    )
+    assert [c.chord.text for c in harmony.chords] == ["Bbm", "Eb", "F#m7", "Cm", "Db/Ab"]
