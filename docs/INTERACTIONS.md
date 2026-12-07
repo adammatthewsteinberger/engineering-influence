@@ -144,6 +144,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `EVALUATION_OUT_NOT_EMPTY` | 409 |
 | `EXPORT_NAME_CLASH` | 500 |
 | `EXPORT_TARGET_NOT_EMPTY` | 409 |
+| `HARMONY_UNPARSEABLE` | 422 |
 | `INVALID_JOB_PAYLOAD` | 422 |
 | `JUDGE_ANSWER_INVALID` | 502 |
 | `JUDGE_ANSWER_UNUSABLE` | 502 |
@@ -170,6 +171,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `MCP_SESSION_EXPIRED` | 502, 503 |
 | `MCP_TOOL_ERROR` | 502 |
 | `MCP_URL_REFUSED` | 502, 503 |
+| `MELODY_UNPARSEABLE` | 422 |
 | `METADATA_INVALID` | 422 |
 | `MODEL_CATALOG_INVALID` | 503 |
 | `MODEL_PROBE_FAILED` | 502 |
@@ -215,6 +217,8 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `SANDBOX_UNAVAILABLE` | 503 |
 | `SCENE_CARDS_UNREADABLE` | 422 |
 | `SCHEMA_OUT_OF_DATE` | 503 |
+| `SCORE_INVALID` | 422 |
+| `SCORE_LYRIC_MISMATCH` | 422 |
 | `SCREENPLAY_ANCHORS_INVALID` | 422 |
 | `SCREENPLAY_ASSEMBLE_SCRIPT_INVALID` | 422 |
 | `SCREENPLAY_AUDIT_INVALID` | 422 |
