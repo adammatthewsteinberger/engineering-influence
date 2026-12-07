@@ -1,0 +1,17 @@
+engineering-influence: the music worker image (`worker-music`)
+
+This image carries separate programs that `ei` only runs, never imports. They are installed from Debian packages
+and keep their own licences:
+
+  ffmpeg              GPL-2+ (Debian builds it with GPL options)
+  fluidsynth          LGPL-2.1+
+  fluid-soundfont-gm  the FluidR3 General MIDI SoundFont, under the licence in its copyright file
+  lilypond            GPL-3+, which depends on ghostscript (AGPL-3+) and other packages of their own
+
+The licence text and copyright notice of each package are in /usr/share/doc/<package>/copyright. The source of
+each package, with Debian's patches, is available from Debian: run `apt-get source <package>` against a Debian
+suite's deb-src line, or find the exact version `dpkg -l <package>` prints at https://snapshot.debian.org. The
+image is built from the python:3.13-slim base, which is Debian. Every package the programs depend on has a
+copyright file in /usr/share/doc too.
+
+engineering-influence itself is MIT-licensed (LICENSE). This notice is information, not legal advice.

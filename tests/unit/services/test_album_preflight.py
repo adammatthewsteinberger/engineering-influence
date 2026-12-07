@@ -10,6 +10,7 @@ from engineering_influence.interfaces.accompaniment_renderer_interface import (
     AccompanimentRendererInterface,
 )
 from engineering_influence.interfaces.engraver_interface import EngraverInterface
+from engineering_influence.interfaces.mix_master_interface import MixMasterInterface
 from engineering_influence.interfaces.singer_interface import SingerInterface
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.book_brief import BookBrief
@@ -17,6 +18,7 @@ from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.music.attestation import Attestation
 from engineering_influence.models.music.casting_need import CastingNeed
+from engineering_influence.models.music.mix_stem import MixStem
 from engineering_influence.models.music.rendered_audio import RenderedAudio
 from engineering_influence.models.music.sheet_engraving import SheetEngraving
 from engineering_influence.models.music.voice import Voice
@@ -115,6 +117,26 @@ class Singer(SingerInterface):
         raise AssertionError("pre-flight never sings")
 
 
+class Mixer(MixMasterInterface):
+    def __init__(self, installed: bool = True) -> None:
+        self.installed = installed
+        self.located = 0
+
+    def locate(self) -> str:
+        self.located += 1
+        if not self.installed:
+            raise ApplicationError(
+                code="MASTERING_NOT_CONFIGURED", message="no ffmpeg", http_status=500
+            )
+        return "/usr/bin/ffmpeg"
+
+    def mix(self, stems: Sequence[MixStem], seconds: float) -> RenderedAudio:
+        raise AssertionError("pre-flight never mixes")
+
+    def master(self, wav: bytes, gain_db: float, true_peak_limit: float) -> RenderedAudio:
+        raise AssertionError("pre-flight never masters")
+
+
 def album(genre: str = "pop", **settings: object) -> BookBrief:
     return BookBrief(
         BookKind.ALBUM,
@@ -129,6 +151,7 @@ def preflight(
     engraver: Engraver | None = None,
     renderer: Renderer | None = None,
     singer: Singer | None = None,
+    mixer: Mixer | None = None,
 ) -> AlbumPreflight:
     return AlbumPreflight(
         GENRES,
@@ -137,6 +160,7 @@ def preflight(
         engraver or Engraver(),
         renderer or Renderer(),
         singer or Singer(),
+        mixer or Mixer(),
     )
 
 
@@ -214,4 +238,20 @@ def test_a_release_without_a_singer_is_refused_before_casting() -> None:
     with pytest.raises(ApplicationError) as refused:
         preflight(caster, singer=Singer(installed=False)).check(album(), release=True)
     assert refused.value.code == "SINGER_NOT_FOUND"
+    assert caster.needs == []
+
+
+def test_a_release_needs_ffmpeg_and_a_run_with_no_release_does_not() -> None:
+    mixer = Mixer()
+    preflight(mixer=mixer).check(album(), release=False)
+    assert mixer.located == 0
+    preflight(mixer=mixer).check(album(), release=True)
+    assert mixer.located == 1
+
+
+def test_a_release_without_ffmpeg_is_refused_before_casting() -> None:
+    caster = Caster()
+    with pytest.raises(ApplicationError) as refused:
+        preflight(caster, mixer=Mixer(installed=False)).check(album(), release=True)
+    assert refused.value.code == "MASTERING_NOT_CONFIGURED"
     assert caster.needs == []
