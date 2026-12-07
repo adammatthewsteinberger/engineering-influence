@@ -2,6 +2,8 @@
 """The lyrics stage of an album: each song's words drafted, checked and kept. A stored song is not drafted again."""
 
 import asyncio
+from collections.abc import Callable
+from dataclasses import replace
 from typing import ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
@@ -9,11 +11,9 @@ from engineering_influence.interfaces.artifact_store_interface import ArtifactSt
 from engineering_influence.interfaces.genre_profile_library_interface import (
     GenreProfileLibraryInterface,
 )
-from engineering_influence.interfaces.song_lyrics_drafter_interface import (
-    SongLyricsDrafterInterface,
-)
 from engineering_influence.interfaces.stage_executor_interface import StageExecutorInterface
 from engineering_influence.models.book_run import BookRun
+from engineering_influence.models.budget import Budget
 from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.music.genre_profile import GenreProfile
 from engineering_influence.models.music.song_plan import SongPlan
@@ -27,6 +27,10 @@ from engineering_influence.services.interfaces.lyric_sheet_json_interface import
 from engineering_influence.services.interfaces.lyric_sheet_parser_interface import (
     LyricSheetParserInterface,
 )
+from engineering_influence.services.interfaces.model_song_lyrics_drafter_interface import (
+    ModelSongLyricsDrafterInterface,
+)
+from engineering_influence.services.interfaces.spend_guard_interface import SpendGuardInterface
 from engineering_influence.services.interfaces.tracklist_parser_interface import (
     TracklistParserInterface,
 )
@@ -45,13 +49,14 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
         self,
         artifacts: ArtifactStoreInterface,
         tracklists: TracklistParserInterface,
-        drafter: SongLyricsDrafterInterface,
+        drafter: ModelSongLyricsDrafterInterface,
         sheets: LyricSheetParserInterface,
         check: AlbumLyricsCheckInterface,
         writer: LyricSheetJsonInterface,
         genres: GenreProfileLibraryInterface,
+        guards: Callable[[Budget], SpendGuardInterface],
     ) -> None:
-        """Read the run's artifacts, draft with `drafter`, check with `check`, and store what `writer` writes."""
+        """Read the run's artifacts, draft with `drafter` under a guard from `guards`, check, and store what `writer` writes."""
         self._artifacts = artifacts
         self._tracklists = tracklists
         self._drafter = drafter
@@ -59,6 +64,7 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
         self._check = check
         self._writer = writer
         self._genres = genres
+        self._guards = guards
 
     async def execute(self, run: BookRun, attempt: int) -> StageReport:
         """Draft the songs that are not stored yet, or raise to stop the run."""
@@ -73,18 +79,22 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
         concept = await self._read(run, "concept.md")
         text = await self._read(run, "tracklist.md")
         songs = self._tracklists.parse(text).songs
+        guard = self._guards(
+            run.budget
+        )  # one guard for every song and repair, so the cap is shared
         stored = set(await asyncio.to_thread(self._artifacts.names, run.run_id))
         for plan in songs:
             name = f"lyrics/song_{plan.number:02d}.json"
             if name in stored:
                 continue
-            kept = await self._song(run, album, plan, concept, text, profile)
+            kept = await self._song(run, guard, album, plan, concept, text, profile)
             await asyncio.to_thread(self._artifacts.put, run.run_id, name, kept.encode("utf-8"))
         return StageReport()
 
     async def _song(
         self,
         run: BookRun,
+        guard: SpendGuardInterface,
         album: AlbumSpec,
         plan: SongPlan,
         concept: str,
@@ -95,7 +105,16 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
         problems: tuple[str, ...] = ()
         for number in range(1, self.DRAFT_ATTEMPTS + 1):
             answer = await asyncio.to_thread(
-                self._drafter.draft, run, album, plan, concept, tracklist, profile, number, findings
+                self._drafter.draft,
+                run,
+                guard,
+                album,
+                plan,
+                concept,
+                tracklist,
+                profile,
+                number,
+                findings,
             )
             try:
                 sheet = self._sheets.parse(answer)
@@ -104,7 +123,7 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
             else:
                 problems = self._check.problems(sheet, plan, profile)
                 if not problems:
-                    return self._writer.dumps(sheet)
+                    return self._writer.dumps(replace(sheet, title=plan.title))
             # The second draft is told why the first one failed, so it corrects those problems rather than guessing.
             findings = "; ".join(problems[: self.MAX_PROBLEMS_SHOWN])
         raise ApplicationError(

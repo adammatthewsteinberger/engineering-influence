@@ -1,7 +1,6 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Holds one song's words to the title and form the tracklist chose, and to the lyric checker's blocking rules."""
 
-import re
 from typing import ClassVar
 
 from engineering_influence.models.music.genre_profile import GenreProfile
@@ -45,4 +44,4 @@ class AlbumLyricsCheck(AlbumLyricsCheckInterface):
 
     @staticmethod
     def _squash(text: str) -> str:
-        return re.sub("[^a-z0-9]", "", text.casefold())
+        return "".join(c for c in text.casefold() if c.isalnum())

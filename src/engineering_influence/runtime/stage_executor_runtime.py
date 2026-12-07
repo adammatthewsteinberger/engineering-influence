@@ -479,7 +479,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
-            ModelSongLyricsDrafter(prompts, loop, SpendGuard, guidance),
+            ModelSongLyricsDrafter(prompts, loop, guidance),
             LyricSheetParser(JsonObjectReader(), SectionLabelReader()),
             AlbumLyricsCheck(
                 LyricChecker(
@@ -489,6 +489,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             ),
             LyricSheetJson(),
             self.genres(),
+            SpendGuard,
         )
         revising: dict[str, dict[BookKind, StageExecutorInterface]] = {}
         for editing in revisions.passes():

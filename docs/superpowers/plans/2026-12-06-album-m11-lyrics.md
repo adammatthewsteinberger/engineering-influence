@@ -32,11 +32,18 @@
 - Ruling: a form's `intro` and `outro` are played, not sung, so the sheet's sections must equal the form with those two removed (a verse, chorus and bridge stay). A sung outro waits for a form that says so.
 - Ruling: songs are drafted one after another in tracklist order. The journal makes a resumed stage free; running songs in parallel would share one spend guard.
 - Ruling: the estimate is songs times one call of 3,000 input and 1,200 output tokens, a planning figure that the budget cap enforces.
+- Ruling: review fix. One spend guard serves the whole stage (built in the executor, passed to each draft), so a song's repair and every later song are priced against what the stage has already spent. `ModelSceneDrafter` builds a guard per call and has the same flaw; it is screenplay code and is left for its own fix.
+- Ruling: review fix. The stored title is the tracklist's, and titles are compared with Unicode-aware, accent-keeping matching, not a-z only.
+- Ruling: review fix. The prompt asks for the title in a chorus only when the song has one; blues, jazz standard, hymn form 0 and indie folk form 1 have none.
+- Ruling: deferred. The syllable rules use the English dictionary, so a non-English album can be refused for correct words. Albums are English until a per-language check exists; M13 (when albums can be created) decides between refusing other languages and skipping the dictionary rules.
+- Ruling: deferred. Nothing checks the brief's `explicit` flag in code; it is stated in the prompt. A word list belongs in the data file the lyric tells will move to.
+- Ruling: deferred, latent. A form made only of intro and outro would leave nothing to sing; no shipped profile has one. A word wrapped in doubled apostrophes does not read back identically (syllable counts are kept). A stored song is not re-checked on resume; writes are atomic and write-once.
+- Ruling: `ALBUM_LYRICS_INVALID` fails the run for good (as `ALBUM_CONCEPT_INVALID` does); the journal would replay both failed drafts, so the way forward is a new run with a changed idea or concept.
 
 ## Tasks
 
-- [ ] `LyricSheetJson`, `AlbumLyricsCheck`, tests first.
-- [ ] `ModelSongLyricsDrafter`, template `album_lyrics_song`.
-- [ ] `AlbumLyricsStageExecutor`, estimator, runtime wiring.
-- [ ] Error code, docs, snapshots, registration, changelog.
-- [ ] Gates under the CI command, review, push, open the PR stacked on #308.
+- [x] `LyricSheetJson`, `AlbumLyricsCheck`, tests first.
+- [x] `ModelSongLyricsDrafter`, template `album_lyrics_song`.
+- [x] `AlbumLyricsStageExecutor`, estimator, runtime wiring.
+- [x] Error code, docs, snapshots, registration, changelog.
+- [x] Gates under the CI command, review, push, open the PR stacked on #308.

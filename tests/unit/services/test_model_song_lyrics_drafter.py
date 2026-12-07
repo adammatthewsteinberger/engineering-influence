@@ -53,6 +53,9 @@ class Skills(StageGuidanceInterface):
         return self.guidance
 
 
+GUARD = object()  # type: ignore[assignment]
+
+
 def make_run(explicit: bool = False) -> tuple[BookRun, AlbumSpec]:
     album = AlbumSpec("pop", songs=3, explicit=explicit)
     brief = BookBrief(BookKind.ALBUM, "a long drive", CAP, album=album)
@@ -66,8 +69,7 @@ def drafter(loop: Loop, skills: Skills | None = None) -> ModelSongLyricsDrafter:
     return ModelSongLyricsDrafter(
         TomlPromptLibrary(),
         loop,
-        lambda budget: None,
-        skills or Skills(Guidance()),  # type: ignore[arg-type,return-value]
+        skills or Skills(Guidance()),
     )
 
 
@@ -76,7 +78,7 @@ def draft(
 ) -> str:
     run, album = make_run(**k)
     return drafter(loop, skills).draft(
-        run, album, PLAN, "the concept text", "the tracklist text", POP, try_number, findings
+        run, GUARD, album, PLAN, "the concept text", "the tracklist text", POP, try_number, findings
     )
 
 

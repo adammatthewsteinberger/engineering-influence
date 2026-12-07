@@ -1,28 +1,26 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Drafts the words of one song by asking the model through the tool loop and spend guard every other stage uses."""
 
-from collections.abc import Callable
 from typing import ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.prompt_library_interface import PromptLibraryInterface
-from engineering_influence.interfaces.song_lyrics_drafter_interface import (
-    SongLyricsDrafterInterface,
-)
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
 from engineering_influence.models.book_run import BookRun
-from engineering_influence.models.budget import Budget
 from engineering_influence.models.model_request import ModelRequest
 from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.music.genre_profile import GenreProfile
 from engineering_influence.models.music.song_plan import SongPlan
 from engineering_influence.models.prompt_template import PromptTemplate
 from engineering_influence.services.album_lyrics_check import AlbumLyricsCheck
+from engineering_influence.services.interfaces.model_song_lyrics_drafter_interface import (
+    ModelSongLyricsDrafterInterface,
+)
 from engineering_influence.services.interfaces.run_tool_loop_interface import RunToolLoopInterface
 from engineering_influence.services.interfaces.spend_guard_interface import SpendGuardInterface
 
 
-class ModelSongLyricsDrafter(SongLyricsDrafterInterface):
+class ModelSongLyricsDrafter(ModelSongLyricsDrafterInterface):
     """The idea, the concept, the tracklist and the song's title and premise go into the prompt as untrusted blanks. A
     retry has a different prompt version, so the journal asks the model again rather than replaying the failed answer.
     Skill text a person enabled for the ``lyrics`` stage is added after the prompt and its identity joins the version. An
@@ -42,18 +40,17 @@ class ModelSongLyricsDrafter(SongLyricsDrafterInterface):
         self,
         prompts: PromptLibraryInterface,
         loop: RunToolLoopInterface,
-        guards: Callable[[Budget], SpendGuardInterface],
         guidance: StageGuidanceInterface,
     ) -> None:
-        """Remember the prompts, the tool loop, the spend guard and the skills for each song's draft."""
+        """Remember the prompts, the tool loop and the skills for each song's draft."""
         self._prompts = prompts
         self._loop = loop
-        self._guards = guards
         self._guidance = guidance
 
     def draft(
         self,
         run: BookRun,
+        guard: SpendGuardInterface,
         album: AlbumSpec,
         plan: SongPlan,
         concept: str,
@@ -100,9 +97,7 @@ class ModelSongLyricsDrafter(SongLyricsDrafterInterface):
             max_output_tokens=self.MAX_OUTPUT_TOKENS,
             prompt_version=version,
         )
-        outcome = self._loop.run(
-            self._guards(run.budget), run.run_id, self.STAGE, self.STAGE_ATTEMPT, request
-        )
+        outcome = self._loop.run(guard, run.run_id, self.STAGE, self.STAGE_ATTEMPT, request)
         if not outcome.complete or not outcome.text.strip():
             raise ApplicationError(
                 code="STAGE_ANSWER_UNUSABLE",

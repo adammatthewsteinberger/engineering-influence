@@ -9,9 +9,6 @@ from album_fixtures import GENRES, POP, concept, tracklist
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.infrastructure.in_memory_artifact_store import InMemoryArtifactStore
 from engineering_influence.interfaces.pronunciations_interface import PronunciationsInterface
-from engineering_influence.interfaces.song_lyrics_drafter_interface import (
-    SongLyricsDrafterInterface,
-)
 from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.book_run import BookRun
@@ -22,6 +19,9 @@ from engineering_influence.models.music.song_plan import SongPlan
 from engineering_influence.services.album_lyrics_check import AlbumLyricsCheck
 from engineering_influence.services.album_lyrics_stage_executor import AlbumLyricsStageExecutor
 from engineering_influence.services.album_recipes import AlbumRecipes
+from engineering_influence.services.interfaces.model_song_lyrics_drafter_interface import (
+    ModelSongLyricsDrafterInterface,
+)
 from engineering_influence.services.json_object_reader import JsonObjectReader
 from engineering_influence.services.lyric_checker import LyricChecker
 from engineering_influence.services.lyric_sheet_json import LyricSheetJson
@@ -36,6 +36,7 @@ from engineering_influence.services.syllable_stress import SyllableStress
 from engineering_influence.services.tracklist_parser import TracklistParser
 
 CAP = 5_000_000
+GUARDS: list[object] = []
 VERSE = ["the sky is grey", "the clouds drift by", "I wait all day", "and watch the sky"]
 CHORUS = ["rain falls down on me", "rain falls down on me", "set me free", "rain falls"]
 FORM_ONE = ["verse", "chorus", "verse", "chorus", "bridge", "chorus"]
@@ -53,16 +54,18 @@ def words(title: str = "Rain Falls", labels: list[str] | None = None) -> str:
     )
 
 
-class Drafter(SongLyricsDrafterInterface):
+class Drafter(ModelSongLyricsDrafterInterface):
     """Answers from a script, in order, and records what it was asked."""
 
     def __init__(self, *answers: str) -> None:
         self.answers = list(answers)
         self.asked: list[tuple[int, int, str]] = []
+        self.guards: list[object] = []
 
     def draft(  # type: ignore[no-untyped-def]
         self,
         run,
+        guard,
         album,
         plan: SongPlan,
         concept,
@@ -71,6 +74,7 @@ class Drafter(SongLyricsDrafterInterface):
         try_number,
         findings="",
     ) -> str:
+        self.guards.append(guard)
         self.asked.append((plan.number, try_number, findings))
         return self.answers.pop(0)
 
@@ -90,6 +94,7 @@ def executor(
         AlbumLyricsCheck(checker),
         LyricSheetJson(),
         GENRES,
+        lambda budget: GUARDS.append(budget) or budget,  # type: ignore[arg-type,return-value]
     )
 
 
@@ -223,12 +228,32 @@ def test_the_drafter_gets_the_concept_the_tracklist_and_the_profile(
     seen: list[tuple[str, str, GenreProfile]] = []
 
     class Spy(Drafter):
-        def draft(self, run, album, plan, concept, tracklist, profile, try_number, findings=""):  # type: ignore[no-untyped-def]
+        def draft(
+            self, run, guard, album, plan, concept, tracklist, profile, try_number, findings=""
+        ):  # type: ignore[no-untyped-def]
             seen.append((concept, tracklist, profile))
             return super().draft(
-                run, album, plan, concept, tracklist, profile, try_number, findings
+                run, guard, album, plan, concept, tracklist, profile, try_number, findings
             )
 
     go(Spy(words()), stocked(1), real_pronunciations, run_for(brief(songs=1)))
     assert json.loads(seen[0][0])["title"] == "Long Drive" and "Rain Falls" in seen[0][1]
     assert seen[0][2] is POP
+
+
+def test_one_spend_guard_serves_every_song_and_repair(
+    real_pronunciations: PronunciationsInterface,
+) -> None:
+    GUARDS.clear()
+    drafter = Drafter(words(), words("Wrong"), words(), words())
+    go(drafter, stocked(3), real_pronunciations)
+    assert len(GUARDS) == 1 and len(drafter.asked) == 4
+    assert len({id(g) for g in drafter.guards}) == 1
+
+
+def test_the_stored_title_is_the_tracklists_even_when_case_differs(
+    real_pronunciations: PronunciationsInterface,
+) -> None:
+    store = stocked(1)
+    go(Drafter(words("rain  FALLS!")), store, real_pronunciations, run_for(brief(songs=1)))
+    assert json.loads(store.get("run-1", "lyrics/song_01.json"))["title"] == "Rain Falls"  # type: ignore[arg-type]

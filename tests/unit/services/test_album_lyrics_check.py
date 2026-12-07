@@ -91,3 +91,14 @@ def test_a_blocking_checker_issue_is_a_problem(check: AlbumLyricsCheck) -> None:
     )
     only = check.problems(wrong, plan(), POP)
     assert any("split into 3 syllables" in p for p in only)
+
+
+def test_titles_in_other_scripts_and_accents_are_compared_as_written(
+    check: AlbumLyricsCheck,
+) -> None:
+    assert any(
+        "title" in p for p in check.problems(sheet("Maana", *FORM_ONE), plan(title="Mañana"), POP)
+    )
+    assert any(
+        "title" in p for p in check.problems(sheet("День", *FORM_ONE), plan(title="Ночь"), POP)
+    )
