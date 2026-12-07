@@ -2,6 +2,7 @@
 """Finds the JSON object in a model's reply."""
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 from engineering_influence.services.interfaces.json_object_reader_interface import (
@@ -12,13 +13,17 @@ from engineering_influence.services.interfaces.json_object_reader_interface impo
 class JsonObjectReader(JsonObjectReaderInterface):
     """The reply holds one JSON object, bare or inside a code fence or prose."""
 
+    def __init__(self, loads: Callable[[str], Any] = json.loads) -> None:
+        """Parse with `loads`, which defaults to the standard library's."""
+        self._loads = loads
+
     def read(self, text: str) -> dict[str, Any]:
         """The object between the first ``{`` and the last ``}``. Raise ValueError when there is none."""
         start, end = text.find("{"), text.rfind("}")
         if start < 0 or end < start:
             raise ValueError("no JSON object was found")
         try:
-            data = json.loads(text[start : end + 1])
+            data = self._loads(text[start : end + 1])
         except json.JSONDecodeError as error:
             raise ValueError(f"the JSON is not valid ({error})") from error
         except RecursionError as error:
