@@ -186,7 +186,7 @@ class BookCli(BookCliInterface):
             help="with --resume: grant the extra budget a stopped run asked for",
         )
         create.add_argument("--songs", type=int, help="an album's song count (1 to 20; default 10)")
-        create.add_argument("--genre", help="an album's genre profile, such as pop or folk")
+        create.add_argument("--genre", help="an album's genre profile, such as pop or indie_folk")
         create.add_argument("--voice", help="an album's preferred voice: a bank, or bank:mode")
         create.add_argument("--album-minutes", type=int, help="an album's total length in minutes")
         create.add_argument(
@@ -195,7 +195,7 @@ class BookCli(BookCliInterface):
         create.add_argument(
             "--no-release",
             action="store_true",
-            help="an album stops after the sheet music: no recording, mixing or release package",
+            help="an album stops after the sheet music: no recording, mixing or release package (without it, the album is made in full, and the tools it needs are checked first)",
         )
         publish = self._slugs(sub.add_parser("publish", help="the full acceptance pipeline"))
         publish.add_argument("--audit-only", action="store_true")

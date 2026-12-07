@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from engineering_influence.models.music.lyric_sheet import LyricSheet
     from engineering_influence.models.music.note import Note
     from engineering_influence.models.music.score import Score
+    from engineering_influence.models.music.syllable import Syllable
     from engineering_influence.models.music.tempo import Tempo
     from engineering_influence.models.music.time_signature import TimeSignature
 
@@ -32,3 +33,7 @@ class ScoreAssemblerInterface(ABC):
         tempo: Tempo,
     ) -> Score:
         """The score. Raise an ApplicationError coded SCORE_LYRIC_MISMATCH when the notes do not sing the lyrics."""
+
+    @abstractmethod
+    def syllables(self, lyrics: LyricSheet) -> tuple[Syllable, ...]:
+        """Every syllable of the lyrics in singing order, each with its stress."""

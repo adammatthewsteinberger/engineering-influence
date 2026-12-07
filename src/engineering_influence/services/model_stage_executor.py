@@ -7,6 +7,9 @@ from dataclasses import replace
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.genre_profile_library_interface import (
+    GenreProfileLibraryInterface,
+)
 from engineering_influence.interfaces.prompt_library_interface import PromptLibraryInterface
 from engineering_influence.interfaces.stage_executor_interface import StageExecutorInterface
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
@@ -16,6 +19,7 @@ from engineering_influence.interfaces.stage_output_check_interface import (
 from engineering_influence.interfaces.stage_recipes_interface import StageRecipesInterface
 from engineering_influence.interfaces.tool_grants_interface import ToolGrantsInterface
 from engineering_influence.interfaces.tool_registry_interface import ToolRegistryInterface
+from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_run import BookRun
 from engineering_influence.models.budget import Budget
 from engineering_influence.models.chapter_count import ChapterCount
@@ -81,6 +85,7 @@ class ModelStageExecutor(StageExecutorInterface):
         checks: StageOutputCheckInterface,
         guards: Callable[[Budget], SpendGuardInterface],
         activator: ServerActivatorInterface | None = None,
+        genres: GenreProfileLibraryInterface | None = None,
     ) -> None:
         """Remember the recipes, prompts, artifacts, tool loop and tools each model stage uses."""
         self._activator = activator
@@ -93,6 +98,7 @@ class ModelStageExecutor(StageExecutorInterface):
         self._guidance = guidance
         self._checks = checks
         self._guards = guards
+        self._genres = genres
 
     async def execute(self, run: BookRun, attempt: int) -> StageReport:
         """Ask for the stage's answer and store it, or raise to stop the run."""
@@ -149,7 +155,7 @@ class ModelStageExecutor(StageExecutorInterface):
         guard = self._guards(run.budget)
         text = self._ask_usable(guard, run, attempt, request)
         try:
-            self._checks.check(run.stage, text, run.brief.target_words)
+            self._checks.check_for(run.brief, run.stage, text)
             return text
         except ApplicationError as error:
             if error.code != "STAGE_OUTPUT_INVALID" or not self._checks.repairable(run.stage):
@@ -159,7 +165,7 @@ class ModelStageExecutor(StageExecutorInterface):
             guard, run, attempt, replace(request, prompt=f"{request.prompt}\n\n{findings}")
         )
         try:
-            self._checks.check(run.stage, text, run.brief.target_words)
+            self._checks.check_for(run.brief, run.stage, text)
         except ApplicationError as error:
             if error.code != "STAGE_OUTPUT_INVALID":
                 raise
@@ -233,6 +239,20 @@ class ModelStageExecutor(StageExecutorInterface):
             "inputs": "\n\n".join(item.block() for item in brief.inputs) or self.UNSET,
             "violence": brief.violence or self.UNSET,
             "heat": brief.heat or self.UNSET,
+            **self._album_values(brief),
+        }
+
+    def _album_values(self, brief: BookBrief) -> dict[str, str]:
+        album = brief.album
+        return {
+            "genre": self.UNSET if album is None else album.genre,
+            "songs": self.UNSET if album is None else str(album.songs),
+            "voice": self.UNSET if album is None or album.voice is None else album.voice,
+            "minutes": self.UNSET if album is None or album.minutes is None else str(album.minutes),
+            "explicit": self.UNSET if album is None else ("yes" if album.explicit else "no"),
+            "genre_profile": self.UNSET
+            if album is None or self._genres is None
+            else self._genres.get(album.genre).summary(),
         }
 
     @staticmethod

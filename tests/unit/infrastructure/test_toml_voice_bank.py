@@ -154,3 +154,13 @@ def test_an_unreadable_attestation_file_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ApplicationError) as caught:
         bank(attestations=file).attestations()
     assert "cannot be read" in caught.value.message
+
+
+def test_an_attestation_that_cannot_be_written_is_refused(tmp_path: Path) -> None:
+    blocker = tmp_path / "blocker"
+    blocker.write_text("a file where a folder must be")
+    records = bank(attestations=blocker / "attest.toml")
+    with pytest.raises(ApplicationError) as caught:
+        records.attest(Attestation("lem_ds25", "license", "", "Ada", "2026-12-06"))
+    assert caught.value.code == "VOICEBANK_INVALID"
+    assert "cannot be written" in caught.value.message

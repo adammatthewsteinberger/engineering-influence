@@ -121,3 +121,12 @@ def test_a_first_note_that_holds_nothing_is_a_lyric_mismatch(assembler: ScoreAss
         assemble(assembler, lyrics("the rain"), sing(None, 0, 1))
     assert caught.value.code == "SCORE_LYRIC_MISMATCH"
     assert "out of order or repeated" in caught.value.message
+
+
+def test_the_syllables_can_be_asked_for_without_a_melody(assembler: ScoreAssembler) -> None:
+    assert [s.text for s in assembler.syllables(lyrics("the rain", "wa-ter"))] == [
+        "the",
+        "rain",
+        "wa",
+        "ter",
+    ]
