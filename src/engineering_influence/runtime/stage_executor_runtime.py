@@ -1,12 +1,14 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Chooses what does a run's stages: the offline placeholder, or a model, only when told to."""
 
+import importlib
 import os
 import shutil
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date
 from pathlib import Path
+from types import ModuleType
 
 import httpx
 
@@ -35,6 +37,9 @@ from engineering_influence.infrastructure.epub.temporary_screenplay_epub_writer 
     TemporaryScreenplayEpubWriter,
 )
 from engineering_influence.infrastructure.epub.zip_epub_package import ZipEpubPackage
+from engineering_influence.infrastructure.mastering.ffmpeg_ebur128_meter import FfmpegEbur128Meter
+from engineering_influence.infrastructure.mastering.ffmpeg_mix_master import FfmpegMixMaster
+from engineering_influence.infrastructure.mastering.wave_audio_inspector import WaveAudioInspector
 from engineering_influence.infrastructure.models.anthropic_model import AnthropicModel
 from engineering_influence.infrastructure.models.openai_compatible_model import (
     OpenAICompatibleModel,
@@ -106,6 +111,7 @@ from engineering_influence.interfaces.accompaniment_renderer_interface import (
     AccompanimentRendererInterface,
 )
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.audio_inspector_interface import AudioInspectorInterface
 from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.book_publisher_interface import BookPublisherInterface
 from engineering_influence.interfaces.engraver_interface import EngraverInterface
@@ -113,7 +119,9 @@ from engineering_influence.interfaces.genre_profile_library_interface import (
     GenreProfileLibraryInterface,
 )
 from engineering_influence.interfaces.journal_interface import JournalInterface
+from engineering_influence.interfaces.loudness_meter_interface import LoudnessMeterInterface
 from engineering_influence.interfaces.manuscript_builder_interface import ManuscriptBuilderInterface
+from engineering_influence.interfaces.mix_master_interface import MixMasterInterface
 from engineering_influence.interfaces.model_interface import ModelInterface
 from engineering_influence.interfaces.publish_pipeline_interface import PublishPipelineInterface
 from engineering_influence.interfaces.search_provider_interface import SearchProviderInterface
@@ -152,8 +160,10 @@ from engineering_influence.services.album_harmony_stage_executor import (
 )
 from engineering_influence.services.album_lyrics_check import AlbumLyricsCheck
 from engineering_influence.services.album_lyrics_stage_executor import AlbumLyricsStageExecutor
+from engineering_influence.services.album_master_stage_executor import AlbumMasterStageExecutor
 from engineering_influence.services.album_melody_check import AlbumMelodyCheck
 from engineering_influence.services.album_melody_stage_executor import AlbumMelodyStageExecutor
+from engineering_influence.services.album_mix_stage_executor import AlbumMixStageExecutor
 from engineering_influence.services.album_output_checks import AlbumOutputChecks
 from engineering_influence.services.album_polish_vocals_stage_executor import (
     AlbumPolishVocalsStageExecutor,
@@ -229,6 +239,7 @@ from engineering_influence.services.lyric_checker import LyricChecker
 from engineering_influence.services.lyric_sheet_json import LyricSheetJson
 from engineering_influence.services.lyric_sheet_parser import LyricSheetParser
 from engineering_influence.services.manuscript_project import ManuscriptProject
+from engineering_influence.services.mastering_gate import MasteringGate
 from engineering_influence.services.mcp_client_factory import McpClientFactory
 from engineering_influence.services.mcp_server_launcher import McpServerLauncher
 from engineering_influence.services.mcp_tool_factory import McpToolFactory
@@ -236,6 +247,7 @@ from engineering_influence.services.melody_parser import MelodyParser
 from engineering_influence.services.metadata_parser import MetadataParser
 from engineering_influence.services.metric_grid import MetricGrid
 from engineering_influence.services.midi_writer import MidiWriter
+from engineering_influence.services.mix_levels import MixLevels
 from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.model_scene_drafter import ModelSceneDrafter
 from engineering_influence.services.model_scene_reviser import ModelSceneReviser
@@ -385,8 +397,10 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         request_timeout_seconds: float = 1_800.0,
         builder: ManuscriptBuilderInterface | None = None,
         sandbox: McpServerSandboxInterface | None = None,
+        importer: Callable[[str], ModuleType] = importlib.import_module,
     ) -> None:
-        """Remember the environment, secrets, date, timeout and builder the stage executors are wired with."""
+        """Remember the environment, secrets, date, timeout and builder the stage executors are wired with, and the importer that finds a bundled ffmpeg."""
+        self._importer = importer
         self._environment = environment
         self._sandbox = sandbox or McpServerSandbox(sys.platform, shutil.which, Path.home())
         self._secrets = secrets
@@ -636,6 +650,15 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             measurer,
             self._render_price(),
         )
+        mix = AlbumMixStageExecutor(artifacts, parser, ScoreJson(), MixLevels(), self.mix_master())
+        master = AlbumMasterStageExecutor(
+            artifacts,
+            parser,
+            self.mix_master(),
+            self.loudness_meter(),
+            self.audio_inspector(),
+            self._mastering_gate(),
+        )
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
@@ -723,6 +746,8 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 ),
                 AlbumSingStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: sing}),
                 AlbumPolishVocalsStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: polish}),
+                AlbumMixStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: mix}),
+                AlbumMasterStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: master}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,
@@ -1034,6 +1059,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             self.engraver(),
             self.renderer(),
             self.singer(),
+            self.mix_master(),
         )
 
     def singer(self) -> SingerInterface:
@@ -1048,6 +1074,66 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             python or None,
             environ=self._environment,
         )
+
+    def mix_master(self) -> MixMasterInterface:
+        """ffmpeg, which sums the stems and sets the level; it runs as a subprocess, never imported."""
+        return FfmpegMixMaster(
+            ProcessRunner(),
+            PathExecutableFinder(),
+            self.audio_inspector(),
+            command=self._ffmpeg(),
+            environ=self._environment,
+        )
+
+    def loudness_meter(self) -> LoudnessMeterInterface:
+        """ffmpeg's ebur128 filter, which reads the loudness and the true peak."""
+        return FfmpegEbur128Meter(
+            ProcessRunner(),
+            PathExecutableFinder(),
+            command=self._ffmpeg(),
+            environ=self._environment,
+        )
+
+    def audio_inspector(self) -> AudioInspectorInterface:
+        """The reader that looks through a WAV for clipping, silence and bad samples."""
+        return WaveAudioInspector()
+
+    def _ffmpeg(self) -> str:
+        """The ffmpeg ``EI_FFMPEG`` names, else the one the ``audiobook`` extra bundles, else ``ffmpeg`` on ``PATH``."""
+        named = self._environment.get("EI_FFMPEG", "").strip()
+        if named:
+            return named
+        try:
+            bundled: str = self._importer("imageio_ffmpeg").get_ffmpeg_exe()
+        except (ModuleNotFoundError, RuntimeError):
+            return "ffmpeg"
+        return bundled
+
+    def _mastering_gate(self) -> MasteringGate:
+        """The gate at the loudness ``EI_MASTER_LUFS`` names (-14 by default) and the true-peak ceiling ``EI_MASTER_TRUE_PEAK`` names (-1.0)."""
+        try:
+            return MasteringGate(
+                self._number("EI_MASTER_LUFS", -14.0), self._number("EI_MASTER_TRUE_PEAK", -1.0)
+            )
+        except ValueError as error:
+            raise ApplicationError(
+                code="MASTERING_NOT_CONFIGURED",
+                message=f"EI_MASTER_LUFS or EI_MASTER_TRUE_PEAK is out of range: {error}",
+                http_status=500,
+            ) from error
+
+    def _number(self, name: str, default: float) -> float:
+        value = self._environment.get(name, "").strip()
+        if not value:
+            return default
+        try:
+            return float(value)
+        except ValueError as error:
+            raise ApplicationError(
+                code="MASTERING_NOT_CONFIGURED",
+                message=f"{name} {value!r} is not a number",
+                http_status=500,
+            ) from error
 
     def _vocal_polish(self) -> tuple[VocalPolishInterface | None, VocalMeasurerInterface | None]:
         """The polish program ``EI_VOCAL_POLISH`` names and the checks program ``EI_VOCAL_QC`` names, or neither when

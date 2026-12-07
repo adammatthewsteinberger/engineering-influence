@@ -4,6 +4,7 @@
 
 from datetime import date
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 from smoke_rehearsal import NoSecrets
@@ -88,3 +89,64 @@ def test_a_polish_program_brings_the_checks_program_even_when_that_is_not_set() 
     with pytest.raises(ApplicationError) as error:
         unchecked.locate()
     assert error.value.code == "VOCAL_TOOL_NOT_FOUND" and "EI_VOCAL_QC" in error.value.message
+
+
+class Bundled(ModuleType):
+    def get_ffmpeg_exe(self) -> str:
+        return "/bundled/ffmpeg"
+
+
+class Unbundled(ModuleType):
+    def get_ffmpeg_exe(self) -> str:
+        raise RuntimeError("no binary for this platform")
+
+
+def with_importer(environment: dict[str, str], found: ModuleType | None) -> StageExecutorRuntime:
+    def importer(name: str) -> ModuleType:
+        if found is None:
+            raise ModuleNotFoundError(name)
+        return found
+
+    return StageExecutorRuntime(environment, NoSecrets(), date(2026, 12, 3), importer=importer)
+
+
+def test_ffmpeg_is_the_one_named_else_the_bundled_one_else_the_one_on_the_path() -> None:
+    named = with_importer({"EI_FFMPEG": " /opt/ffmpeg "}, Bundled("imageio_ffmpeg"))
+    assert named._ffmpeg() == "/opt/ffmpeg"
+    assert with_importer({}, Bundled("imageio_ffmpeg"))._ffmpeg() == "/bundled/ffmpeg"
+    assert with_importer({}, None)._ffmpeg() == "ffmpeg"
+    assert with_importer({}, Unbundled("imageio_ffmpeg"))._ffmpeg() == "ffmpeg"
+
+
+def test_the_mastering_tools_are_built_without_running_anything() -> None:
+    rt = runtime({"EI_FFMPEG": "ffmpeg"})
+    assert rt.mix_master() is not None and rt.loudness_meter() is not None
+    assert rt.audio_inspector() is not None
+
+
+@pytest.mark.parametrize(
+    ("environment", "lufs", "peak"),
+    [({}, -14.0, -1.0), ({"EI_MASTER_LUFS": " -16 ", "EI_MASTER_TRUE_PEAK": "-2.0"}, -16.0, -2.0)],
+)
+def test_the_mastering_targets_come_from_the_environment(
+    environment: dict[str, str], lufs: float, peak: float
+) -> None:
+    gate = runtime(environment)._mastering_gate()
+    assert (gate.target_lufs(), gate.true_peak_limit()) == (lufs, peak)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("EI_MASTER_LUFS", "loud"),
+        ("EI_MASTER_TRUE_PEAK", "high"),
+        ("EI_MASTER_LUFS", "-40"),
+        ("EI_MASTER_TRUE_PEAK", "3"),
+    ],
+)
+def test_a_mastering_target_that_is_not_a_sane_number_is_a_mistake_in_the_setting(
+    name: str, value: str
+) -> None:
+    with pytest.raises(ApplicationError) as error:
+        runtime({name: value})._mastering_gate()
+    assert error.value.code == "MASTERING_NOT_CONFIGURED" and name in error.value.message

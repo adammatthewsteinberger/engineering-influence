@@ -202,6 +202,10 @@ jobs:
       - name: Install FluidSynth and a SoundFont
         timeout-minutes: 10
         run: sudo apt-get install -y --no-install-recommends fluidsynth fluid-soundfont-gm
+      # The album's mix and master read and set loudness with ffmpeg, a separate program (GPL build options, so only run).
+      - name: Install ffmpeg
+        timeout-minutes: 10
+        run: sudo apt-get install -y --no-install-recommends ffmpeg
       - run: uv sync --locked --extra test --extra runtime --extra publishing
       - run: uv run pytest -m toolchain -p no:cacheprovider -v
         env:

@@ -134,6 +134,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `RENDERER_NOT_FOUND` | 500 |
 | `SINGER_NOT_FOUND` | 500 |
 | `VOCAL_TOOL_NOT_FOUND` | 500 |
+| `MASTERING_NOT_CONFIGURED` | 500 |
 | `BUNDLE_HTTP_ERROR` | 422, 502 |
 | `BUNDLE_NEEDS_EXTRA` | 503 |
 | `BUNDLE_NOT_FOUND` | 422, 502 |

@@ -2,7 +2,7 @@
 
 An album run turns one idea into a concept, a tracklist, the words and the score of every song, and engraved sheet music
 for each, with a songbook that binds them. **A run stops there.** The band's MIDI and its sound, and the singing, are built (see below), but
-no run reaches them yet: the mixing, mastering and release stages are designed but not built, so a run needs
+no run reaches them yet: the release stages are designed but not all built, so a run needs
 `--no-release`, which stops it at the sheet music.
 
 ## Make one
@@ -38,9 +38,11 @@ because the lyric rules read the English dictionary.
 | `render_band` | FluidSynth | `stems/song_NN/<part>.wav`, one for each part |
 | `sing` | DiffSinger | `ds/song_NN.ds` (the score as the singer reads it), `stems/song_NN/vocal.wav` and `qc/vocal_NN.json` (the voice, and how long the singing ran against the score) |
 | `polish_vocals` | your programs | `qc/polish_NN.json` for each song (whether a polished take replaced the guide, and the checks' numbers or the reasons it did not), and `stems/song_NN/vocal_polished.wav` only when it did |
+| `mix` | ffmpeg | `mix/song_NN.wav`: the voice and every part of the band, cut to the song's length |
+| `master` | ffmpeg | `masters/song_NN.wav` (24-bit, 44.1 kHz), `qc/master_NN.json` for each song and `qc/master_album.json` |
 
-The mixing and release stages (`mix`, `master`, `artwork` and `package`) are in the plan but
-have no code yet. `arrange`, `render_band`, `sing` and `polish_vocals` are built and tested, but no run reaches them: `--no-release` ends a run at
+The release stages (`artwork` and `package`) are in the plan but have no code yet. `arrange`, `render_band`, `sing`,
+`polish_vocals`, `mix` and `master` are built and tested, but no run reaches them: `--no-release` ends a run at
 `engrave`, and a run with a release is refused until the stages after them exist.
 
 **The band is written by code, not a model.** Each of the genre's instruments is a part, named for its General MIDI family
@@ -67,6 +69,11 @@ never imported), with a General MIDI SoundFont, a file of instrument sounds. Ins
 `apt install fluidsynth`) or set `EI_FLUIDSYNTH` to its path, and set `EI_SOUNDFONT` to a General MIDI `.sf2` file
 (`apt install fluid-soundfont-gm` puts one in `/usr/share/sounds/sf2`; the package bundles none). Without them a run that
 asks for the release is refused up front (`RENDERER_NOT_FOUND`).
+
+The mix and master are done by [ffmpeg](https://ffmpeg.org), also a separate program (it may be built with GPL options, so it is only run,
+never imported). Install it (`brew install ffmpeg`, `apt install ffmpeg`), install the `audiobook` extra, which bundles one, or
+set `EI_FFMPEG` to its path. It must be version 4.4 or newer: the mix turns off `amix`'s normalising, which older builds cannot.
+Without it a run that asks for the release is refused up front (`MASTERING_NOT_CONFIGURED`).
 
 The vocals are sung by [DiffSinger](https://github.com/openvpi/DiffSinger) (Apache-2.0), run from a checkout of its own
 and a Python environment of its own, and never imported. Set `EI_DIFFSINGER_HOME` to the checkout and
@@ -108,6 +115,33 @@ Both programs get only an allow-listed environment (`PATH`, `HOME`, `LANG`, `TZ`
 With `EI_VOCAL_POLISH` unset, every song keeps its guide and nothing is spent. Polishing is priced like singing, by
 `EI_RENDER_MICRO_USD_PER_SECOND`, and waits for your consent before the first song if the budget does not cover it. The
 contract is this package's own: the spike that measures ACE-Step against the three limits writes the first programs.
+
+## Mixing and mastering
+
+The `mix` stage sums the voice and the band's parts at fixed levels: the voice as it is, the drums and bass 6 dB down, every
+other instrument 9 dB down. These are a starting balance, not a measured one. **The voice is the polished take only when
+`qc/polish_NN.json` says it passed**; a polished file that failed its checks can still be in the store, and the guide is
+the vocal then. **Every stem is cut to the score's length**: FluidSynth plays on until every voice has died away (a 10.7 s
+song gave a 17.9 s stem), so the sound after the last bar is dropped, and the mix ends with a quarter-second fade. The mix
+is kept as 32-bit floating point because the sum of stems may pass full scale and must not be clipped before the level is set.
+
+The `master` stage measures the mix (ITU-R BS.1770 integrated loudness, by ffmpeg's `ebur128`), raises it by the gain that
+reaches **-14 LUFS**, and runs a limiter set 1.5 dB under a **-1 dBTP** true-peak ceiling, at four times the sample rate so that a
+peak between two samples is seen. If the limiter took loudness back and left the master more than 0.3 LU off, the missing
+gain is added once more. It does not compress: it is a gain and a limiter that touches only peaks. The result is a 24-bit
+44.1 kHz stereo WAV. `EI_MASTER_LUFS` and `EI_MASTER_TRUE_PEAK` change the two numbers; -14 LUFS is Spotify's playback
+reference, a convention and not a rule, so missing it only warns.
+
+| The gate | Stops the run | Only warns |
+|---|---|---|
+| Loudness | | integrated more than 1 LU from the target; loudest short-term reading above -8 LUFS (over-compressed) |
+| Peak | a true peak above the ceiling; a sample at full scale (clipping) | |
+| Samples | NaN or infinite samples; a mix that is silent all through; more than six seconds of silence in a row | |
+| Album | | masters more than 1.5 LU apart (`qc/master_album.json`) |
+
+A blocking issue stops the run and names the song and every problem; the masters already made are kept, and nothing of
+the song that failed is stored. Warnings are written to the song's `qc/master_NN.json`. The levels and gate are
+this package's own first choices, to be set by listening.
 
 ## Voices and licences
 

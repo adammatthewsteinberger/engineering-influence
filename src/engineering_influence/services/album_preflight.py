@@ -8,6 +8,7 @@ from engineering_influence.interfaces.engraver_interface import EngraverInterfac
 from engineering_influence.interfaces.genre_profile_library_interface import (
     GenreProfileLibraryInterface,
 )
+from engineering_influence.interfaces.mix_master_interface import MixMasterInterface
 from engineering_influence.interfaces.singer_interface import SingerInterface
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.book_brief import BookBrief
@@ -22,7 +23,7 @@ from engineering_influence.services.interfaces.voice_caster_interface import Voi
 
 class AlbumPreflight(AlbumPreflightInterface):
     """The checks run in the order a mistake is cheapest to fix: the genre (a typo), LilyPond (an install), FluidSynth with
-    a SoundFont and DiffSinger (installs, asked only of a release, which is the only run that makes sound), then the voices (a
+    a SoundFont, DiffSinger and ffmpeg (installs, asked only of a release, which is the only run that makes sound), then the voices (a
     licence). Each raises the same error the stage that would have hit it raises, so a person sees the same
     message a few seconds into the run instead of after the concept and the tracklist were paid for.
 
@@ -39,14 +40,16 @@ class AlbumPreflight(AlbumPreflightInterface):
         engraver: EngraverInterface,
         renderer: AccompanimentRendererInterface,
         singer: SingerInterface,
+        mixer: MixMasterInterface,
     ) -> None:
-        """Check against `genres`, the voices in `bank` (cast by `caster`), the LilyPond `engraver` finds, the `renderer` and the `singer`."""
+        """Check against `genres`, the voices in `bank` (cast by `caster`), the LilyPond `engraver` finds, the `renderer`, the `singer` and the `mixer`."""
         self._genres = genres
         self._bank = bank
         self._caster = caster
         self._engraver = engraver
         self._renderer = renderer
         self._singer = singer
+        self._mixer = mixer
 
     def check(self, brief: BookBrief, release: bool) -> None:
         """Raise when the album cannot be made; do nothing for another kind of book."""
@@ -58,6 +61,7 @@ class AlbumPreflight(AlbumPreflightInterface):
         if release:
             self._renderer.locate()
             self._singer.locate()
+            self._mixer.locate()
         need = CastingNeed(
             release=release,
             religious=album.genre in CastStageExecutor.RELIGIOUS_GENRES,
