@@ -30,7 +30,7 @@ class BookConfigV1(BookConfigV1Interface, BaseModel):
 
     schema_version: Literal[1] = 1
     source: NonBlank
-    kind: BookKind = BookKind.NONFICTION
+    kind: Literal[BookKind.NONFICTION, BookKind.NOVEL, BookKind.SCREENPLAY] = BookKind.NONFICTION
     trim_size: Literal["5x8", "5.5x8.5", "6x9"] = "6x9"
     paper: Literal["white", "cream"] = "white"
     front: tuple[BookConfigEntryV1, ...] = ()

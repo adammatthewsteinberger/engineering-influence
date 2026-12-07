@@ -1,0 +1,8 @@
+cmudict.dict is the Carnegie Mellon Pronouncing Dictionary, vendored unmodified.
+
+Source:   https://github.com/cmusphinx/cmudict (file cmudict.dict, master branch)
+Fetched:  2026-12-06
+Lines:    135166
+SHA-256:  81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22
+Licence:  see CMUDICT-LICENSE.txt (Carnegie Mellon University, BSD-style, redistribution permitted
+          with the notice kept). The data is vendored; the GPL-3 PyPI package "cmudict" is never imported.
