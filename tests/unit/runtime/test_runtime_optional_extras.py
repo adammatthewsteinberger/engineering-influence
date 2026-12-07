@@ -146,3 +146,26 @@ def test_the_acx_cover_maker_is_there_with_pillow_and_absent_without_it() -> Non
     )
 
     assert result.returncode == 0, result.stderr
+
+
+def test_the_album_cover_painter_is_there_with_pillow_and_says_how_to_get_it_without() -> None:
+    from engineering_influence.infrastructure.covers.gradient_album_cover import GradientAlbumCover
+    from engineering_influence.runtime.stage_executor_runtime import StageExecutorRuntime
+
+    assert isinstance(StageExecutorRuntime._album_cover(), GradientAlbumCover)
+
+    result = run_without_extras(
+        """
+        from engineering_influence.errors.application_error import ApplicationError
+        from engineering_influence.runtime.stage_executor_runtime import StageExecutorRuntime
+        try:
+            StageExecutorRuntime._album_cover().paint("Title", (), "seed")
+        except ApplicationError as refused:
+            assert refused.code == "STAGE_OUTPUT_INVALID"
+            assert "engineering-influence[publishing]" in refused.message
+            raise SystemExit(0)
+        raise SystemExit(3)
+        """
+    )
+
+    assert result.returncode == 0, result.stderr

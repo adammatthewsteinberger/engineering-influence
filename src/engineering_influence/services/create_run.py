@@ -9,9 +9,6 @@ from typing import ClassVar
 
 from engineering_influence.errors.application_error import ApplicationError
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
-from engineering_influence.interfaces.genre_profile_library_interface import (
-    GenreProfileLibraryInterface,
-)
 from engineering_influence.interfaces.queue_interface import QueueInterface
 from engineering_influence.interfaces.run_repository_interface import RunRepositoryInterface
 from engineering_influence.models.bible_card import BibleCard
@@ -26,6 +23,9 @@ from engineering_influence.services.advance_run import AdvanceRun
 from engineering_influence.services.album_recipes import AlbumRecipes
 from engineering_influence.services.audiobook_outline_stage_executor import (
     AudiobookOutlineStageExecutor,
+)
+from engineering_influence.services.interfaces.album_preflight_interface import (
+    AlbumPreflightInterface,
 )
 from engineering_influence.services.interfaces.create_run_interface import CreateRunInterface
 from engineering_influence.services.interfaces.spend_ceiling_interface import (
@@ -67,6 +67,7 @@ class CreateRun(CreateRunInterface):
         BookKind.NONFICTION: NonfictionRecipes().plan(),
         BookKind.NOVEL: NovelRecipes().plan(),
         BookKind.SCREENPLAY: ScreenplayRecipes().plan(),
+        BookKind.ALBUM: AlbumRecipes().plan(),
     }
 
     def __init__(
@@ -77,16 +78,20 @@ class CreateRun(CreateRunInterface):
         new_id: Callable[[], str] = lambda: uuid.uuid4().hex,
         ceiling: SpendCeilingInterface | None = None,
         artifacts: ArtifactStoreInterface | None = None,
-        genres: GenreProfileLibraryInterface | None = None,
+        preflight: AlbumPreflightInterface | None = None,
+        album_release: bool = False,
     ) -> None:
-        """Remember the run repository, the queue, the plans per kind and the id source."""
+        """Remember the run repository, the queue, the plans per kind, the id source, the album pre-flight and whether
+        this entry point can start an album's release stages (the band, the voice, the mix and the package): only the
+        local runtime, which checks for their tools first, can."""
         self._runs = runs
         self._queue = queue
         self._plans = dict(self.PLANS if plans is None else plans)
         self._new_id = new_id
         self._ceiling = ceiling
         self._artifacts = artifacts
-        self._genres = genres
+        self._preflight = preflight
+        self._album_release = album_release
 
     def _store_sources(self, run_id: str, sources: tuple[SourceEntry, ...]) -> None:
         """Write each source as its artifact before the run is saved, so a run never starts without its sources."""
@@ -180,14 +185,22 @@ class CreateRun(CreateRunInterface):
                 message=f"this build cannot start {self._article(brief.kind)} {brief.kind.value} book",
                 http_status=422,
             )
+        if brief.kind is BookKind.ALBUM and release and not self._album_release:
+            raise ApplicationError(
+                code="RUN_KIND_UNSUPPORTED",
+                message="an album's release stages (the band, the voice, the mix and the package) need the tools "
+                "``ei book create`` checks for: only that command can start an album with a release, and any other "
+                "entry point can start one only with no release, which stops after the sheet music",
+                http_status=422,
+            )
         if brief.kind is BookKind.ALBUM and sources:
             raise ApplicationError(
                 code="RUN_KIND_UNSUPPORTED",
                 message="an album run takes no source folder: the idea is the brief",
                 http_status=422,
             )
-        if brief.album is not None and self._genres is not None:
-            self._genres.get(brief.album.genre)
+        if brief.album is not None and self._preflight is not None:
+            self._preflight.check(brief, release)
         if brief.kind is BookKind.SCREENPLAY and not sources:
             raise ApplicationError(
                 code="SCREENPLAY_NO_SOURCES",

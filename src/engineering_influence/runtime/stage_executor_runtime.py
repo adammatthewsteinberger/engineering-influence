@@ -1,12 +1,14 @@
 # Made with ❤️ by [Vibey](https://the-vibey-project.github.io/vibey/), Developed by [Adam Matthew Steinberger](https://vibewithadam.matthewsteinberger.com/) ([@adammatthewsteinberger](https://github.com/adammatthewsteinberger/)).
 """Chooses what does a run's stages: the offline placeholder, or a model, only when told to."""
 
+import importlib
 import os
 import shutil
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date
 from pathlib import Path
+from types import ModuleType
 
 import httpx
 
@@ -23,14 +25,30 @@ from engineering_influence.infrastructure.book_build.temp_project_manuscript_bui
 )
 from engineering_influence.infrastructure.bundled_scripture import BundledScripture
 from engineering_influence.infrastructure.canon.command_canon_check import CommandCanonCheck
+from engineering_influence.infrastructure.covers.unavailable_album_cover import (
+    UnavailableAlbumCover,
+)
 from engineering_influence.infrastructure.deterministic_stage_executor import (
     DeterministicStageExecutor,
+)
+from engineering_influence.infrastructure.engraving.lilypond_engraver import LilyPondEngraver
+from engineering_influence.infrastructure.engraving.pypdf_songbook_binder import (
+    PypdfSongbookBinder,
 )
 from engineering_influence.infrastructure.epub.epubcheck_runner import EpubcheckRunner
 from engineering_influence.infrastructure.epub.temporary_screenplay_epub_writer import (
     TemporaryScreenplayEpubWriter,
 )
 from engineering_influence.infrastructure.epub.zip_epub_package import ZipEpubPackage
+from engineering_influence.infrastructure.mastering.ffmpeg_ebur128_meter import FfmpegEbur128Meter
+from engineering_influence.infrastructure.mastering.ffmpeg_mix_master import FfmpegMixMaster
+from engineering_influence.infrastructure.mastering.ffmpeg_release_encoder import (
+    FfmpegReleaseEncoder,
+)
+from engineering_influence.infrastructure.mastering.process_album_tool_versions import (
+    ProcessAlbumToolVersions,
+)
+from engineering_influence.infrastructure.mastering.wave_audio_inspector import WaveAudioInspector
 from engineering_influence.infrastructure.models.anthropic_model import AnthropicModel
 from engineering_influence.infrastructure.models.openai_compatible_model import (
     OpenAICompatibleModel,
@@ -46,6 +64,7 @@ from engineering_influence.infrastructure.music_profiles.toml_genre_profile_libr
 )
 from engineering_influence.infrastructure.narration.ffmpeg_audio_encoder import FfmpegAudioEncoder
 from engineering_influence.infrastructure.narration.pronunciation_file import PronunciationFile
+from engineering_influence.infrastructure.process.process_runner import ProcessRunner
 from engineering_influence.infrastructure.prompt_library.toml_prompt_library import (
     TomlPromptLibrary,
 )
@@ -67,9 +86,16 @@ from engineering_influence.infrastructure.security.public_https_url_pinner impor
 from engineering_influence.infrastructure.security.public_https_url_policy import (
     PublicHttpsUrlPolicy,
 )
+from engineering_influence.infrastructure.singing.command_vocal_measurer import (
+    CommandVocalMeasurer,
+)
+from engineering_influence.infrastructure.singing.command_vocal_polish import CommandVocalPolish
+from engineering_influence.infrastructure.singing.diffsinger_singer import DiffSingerSinger
 from engineering_influence.infrastructure.skills.directory_skill_files import DirectorySkillFiles
 from engineering_influence.infrastructure.skills.toml_skill_lock_store import TomlSkillLockStore
 from engineering_influence.infrastructure.skills.toml_skill_parser import TomlSkillParser
+from engineering_influence.infrastructure.synthesis.fluidsynth_renderer import FluidSynthRenderer
+from engineering_influence.infrastructure.tools.bundled_ffmpeg_finder import BundledFfmpegFinder
 from engineering_influence.infrastructure.tools.http_mcp_transport_factory import (
     HttpMcpTransportFactory,
 )
@@ -77,6 +103,7 @@ from engineering_influence.infrastructure.tools.interfaces.mcp_server_sandbox_in
     McpServerSandboxInterface,
 )
 from engineering_influence.infrastructure.tools.mcp_server_sandbox import McpServerSandbox
+from engineering_influence.infrastructure.tools.path_executable_finder import PathExecutableFinder
 from engineering_influence.infrastructure.tools.sha256_file_hasher import Sha256FileHasher
 from engineering_influence.infrastructure.tools.stdio_mcp_transport_factory import (
     StdioMcpTransportFactory,
@@ -90,23 +117,39 @@ from engineering_influence.infrastructure.video.openrouter_video_generator impor
     OpenRouterVideoGenerator,
 )
 from engineering_influence.infrastructure.voice_bank.toml_voice_bank import TomlVoiceBank
+from engineering_influence.interfaces.accompaniment_renderer_interface import (
+    AccompanimentRendererInterface,
+)
+from engineering_influence.interfaces.album_cover_interface import AlbumCoverInterface
+from engineering_influence.interfaces.album_tool_versions_interface import (
+    AlbumToolVersionsInterface,
+)
 from engineering_influence.interfaces.artifact_store_interface import ArtifactStoreInterface
+from engineering_influence.interfaces.audio_inspector_interface import AudioInspectorInterface
 from engineering_influence.interfaces.audiobook_cover_interface import AudiobookCoverInterface
 from engineering_influence.interfaces.book_publisher_interface import BookPublisherInterface
+from engineering_influence.interfaces.engraver_interface import EngraverInterface
+from engineering_influence.interfaces.executable_finder_interface import ExecutableFinderInterface
 from engineering_influence.interfaces.genre_profile_library_interface import (
     GenreProfileLibraryInterface,
 )
 from engineering_influence.interfaces.journal_interface import JournalInterface
+from engineering_influence.interfaces.loudness_meter_interface import LoudnessMeterInterface
 from engineering_influence.interfaces.manuscript_builder_interface import ManuscriptBuilderInterface
+from engineering_influence.interfaces.mix_master_interface import MixMasterInterface
 from engineering_influence.interfaces.model_interface import ModelInterface
 from engineering_influence.interfaces.publish_pipeline_interface import PublishPipelineInterface
+from engineering_influence.interfaces.release_encoder_interface import ReleaseEncoderInterface
 from engineering_influence.interfaces.search_provider_interface import SearchProviderInterface
 from engineering_influence.interfaces.secret_provider_interface import SecretProviderInterface
+from engineering_influence.interfaces.singer_interface import SingerInterface
 from engineering_influence.interfaces.source_fetcher_interface import SourceFetcherInterface
 from engineering_influence.interfaces.stage_executor_interface import StageExecutorInterface
 from engineering_influence.interfaces.stage_guidance_interface import StageGuidanceInterface
 from engineering_influence.interfaces.tool_interface import ToolInterface
 from engineering_influence.interfaces.video_generator_interface import VideoGeneratorInterface
+from engineering_influence.interfaces.vocal_measurer_interface import VocalMeasurerInterface
+from engineering_influence.interfaces.vocal_polish_interface import VocalPolishInterface
 from engineering_influence.interfaces.voice_bank_interface import VoiceBankInterface
 from engineering_influence.models.author_profile import AuthorProfile
 from engineering_influence.models.book_kind import BookKind
@@ -122,17 +165,34 @@ from engineering_influence.runtime.interfaces.stage_executor_runtime_interface i
 )
 from engineering_influence.runtime.narrator_selector import NarratorSelector
 from engineering_influence.services.acx_export_stage_executor import AcxExportStageExecutor
+from engineering_influence.services.album_arrange_stage_executor import (
+    AlbumArrangeStageExecutor,
+)
+from engineering_influence.services.album_artwork_stage_executor import AlbumArtworkStageExecutor
 from engineering_influence.services.album_concept_check import AlbumConceptCheck
+from engineering_influence.services.album_engrave_stage_executor import AlbumEngraveStageExecutor
 from engineering_influence.services.album_harmony_check import AlbumHarmonyCheck
 from engineering_influence.services.album_harmony_stage_executor import (
     AlbumHarmonyStageExecutor,
 )
 from engineering_influence.services.album_lyrics_check import AlbumLyricsCheck
 from engineering_influence.services.album_lyrics_stage_executor import AlbumLyricsStageExecutor
+from engineering_influence.services.album_master_stage_executor import AlbumMasterStageExecutor
 from engineering_influence.services.album_melody_check import AlbumMelodyCheck
 from engineering_influence.services.album_melody_stage_executor import AlbumMelodyStageExecutor
+from engineering_influence.services.album_mix_stage_executor import AlbumMixStageExecutor
 from engineering_influence.services.album_output_checks import AlbumOutputChecks
+from engineering_influence.services.album_package_stage_executor import AlbumPackageStageExecutor
+from engineering_influence.services.album_polish_vocals_stage_executor import (
+    AlbumPolishVocalsStageExecutor,
+)
+from engineering_influence.services.album_preflight import AlbumPreflight
 from engineering_influence.services.album_recipes import AlbumRecipes
+from engineering_influence.services.album_render_band_stage_executor import (
+    AlbumRenderBandStageExecutor,
+)
+from engineering_influence.services.album_sing_stage_executor import AlbumSingStageExecutor
+from engineering_influence.services.arranger import Arranger
 from engineering_influence.services.ask_model import AskModel
 from engineering_influence.services.assemble_stage_executor import AssembleStageExecutor
 from engineering_influence.services.audiobook_outline_stage_executor import (
@@ -159,7 +219,9 @@ from engineering_influence.services.continuity_checker import ContinuityChecker
 from engineering_influence.services.cost_estimator import CostEstimator
 from engineering_influence.services.create_run import CreateRun
 from engineering_influence.services.dash_rewriter import DashRewriter
+from engineering_influence.services.diff_singer_script import DiffSingerScript
 from engineering_influence.services.draft_stage_executor import DraftStageExecutor
+from engineering_influence.services.drum_grooves import DrumGrooves
 from engineering_influence.services.fact_check_stage_executor import FactCheckStageExecutor
 from engineering_influence.services.fact_claim_parser import FactClaimParser
 from engineering_influence.services.fallback_search_provider import FallbackSearchProvider
@@ -173,6 +235,9 @@ from engineering_influence.services.genre_profile_parser import GenreProfilePars
 from engineering_influence.services.harmony_checker import HarmonyChecker
 from engineering_influence.services.harmony_json import HarmonyJson
 from engineering_influence.services.harmony_parser import HarmonyParser
+from engineering_influence.services.interfaces.album_preflight_interface import (
+    AlbumPreflightInterface,
+)
 from engineering_influence.services.interfaces.cost_estimator_interface import (
     CostEstimatorInterface,
 )
@@ -181,6 +246,7 @@ from engineering_influence.services.interfaces.tool_server_fleet_interface impor
 )
 from engineering_influence.services.json_object_reader import JsonObjectReader
 from engineering_influence.services.kind_stage_executor import KindStageExecutor
+from engineering_influence.services.lily_pond_source import LilyPondSource
 from engineering_influence.services.local_default_model import LocalDefaultModel
 from engineering_influence.services.lock_shooting_script_stage_executor import (
     LockShootingScriptStageExecutor,
@@ -191,12 +257,15 @@ from engineering_influence.services.lyric_checker import LyricChecker
 from engineering_influence.services.lyric_sheet_json import LyricSheetJson
 from engineering_influence.services.lyric_sheet_parser import LyricSheetParser
 from engineering_influence.services.manuscript_project import ManuscriptProject
+from engineering_influence.services.mastering_gate import MasteringGate
 from engineering_influence.services.mcp_client_factory import McpClientFactory
 from engineering_influence.services.mcp_server_launcher import McpServerLauncher
 from engineering_influence.services.mcp_tool_factory import McpToolFactory
 from engineering_influence.services.melody_parser import MelodyParser
 from engineering_influence.services.metadata_parser import MetadataParser
 from engineering_influence.services.metric_grid import MetricGrid
+from engineering_influence.services.midi_writer import MidiWriter
+from engineering_influence.services.mix_levels import MixLevels
 from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.model_scene_drafter import ModelSceneDrafter
 from engineering_influence.services.model_scene_reviser import ModelSceneReviser
@@ -226,6 +295,7 @@ from engineering_influence.services.quality_report import QualityReport
 from engineering_influence.services.range_checker import RangeChecker
 from engineering_influence.services.read_skill_tool import ReadSkillTool
 from engineering_influence.services.reference_parser import ReferenceParser
+from engineering_influence.services.release_papers import ReleasePapers
 from engineering_influence.services.render_screenplay_stage_executor import (
     RenderScreenplayStageExecutor,
 )
@@ -292,10 +362,13 @@ from engineering_influence.services.tracklist_parser import TracklistParser
 from engineering_influence.services.verbatim_dashes import VerbatimDashes
 from engineering_influence.services.video_cost import VideoCost
 from engineering_influence.services.video_stage_executor import VideoStageExecutor
+from engineering_influence.services.vocal_gate import VocalGate
 from engineering_influence.services.voice_caster import VoiceCaster
 from engineering_influence.services.voice_eligibility import VoiceEligibility
 from engineering_influence.services.voicebank_parser import VoicebankParser
 from engineering_influence.services.web_search_tool import WebSearchTool
+from engineering_influence.services.word_grouper import WordGrouper
+from engineering_influence.services.word_phonemes import WordPhonemes
 
 
 class StageExecutorRuntime(StageExecutorRuntimeInterface):
@@ -343,8 +416,10 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         request_timeout_seconds: float = 1_800.0,
         builder: ManuscriptBuilderInterface | None = None,
         sandbox: McpServerSandboxInterface | None = None,
+        importer: Callable[[str], ModuleType] = importlib.import_module,
     ) -> None:
-        """Remember the environment, secrets, date, timeout and builder the stage executors are wired with."""
+        """Remember the environment, secrets, date, timeout and builder the stage executors are wired with, and the importer that finds a bundled ffmpeg."""
+        self._importer = importer
         self._environment = environment
         self._sandbox = sandbox or McpServerSandbox(sys.platform, shutil.which, Path.home())
         self._secrets = secrets
@@ -554,6 +629,65 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             self.voice_bank(),
             SpendGuard,
         )
+        engrave = AlbumEngraveStageExecutor(
+            artifacts,
+            parser,
+            ScoreJson(),
+            LilyPondSource(NoteSplitter(), PitchSpeller(), WordGrouper()),
+            self.engraver(),
+            PypdfSongbookBinder(),
+        )
+        arrange = AlbumArrangeStageExecutor(
+            artifacts,
+            parser,
+            ScoreJson(),
+            self.genres(),
+            Arranger(DrumGrooves()),
+            MidiWriter(),
+        )
+        render_band = AlbumRenderBandStageExecutor(artifacts, parser, self.renderer())
+        sing = AlbumSingStageExecutor(
+            artifacts,
+            parser,
+            ScoreJson(),
+            DiffSingerScript(
+                WordGrouper(),
+                WordPhonemes(pronunciations),
+                {phone: phone for phone in DiffSingerScript.ARPABET},
+            ),
+            self.singer(),
+            self._render_price(),
+        )
+        polisher, measurer = self._vocal_polish()
+        polish = AlbumPolishVocalsStageExecutor(
+            artifacts,
+            parser,
+            ScoreJson(),
+            self.genres(),
+            VocalGate(),
+            polisher,
+            measurer,
+            self._render_price(),
+        )
+        mix = AlbumMixStageExecutor(artifacts, parser, ScoreJson(), MixLevels(), self.mix_master())
+        master = AlbumMasterStageExecutor(
+            artifacts,
+            parser,
+            self.mix_master(),
+            self.loudness_meter(),
+            self.audio_inspector(),
+            self._mastering_gate(),
+        )
+        artwork = AlbumArtworkStageExecutor(artifacts, document, self._album_cover())
+        package = AlbumPackageStageExecutor(
+            artifacts,
+            parser,
+            document,
+            self.release_encoder(),
+            self.album_tool_versions(),
+            ReleasePapers(),
+            __version__,
+        )
         lyrics = AlbumLyricsStageExecutor(
             artifacts,
             parser,
@@ -634,6 +768,17 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 AlbumLyricsStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: lyrics}),
                 AlbumHarmonyStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: harmony}),
                 AlbumMelodyStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: melody}),
+                AlbumEngraveStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: engrave}),
+                AlbumArrangeStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: arrange}),
+                AlbumRenderBandStageExecutor.STAGE: KindStageExecutor(
+                    {BookKind.ALBUM: render_band}
+                ),
+                AlbumSingStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: sing}),
+                AlbumPolishVocalsStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: polish}),
+                AlbumMixStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: mix}),
+                AlbumMasterStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: master}),
+                AlbumArtworkStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: artwork}),
+                AlbumPackageStageExecutor.STAGE: KindStageExecutor({BookKind.ALBUM: package}),
                 DraftStageExecutor.STAGE: KindStageExecutor(
                     {
                         BookKind.NONFICTION: drafter,
@@ -936,6 +1081,170 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             )
         return self._voices
 
+    def album_preflight(self) -> AlbumPreflightInterface:
+        """The checks an album gets before its run is saved: its genre, LilyPond and a voice that may sing it."""
+        return AlbumPreflight(
+            self.genres(),
+            self.voice_bank(),
+            VoiceCaster(VoiceEligibility()),
+            self.engraver(),
+            self.renderer(),
+            self.singer(),
+            self.mix_master(),
+        )
+
+    def singer(self) -> SingerInterface:
+        """DiffSinger, run from the checkout ``EI_DIFFSINGER_HOME`` names with the interpreter ``EI_DIFFSINGER_PYTHON``
+        names (the first ``python3`` on ``PATH`` when unset); it runs as a subprocess, never imported."""
+        home = self._environment.get("EI_DIFFSINGER_HOME", "").strip()
+        python = self._environment.get("EI_DIFFSINGER_PYTHON", "").strip()
+        return DiffSingerSinger(
+            ProcessRunner(),
+            PathExecutableFinder(),
+            home or None,
+            python or None,
+            environ=self._environment,
+        )
+
+    def mix_master(self) -> MixMasterInterface:
+        """ffmpeg, which sums the stems and sets the level; it runs as a subprocess, never imported."""
+        return FfmpegMixMaster(
+            ProcessRunner(),
+            self._ffmpeg_finder(),
+            self.audio_inspector(),
+            command=self._ffmpeg(),
+            environ=self._environment,
+        )
+
+    def release_encoder(self) -> ReleaseEncoderInterface:
+        """ffmpeg, which encodes a master as FLAC, a dithered 16-bit WAV and an MP3 preview."""
+        return FfmpegReleaseEncoder(
+            ProcessRunner(),
+            self._ffmpeg_finder(),
+            command=self._ffmpeg(),
+            environ=self._environment,
+        )
+
+    def album_tool_versions(self) -> AlbumToolVersionsInterface:
+        """Asks ffmpeg, LilyPond and FluidSynth which versions they are, for the release manifest."""
+        finder = self._ffmpeg_finder()
+        return ProcessAlbumToolVersions(
+            ProcessRunner(),
+            finder,
+            {
+                "ffmpeg": (self._ffmpeg(), "-version"),
+                "lilypond": (
+                    self._environment.get("EI_LILYPOND", "").strip() or "lilypond",
+                    "--version",
+                ),
+                "fluidsynth": (
+                    self._environment.get("EI_FLUIDSYNTH", "").strip() or "fluidsynth",
+                    "--version",
+                ),
+            },
+            environ=self._environment,
+        )
+
+    def loudness_meter(self) -> LoudnessMeterInterface:
+        """ffmpeg's ebur128 filter, which reads the loudness and the true peak."""
+        return FfmpegEbur128Meter(
+            ProcessRunner(),
+            self._ffmpeg_finder(),
+            command=self._ffmpeg(),
+            environ=self._environment,
+        )
+
+    def audio_inspector(self) -> AudioInspectorInterface:
+        """The reader that looks through a WAV for clipping, silence and bad samples."""
+        return WaveAudioInspector()
+
+    def _ffmpeg(self) -> str:
+        """The ffmpeg ``EI_FFMPEG`` names, else ``ffmpeg``, which the finder takes to be the bundled one or the one on ``PATH``."""
+        return self._environment.get("EI_FFMPEG", "").strip() or "ffmpeg"
+
+    def _ffmpeg_finder(self) -> ExecutableFinderInterface:
+        """Looks ffmpeg up only when it is wanted, the ``audiobook`` extra's first."""
+        return BundledFfmpegFinder(self._importer, PathExecutableFinder())
+
+    def _mastering_gate(self) -> MasteringGate:
+        """The gate at the loudness ``EI_MASTER_LUFS`` names (-14 by default) and the true-peak ceiling ``EI_MASTER_TRUE_PEAK`` names (-1.0)."""
+        try:
+            return MasteringGate(
+                self._number("EI_MASTER_LUFS", -14.0), self._number("EI_MASTER_TRUE_PEAK", -1.0)
+            )
+        except ValueError as error:
+            raise ApplicationError(
+                code="MASTERING_NOT_CONFIGURED",
+                message=f"EI_MASTER_LUFS or EI_MASTER_TRUE_PEAK is out of range: {error}",
+                http_status=500,
+            ) from error
+
+    def _number(self, name: str, default: float) -> float:
+        value = self._environment.get(name, "").strip()
+        if not value:
+            return default
+        try:
+            return float(value)
+        except ValueError as error:
+            raise ApplicationError(
+                code="MASTERING_NOT_CONFIGURED",
+                message=f"{name} {value!r} is not a number",
+                http_status=500,
+            ) from error
+
+    def _vocal_polish(self) -> tuple[VocalPolishInterface | None, VocalMeasurerInterface | None]:
+        """The polish program ``EI_VOCAL_POLISH`` names and the checks program ``EI_VOCAL_QC`` names, or neither when
+        no polish program is set, in which case every song keeps its sung guide. Both run as subprocesses."""
+        polish = self._environment.get("EI_VOCAL_POLISH", "").strip()
+        if not polish:
+            return None, None
+        checks = self._environment.get("EI_VOCAL_QC", "").strip()
+        return (
+            CommandVocalPolish(
+                ProcessRunner(), PathExecutableFinder(), polish, environ=self._environment
+            ),
+            CommandVocalMeasurer(
+                ProcessRunner(), PathExecutableFinder(), checks or None, environ=self._environment
+            ),
+        )
+
+    def _render_price(self) -> int:
+        """Micro-dollars to sing one second (``EI_RENDER_MICRO_USD_PER_SECOND``); 0 for a local engine, the default."""
+        value = self._environment.get("EI_RENDER_MICRO_USD_PER_SECOND", "").strip()
+        if not value:
+            return 0
+        if not (value.isascii() and value.isdigit()):
+            raise ApplicationError(
+                code="SINGER_NOT_FOUND",
+                message=f"EI_RENDER_MICRO_USD_PER_SECOND {value!r} is not a whole number of micro-dollars",
+                http_status=500,
+            )
+        return int(value)
+
+    def renderer(self) -> AccompanimentRendererInterface:
+        """FluidSynth, found on ``PATH`` or at the path ``EI_FLUIDSYNTH`` names, playing the SoundFont ``EI_SOUNDFONT`` names
+        (or the first usual install path that has one); it runs as a subprocess, never imported."""
+        named = self._environment.get("EI_FLUIDSYNTH", "").strip()
+        font = self._environment.get("EI_SOUNDFONT", "").strip()
+        return FluidSynthRenderer(
+            ProcessRunner(),
+            PathExecutableFinder(),
+            soundfont=font or None,
+            command=named or "fluidsynth",
+            environ=self._environment,
+        )
+
+    def engraver(self) -> EngraverInterface:
+        """LilyPond, found on ``PATH`` or at the path ``EI_LILYPOND`` names; it runs as a subprocess, never imported."""
+        named = self._environment.get("EI_LILYPOND", "").strip()
+        return LilyPondEngraver(
+            ProcessRunner(),
+            PathExecutableFinder(),
+            PypdfPdfInspector(),
+            command=named or "lilypond",
+            environ=self._environment,
+        )
+
     def _folders(self, name: str) -> tuple[Path, ...]:
         """The folders a variable lists, separated as a PATH is."""
         value = self._environment.get(name, "")
@@ -1062,6 +1371,21 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         return httpx.Client(
             timeout=httpx.Timeout(self.SERVER_REQUEST_SECONDS, connect=self.CONNECT_TIMEOUT_SECONDS)
         )
+
+    @staticmethod
+    def _album_cover() -> AlbumCoverInterface:
+        """The album's cover painter, or one that says how to install Pillow in an install without it.
+
+        Pillow is imported here, when the stage executors are wired, so a worker that never makes an album still starts
+        without it (the ``publishing`` extra).
+        """
+        try:
+            from engineering_influence.infrastructure.covers.gradient_album_cover import (
+                GradientAlbumCover,
+            )
+        except ModuleNotFoundError:
+            return UnavailableAlbumCover()
+        return GradientAlbumCover()
 
     @staticmethod
     def _cover_maker() -> AudiobookCoverInterface | None:
