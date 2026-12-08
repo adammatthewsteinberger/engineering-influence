@@ -88,8 +88,10 @@ word. A word the dictionary lacks whose hyphens part it into plain words (`Low-t
 words: every part must be a function word (`we-see`, `sun-is-gone`) or three letters or more, in the dictionary, and
 not only an ending (`ing`, `ness`), and the
 whole must not be one letter away from a word the dictionary has (`Yellow-ning`, `wind-dow`), because the
-dictionary also holds syllables and names (`ning`). A word left whole that is one letter from a dictionary word is
-reported with that word (`the dictionary has 'yellowing'`), so the redraft knows what it missed. Anything else is left for the check, and the redraft
+dictionary also holds syllables and names (`ning`). A word the singer cannot say that is one letter shorter or longer
+than a dictionary word is reported with up to three such words (`the dictionary has 'yellowing'` for `Yellow-ning`,
+`the dictionary has 'perchlorate'` for `Per-chor-ate`, which run 17 wrote in all three drafts of a song), so the
+redraft knows what it missed. Anything else is left for the check, and the redraft
 is told to put a space between words and keep hyphens for syllables. A song's title is sung in its chorus, so the tracklist check holds every title word to the same dictionary: run 11 titled a song `Stille Nacht`, and no set of lyrics could both sing the title and pass. Some spellings are read from a
 word the dictionary has, by the rules of English: an accented letter as the plain one (`Tomás`), a regular ending as the
 stem and the ending's sound (`Opie's`, `glints`, `skies`, `boxes`, `glided`, `gliding`, `stopped`), and an invisible
