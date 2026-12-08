@@ -51,9 +51,11 @@ to a merge to `main`.
    bullet under a new `## <version>` heading (keeping a fresh empty `## Unreleased` above it). Read the folded
    section: a fragment written for one pull request can say something a later one made untrue. `develop` does not
    claim a version until its release commit.
-3. Merge `develop` into `main` through a pull request. **That merge is the release.** The workflow
-   starts by itself, the guard checks the version and the changelog, and the `pypi` environment waits
-   for a reviewer.
+3. Merge `develop` into `main` through a pull request. **That merge is the release.** Before it merges,
+   the pull request's `release-ready` check in `ci.yml` runs the guard's checks on the version and the
+   changelog against the merge, so a missing `## <version>` section or a leftover fragment shows on the pull
+   request, naming the `fold_changelog.py` command to run. After the merge the workflow starts by itself, the
+   guard checks the version and the changelog again, and the `pypi` environment waits for a reviewer.
 
 A merge to `main` that does not carry a new version fails loudly: the guard refuses it if the changelog
 has no section for the version or unfolded fragments remain, and PyPI refuses a version it already has.
@@ -202,7 +204,7 @@ CI runs `actionlint` and `zizmor` (medium severity and above) on every workflow.
 
 ## What has not been exercised
 
-- The guard is tested against its own script (`tests/e2e/test_release_guard.py`), and the development-build staging step against the real step (`tests/e2e/test_dev_build_stage.py`).
+- The guard is tested against its own script (`tests/e2e/test_release_guard.py`), which also runs the release pull request's `release-ready` check on the same repositories and requires both to agree, and the development-build staging step against the real step (`tests/e2e/test_dev_build_stage.py`).
   In the test suite the upload jobs are tested only by their shape; a real release is what exercises them.
 - `zizmor` reports two low-severity suggestions to write `./.github/workflows/…` as `$/…`.
   The documented `./` form is kept deliberately.

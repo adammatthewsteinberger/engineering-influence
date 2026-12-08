@@ -299,6 +299,34 @@ jobs:
           # The action requires a license for a repository an organization owns; a secret reaches a step only when named here.
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
+  # A release pull request (into main) must already pass the checks the release guard in release.yml runs on the code
+  # and the changelog, so a missing changelog section or an unfolded fragment stops the pull request instead of the
+  # release run after the merge: 1.0.3 reached main without its section. The checkout is the merge, which is what main
+  # will hold. Keep these lines the same as the guard's; tests/e2e/test_release_guard.py runs both on the same
+  # repositories.
+  release-ready:
+    if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version and the changelog are ready to release
+        id: ready
+        run: |
+          set -eu
+          core="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/engineering_influence/__init__.py)"
+          sdk="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' packages/engineering-influence-sdk/src/engineering_influence_sdk/__init__.py)"
+          [ -n "$core" ] || { echo "could not read the package version" >&2; exit 1; }
+          [ "$core" = "$sdk" ] || { echo "core $core and sdk $sdk versions differ" >&2; exit 1; }
+          printf '%s' "$core" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+((a|b|rc)[0-9]+)?$' || { echo "version $core is not a plain release version" >&2; exit 1; }
+          pattern="$(printf '%s' "$core" | sed 's/[][\.*^$+?(){}|]/\\&/g')"
+          grep -Eq "^## \[?$pattern\]?( |$)" CHANGELOG.md || { echo "CHANGELOG.md has no '## $core' section; run scripts/fold_changelog.py $core" >&2; exit 1; }
+          leftover="$(find changelog.d -type f -name '*.md' ! -name README.md 2>/dev/null | head -n 1)"
+          [ -z "$leftover" ] || { echo "$leftover is an unfolded changelog fragment; run scripts/fold_changelog.py $core" >&2; exit 1; }
+          echo "$core is ready to release"
+
   provenance:
     runs-on: ubuntu-latest
     steps:
