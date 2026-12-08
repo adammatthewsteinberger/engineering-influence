@@ -31,8 +31,9 @@ class LyricSyllabifier(LyricSyllabifierInterface):
 
     A hyphen also joins words (``Low-tide``), and read as a syllable break it makes one word the singer cannot say
     (``lowtide``); a model kept doing it after the prompt asked it not to. So a word the dictionary does not know
-    becomes separate words when every hyphen-split part is plainly a word: three letters or more, in the dictionary,
-    and not only an ending such as ``ing`` or ``ness``. A word one letter away from a word the dictionary knows is a
+    becomes separate words when every hyphen-split part is plainly a word: a function word (``we-see``,
+    ``sun-is-gone``), or three letters or more, in the dictionary, and not only an ending such as ``ing`` or ``ness``.
+    A word one letter away from a word the dictionary knows is a
     misspelling, not two words, and is left whole: the dictionary also holds syllables and names, so ``Yellow-ning``
     (run 15), ``wind-dow`` and ``plan-net`` would otherwise be sung as ``yellow ning``, ``wind dow`` and ``plan net``.
     Anything left whole goes to the lyrics check."""
@@ -102,11 +103,16 @@ class LyricSyllabifier(LyricSyllabifierInterface):
         text = word.text.lower()
         if any(self._known(text[:i] + text[i + 1 :]) for i in range(len(text))):
             return False
-        return all(
+        return all(self._plainly_a_word(part) for part in word.parts)
+
+    def _plainly_a_word(self, part: str) -> bool:
+        stress = self._stress.of(part)
+        if stress.function_word:
+            return True
+        return (
             len(part) >= self.SHORTEST_PART
             and part.lower() not in self.ENDINGS
-            and self._known(part)
-            for part in word.parts
+            and not stress.estimated
         )
 
     def _known(self, text: str) -> bool:
