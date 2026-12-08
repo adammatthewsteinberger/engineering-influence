@@ -12,12 +12,17 @@ from engineering_influence.infrastructure.process.process_meter import ProcessMe
 
 MIB = 2**20
 
+# The holders fill their memory with random bytes. Pages of one repeated byte compress to almost
+# nothing, and under memory pressure macOS moves them into its compressor, where ps no longer
+# counts them as resident: a busy machine then measured 327 MiB for a group holding 600 MiB.
+
 
 def holder(megabytes: int) -> subprocess.Popen[str]:
     """A child in its own group that holds the memory and then sleeps."""
     code = (
-        f"import time; data = bytearray({megabytes} * 1024 * 1024); print('up', flush=True)\n"
-        "while True: data[::4096] = bytes([1]) * len(range(0, len(data), 4096)); time.sleep(0.1)"
+        f"import os, time; data = os.urandom({megabytes} * 1024 * 1024); "
+        "print('up', flush=True)\n"
+        "while True: touched = data[::4096]; time.sleep(0.1)"
     )
     process = subprocess.Popen(
         [sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, start_new_session=True
@@ -93,15 +98,15 @@ def test_an_entry_that_cannot_be_read_counts_as_nothing(tmp_path: Path) -> None:
 
 
 TWO_HOLDERS = """
-import subprocess, sys, time
+import os, subprocess, sys, time
 from pathlib import Path
 ready = Path(sys.argv[1])
-child = "import sys, time; from pathlib import Path; d = bytearray(300 * 1024 * 1024); Path(sys.argv[1]).write_text('x'); exec('while True: d[::4096] = bytes([1]) * len(range(0, len(d), 4096)); time.sleep(0.1)')"
+child = "import os, sys, time; from pathlib import Path; d = os.urandom(300 * 1024 * 1024); Path(sys.argv[1]).write_text('x'); exec('while True: touched = d[::4096]; time.sleep(0.1)')"
 subprocess.Popen([sys.executable, "-c", child, str(ready)])
-data = bytearray(300 * 1024 * 1024)
-while not ready.exists(): data[::4096] = bytes([1]) * len(range(0, len(data), 4096)); time.sleep(0.05)
+data = os.urandom(300 * 1024 * 1024)
+while not ready.exists(): touched = data[::4096]; time.sleep(0.05)
 print("up", flush=True)
-while True: data[::4096] = bytes([1]) * len(range(0, len(data), 4096)); time.sleep(0.1)
+while True: touched = data[::4096]; time.sleep(0.1)
 """
 
 

@@ -13,65 +13,62 @@ from engineering_influence.services.interfaces.dispatch_outbox_interface import 
 )
 from engineering_influence.services.outbox_dispatch_loop import OutboxDispatchLoop
 
+PATIENCE_SECONDS = 10.0
+
 
 class Recording(DispatchOutboxInterface):
-    """Counts the passes, and fails the first fail_first of them."""
+    """Counts the passes, fails the first fail_first of them, and says when it has seen enough."""
 
-    def __init__(self, fail_first: int = 0) -> None:
+    def __init__(self, fail_first: int = 0, enough: int = 2) -> None:
         self.passes: list[bytes] = []
+        self.seen_enough = asyncio.Event()
         self._fail_first = fail_first
+        self._enough = enough
 
     async def dispatch(self, secret: bytes) -> int:
         self.passes.append(secret)
+        if len(self.passes) >= self._enough:
+            self.seen_enough.set()
         if len(self.passes) <= self._fail_first:
             raise RuntimeError("the receiver is down")
         return 0
 
 
-def test_passes_repeat_until_the_stop_signal() -> None:
-    async def scenario() -> int:
-        dispatch = Recording()
-        stop = asyncio.Event()
-        loop = OutboxDispatchLoop(dispatch, b"k", 0.01)
-        task = asyncio.create_task(loop.run(stop))
-        await asyncio.sleep(0.05)
+async def run_until_enough(dispatch: Recording, secret: bytes = b"k") -> None:
+    """Run the loop until the dispatcher has seen enough passes, then stop it.
+
+    Waiting for the passes, not for a fixed time, keeps a slow machine from failing the test; a loop
+    that never gets there still fails it, after PATIENCE_SECONDS.
+    """
+    stop = asyncio.Event()
+    task = asyncio.create_task(OutboxDispatchLoop(dispatch, secret, 0.01).run(stop))
+    try:
+        await asyncio.wait_for(dispatch.seen_enough.wait(), timeout=PATIENCE_SECONDS)
+    finally:
         stop.set()
         await task
-        return len(dispatch.passes)
 
-    assert asyncio.run(scenario()) >= 2
+
+def test_passes_repeat_until_the_stop_signal() -> None:
+    dispatch = Recording()
+    asyncio.run(run_until_enough(dispatch))
+    assert len(dispatch.passes) >= 2
 
 
 def test_a_failed_pass_is_logged_and_the_next_one_still_runs(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    async def scenario() -> int:
-        dispatch = Recording(fail_first=1)
-        stop = asyncio.Event()
-        loop = OutboxDispatchLoop(dispatch, b"k", 0.01)
-        task = asyncio.create_task(loop.run(stop))
-        await asyncio.sleep(0.05)
-        stop.set()
-        await task
-        return len(dispatch.passes)
-
+    dispatch = Recording(fail_first=1)
     with caplog.at_level(logging.ERROR):
-        passes = asyncio.run(scenario())
-    assert passes >= 2
+        asyncio.run(run_until_enough(dispatch))
+    assert len(dispatch.passes) >= 2
     assert "webhook dispatch pass failed" in caplog.text
 
 
 def test_the_secret_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:
-    async def scenario() -> None:
-        stop = asyncio.Event()
-        loop = OutboxDispatchLoop(Recording(fail_first=1), b"topsecret-value", 0.01)
-        task = asyncio.create_task(loop.run(stop))
-        await asyncio.sleep(0.03)
-        stop.set()
-        await task
-
     with caplog.at_level(logging.DEBUG):
-        asyncio.run(scenario())
+        asyncio.run(run_until_enough(Recording(fail_first=1), b"topsecret-value"))
+    assert "webhook dispatch pass failed" in caplog.text  # the failed pass was logged
     assert "topsecret-value" not in caplog.text
 
 
