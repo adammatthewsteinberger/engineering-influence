@@ -97,6 +97,21 @@ def test_list_objects_left_unclosed_are_closed_where_the_next_one_starts() -> No
     }
 
 
+def test_a_stray_quote_before_a_list_object_is_dropped() -> None:
+    # Album run 18: song 6's first chords, 89 bars and right, wrote '},"{"label"' between every two sections.
+    text = (
+        '{"sections": [{"label": "intro", "bars": [["Bb"]]},"{"label": "verse", "bars": [["F"]]},'
+        ' " {"label": "outro", "bars": [["Bb"]]}]}'
+    )
+    assert JsonObjectReader().read(text) == {
+        "sections": [
+            {"label": "intro", "bars": [["Bb"]]},
+            {"label": "verse", "bars": [["F"]]},
+            {"label": "outro", "bars": [["Bb"]]},
+        ]
+    }
+
+
 def test_json_the_closing_repair_cannot_mend_is_still_refused() -> None:
     with pytest.raises(ValueError, match="not valid"):
         JsonObjectReader().read('{"sections": [{"label": "verse", "lines": ["a"], {"oops"]]}')

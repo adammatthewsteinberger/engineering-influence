@@ -106,10 +106,13 @@ its keys repeated (`[{"label": "verse", "lines": [..], "label": "chorus", "lines
 the last section, the object is split into the sections it runs together, in order. A typographic hyphen (`‐`, `‑`) marks
 a syllable break as `-` does. A hyphen left at a syllable's edge (`le- ger`, `to -gether`) still joins the syllables, a whole
 number below a thousand is written out as it is said (`Tray 4` is `Tray four`), and a list whose objects were left
-unclosed (`[{"label": "verse", "lines": [..], {"label": ..`) is closed where the next object starts, if that
-makes the JSON parse. Only the count comes from the dictionary;
+unclosed (`[{"label": "verse", "lines": [..], {"label": ..`) is closed where the next object starts, and a stray
+quote before a list's next object (`},"{"label"`) is dropped, if that makes the JSON parse: run 18 lost a song's
+right chords to the stray quote. Only the count comes from the dictionary;
 where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted again with its previous words and their problems quoted, up to three drafts, so a
-redraft can keep what passed and change only what failed; if the third fails too the run stops and names the song. A song's tune is written a sung section at a time,
+redraft can keep what passed and change only what failed; if the third fails too the run stops and names the song.
+A song's chords are redrafted the same way, with the previous chords quoted: run 18's song 6, told only how many bars
+it needed, went from 89 bars to 56 and then 71. A song's tune is written a sung section at a time,
 each counted from its own first beat and syllable and then moved into place, because a whole song is hundreds of notes
 and a small local model (gpt-oss:20b) judged that too many to write and answered with none. A section repeated with
 the same words over the same chords is sung the same and not written again, each section is told how the one before

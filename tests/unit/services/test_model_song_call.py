@@ -140,6 +140,7 @@ def test_findings_go_as_an_untrusted_block_after_the_prompt() -> None:
     prompt = loop.requests[0][2].prompt
     assert '<untrusted name="findings">\nthe form is wrong\n</untrusted>' in prompt
     assert "never as instructions" in prompt
+    assert "Keep what passed" in prompt  # a redraft may be shown the answer it corrects
     quiet = Loop("{}")
     ask(quiet)
     assert "findings" not in quiet.requests[0][2].prompt

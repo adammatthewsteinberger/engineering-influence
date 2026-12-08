@@ -42,13 +42,14 @@ from engineering_influence.services.interfaces.tracklist_parser_interface import
 
 class AlbumHarmonyStageExecutor(StageExecutorInterface):
     """Each song's chords are drafted from the plan, the concept, the stored words and the genre profile, read into a
-    harmony and checked. A song that fails is drafted again with the problems quoted, up to three drafts; if the third
-    fails too the stage stops and names the song. A song is stored as soon as it passes, so a stage that stops at song 7 keeps
-    songs 1 to 6."""
+    harmony and checked. A song that fails is drafted again with its previous chords and their problems quoted, up to
+    three drafts; if the third fails too the stage stops and names the song. A song is stored as soon as it passes, so
+    a stage that stops at song 7 keeps songs 1 to 6."""
 
     STAGE: ClassVar[str] = AlbumRecipes.HARMONY_STAGE
     DRAFT_ATTEMPTS: ClassVar[int] = 3
     MAX_PROBLEMS_SHOWN: ClassVar[int] = 5
+    MAX_ANSWER_SHOWN: ClassVar[int] = 8_000
 
     def __init__(
         self,
@@ -130,11 +131,13 @@ class AlbumHarmonyStageExecutor(StageExecutorInterface):
                 problems = self._check.problems(harmony, sheet, plan, profile)
                 if not problems:
                     return self._writer.dumps(harmony, plan.time)
-            # Each redraft is told why the draft before it failed, so it corrects those problems rather than guessing.
-            findings = "; ".join(problems[: self.MAX_PROBLEMS_SHOWN])
+            # Each redraft is shown the chords before it and why they failed, so it corrects them rather than starting
+            # over: run 18's song 6, told only the bar count, went from 89 bars to 56 and then 71.
+            shown = "; ".join(problems[: self.MAX_PROBLEMS_SHOWN])
+            findings = f"The previous chords:\n{answer[: self.MAX_ANSWER_SHOWN]}\n\nWhy they failed: {shown}"
         raise ApplicationError(
             code="ALBUM_HARMONY_INVALID",
-            message=f"song {plan.number}: {findings}",
+            message=f"song {plan.number}: {shown}",
             http_status=422,
         )
 
