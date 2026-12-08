@@ -2,6 +2,7 @@
 """A song written out: its melody, the lyric syllables it carries and the chords under it."""
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from engineering_influence.models.music.chord_symbol import ChordSymbol
 from engineering_influence.models.music.harmony import Harmony
@@ -21,6 +22,8 @@ class Score(ScoreInterface):
     The notes are in time order with no overlap, so a gap between two of them is a rest. Each syllable is carried by
     exactly one note, in order, and a note with no syllable holds the one before it. Nothing runs past the last
     bar of the form."""
+
+    MIDDLE_C: ClassVar[int] = 60
 
     title: str
     key: KeySignature
@@ -75,6 +78,19 @@ class Score(ScoreInterface):
     def seconds(self) -> float:
         """The length of the song in seconds."""
         return self.tempo.seconds(self.total_ticks)
+
+    @property
+    def centre(self) -> float:
+        """Where the melody sits: its pitches as MIDI numbers, each weighted by how long its note lasts."""
+        total = sum(n.duration.ticks for n in self.notes)
+        return sum(n.pitch.midi * n.duration.ticks for n in self.notes) / total
+
+    @property
+    def low(self) -> bool:
+        """True when the melody sits below middle C, as a man's voice does. A lead sheet writes such a melody in the
+        treble clef with an 8 under it, an octave above where it sounds, so it lies on the staff instead of on ledger
+        lines below it."""
+        return self.centre < self.MIDDLE_C
 
     def chord_at(self, tick: int) -> ChordSymbol | None:
         """The chord sounding at ``tick``, or None where no chord is written."""
