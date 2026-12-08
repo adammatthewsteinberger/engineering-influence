@@ -97,7 +97,7 @@ its shape (`BookMetadata`). Em and en dashes in it are rewritten before it is re
 | `album_harmony_song` | 1 | Writes the chords of one song of an album from its plan and its words: the whole form bar by bar, in the song's key, with a cadence at the end of each section (a JSON object) |
 | `album_lyrics_song` | 3 | Writes the words of one song of an album from its plan: the sung sections in order, with syllable breaks, a title in the chorus and rhymes the dictionary can check (a JSON object) |
 | `album_melody_section` | 2 | Chooses the pitches of one sung section of an album's song whose rhythm code has already set: one pitch for each syllable, a chord tone on the strong beats and long notes, inside the cast voice's range (a JSON object) |
-| `album_tracklist` | 2 | Plans every song of an album from its concept: title, premise, form, key, tempo, meter, length, arousal and the voice it asks for (a JSON object) |
+| `album_tracklist` | 3 | Plans every song of an album from its concept: title, premise, form, key, tempo, meter, length, arousal and the voice it asks for (a JSON object) |
 | `screenplay_anchors` | 5 | Writes the anchors of a screenplay: spine, opening and closing images, All Is Lost, what can and cannot be lost, and the structural mode |
 | `screenplay_audit` | 1 | Audits a novel for its screenplay: a verdict on each source file, how each character is internalized, the source each beat comes from, and what the film adds |
 | `screenplay_beats` | 2 | Writes the fifteen-beat sheet of a screenplay: pages, scene, central character and relationship function |

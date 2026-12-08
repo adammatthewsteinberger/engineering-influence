@@ -6,10 +6,14 @@ import json
 import pytest
 from album_fixtures import POP, concept, song, tracklist
 
+from engineering_influence.infrastructure.pronunciation.cmu_dict_pronunciations import (
+    CmuDictPronunciations,
+)
 from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.music.voice_part import VoicePart
 from engineering_influence.services.album_concept_check import AlbumConceptCheck
 from engineering_influence.services.model_json import ModelJson
+from engineering_influence.services.syllable_stress import SyllableStress
 from engineering_influence.services.tracklist_check import TracklistCheck
 from engineering_influence.services.tracklist_parser import TracklistParser
 
@@ -70,7 +74,7 @@ def test_a_tracklist_that_cannot_be_read_names_the_song_and_field(text: str, mes
         PARSER.parse(text)
 
 
-CHECK = TracklistCheck()
+CHECK = TracklistCheck(SyllableStress(CmuDictPronunciations()))
 ALBUM = AlbumSpec("pop", songs=3)
 
 
@@ -89,6 +93,39 @@ def test_a_wrong_song_count_is_named() -> None:
 def test_a_repeated_title_is_named_even_without_a_brief() -> None:
     text = json.dumps({"songs": [song(1, title="Same"), song(2, title=" same ")]})
     assert problems(text, None) == ("song 2 repeats the title of song 1",)
+
+
+def test_a_title_word_the_singer_cannot_say_is_named_even_without_a_brief() -> None:
+    text = json.dumps(
+        {
+            "songs": [
+                song(1, title="Stille Nacht / Never in the Baseline"),
+                song(2, title="Glorp Nacht"),
+            ]
+        }
+    )
+    one = (
+        "song 1: the title 'Stille Nacht / Never in the Baseline' has 'Nacht', which the singer cannot say "
+        "because it is not in the dictionary; the title is sung in its chorus, so use English words"
+    )
+    two = (
+        "song 2: the title 'Glorp Nacht' has 'Glorp' and 'Nacht', which the singer cannot say because they are "
+        "not in the dictionary; the title is sung in its chorus, so use English words"
+    )
+    assert problems(text, None) == (one, two)
+
+
+def test_titles_with_names_possessives_accents_and_numbers_the_dictionary_reads_pass() -> None:
+    text = json.dumps(
+        {
+            "songs": [
+                song(1, title="Opie's Note"),
+                song(2, title="Tomás, Come Home"),
+                song(3, title="Stack 3"),
+            ]
+        }
+    )
+    assert problems(text, None) == ()
 
 
 def test_form_tempo_and_meter_must_be_ones_the_genre_uses() -> None:

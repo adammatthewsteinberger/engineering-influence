@@ -14,6 +14,9 @@ from engineering_influence.infrastructure.in_memory_journal import InMemoryJourn
 from engineering_influence.infrastructure.prompt_library.toml_prompt_library import (
     TomlPromptLibrary,
 )
+from engineering_influence.infrastructure.pronunciation.cmu_dict_pronunciations import (
+    CmuDictPronunciations,
+)
 from engineering_influence.interfaces.genre_profile_library_interface import (
     GenreProfileLibraryInterface,
 )
@@ -42,6 +45,7 @@ from engineering_influence.services.no_stage_guidance import NoStageGuidance
 from engineering_influence.services.novel_recipes import NovelRecipes
 from engineering_influence.services.run_tool_loop import RunToolLoop
 from engineering_influence.services.spend_guard import SpendGuard
+from engineering_influence.services.syllable_stress import SyllableStress
 from engineering_influence.services.tool_registry import ToolRegistry
 from engineering_influence.services.tool_runner import ToolRunner
 from engineering_influence.services.tracklist_check import TracklistCheck
@@ -52,7 +56,12 @@ from engineering_influence.services.voice_eligibility import VoiceEligibility
 CAP = 5_000_000
 DOCUMENT = ModelJson()
 PARSER = TracklistParser(DOCUMENT)
-CHECKS = AlbumOutputChecks(PARSER, AlbumConceptCheck(DOCUMENT), TracklistCheck(), GENRES)
+CHECKS = AlbumOutputChecks(
+    PARSER,
+    AlbumConceptCheck(DOCUMENT),
+    TracklistCheck(SyllableStress(CmuDictPronunciations())),
+    GENRES,
+)
 
 
 class Answers(AskModelInterface):
