@@ -118,13 +118,43 @@ def test_the_wait_between_attempts_stops_growing_at_the_last_delay() -> None:
     assert advancer.slept == [2.0, 10.0, 30.0, 30.0]
 
 
-def test_a_run_the_stage_fails_is_handed_back_failed_and_final() -> None:
+def test_a_run_the_stage_fails_is_handed_back_failed() -> None:
     book, advancer, _, heard = local()
     advancer.fail_at = "outline"
     run = book.start(BRIEF, heard.append)
     assert run.status is RunStatus.FAILED and run.stage == "outline"
     assert heard[-1] == "outline: failed"
-    assert book.resume(True, heard.append).status is RunStatus.FAILED
+
+
+def test_resuming_a_failed_run_retries_the_stage_it_failed_at() -> None:
+    # Album run 18 failed at harmony on song 6; once the fix was in, starting over would have redrafted all 12 lyrics.
+    book, advancer, _, heard = local()
+    advancer.fail_at = "outline"
+    book.start(BRIEF, heard.append)
+    advancer.fail_at = None
+    calls = len(advancer.calls)
+    assert book.resume(False, heard.append).status is RunStatus.COMPLETED
+    assert advancer.calls[calls:] == [("outline", 1), ("build", 1)]
+
+
+def test_a_retried_stage_that_fails_again_is_handed_back_failed() -> None:
+    book, advancer, _, heard = local()
+    advancer.fail_at = "outline"
+    book.start(BRIEF, heard.append)
+    calls = len(advancer.calls)
+    again = book.resume(False, heard.append)
+    assert again.status is RunStatus.FAILED and again.stage == "outline"
+    assert advancer.calls[calls:] == [("outline", 1)]
+
+
+def test_a_cancelled_run_is_not_retried() -> None:
+    book, advancer, runs, heard = local()
+    advancer.park_at = "outline"
+    parked = book.start(BRIEF, heard.append)
+    runs.save(parked.cancel())
+    calls = len(advancer.calls)
+    assert book.resume(True, heard.append).status is RunStatus.CANCELLED
+    assert len(advancer.calls) == calls
 
 
 def test_a_run_that_asks_for_more_budget_stops_and_is_handed_back_as_it_is() -> None:

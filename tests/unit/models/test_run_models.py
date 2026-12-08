@@ -180,6 +180,26 @@ def test_a_run_parks_and_resumes_on_the_same_stage() -> None:
     assert (resumed.status, resumed.stage) == (RunStatus.RUNNING, "draft")
 
 
+def test_a_failed_run_is_retried_on_the_stage_it_failed_at() -> None:
+    warning = QualityIssue(stage="draft", code="thin", detail="400 words")
+    earlier = QualityIssue(stage="outline", code="gap", detail="a hole", blocking=True)
+    failure = QualityIssue(stage="draft", code="stage-failed", detail="song 6", blocking=True)
+    failed = run(stage="draft").with_issue(earlier).with_issue(warning).with_issue(failure).fail()
+    retried = failed.retry()
+    assert (retried.status, retried.stage) == (RunStatus.RUNNING, "draft")
+    # the stage runs again and reports what still blocks it, so only its own blockers are cleared
+    assert retried.issues == (earlier, warning)
+
+
+@pytest.mark.parametrize(
+    "status",
+    [RunStatus.PENDING, RunStatus.RUNNING, RunStatus.COMPLETED, RunStatus.CANCELLED],
+)
+def test_only_a_failed_run_can_be_retried(status: RunStatus) -> None:
+    with pytest.raises(ValueError, match="only a failed run can be retried"):
+        run(status=status).retry()
+
+
 @pytest.mark.parametrize("status", [RunStatus.PENDING, RunStatus.RUNNING, RunStatus.COMPLETED])
 def test_only_a_parked_run_can_resume(status: RunStatus) -> None:
     with pytest.raises(ValueError, match="only a parked run can resume"):

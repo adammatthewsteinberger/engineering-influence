@@ -98,7 +98,8 @@ class BookCli(BookCliInterface):
             description="Runs every stage of the plan for the kind of book (the stages a worker would run, "
             "with the models and search the environment names) and writes the book, its PDF, EPUB, covers, "
             "listing and quality report to --out. The run is kept in a state folder beside it, so a run that "
-            "stops can be continued with --resume without paying for finished stages again.",
+            "stops can be continued with --resume without paying for finished stages again; a failed run's "
+            "stage runs again from its start.",
         )
         create.add_argument("idea", nargs="?", help="what the book is about")
         create.add_argument("--kind", choices=[kind.value for kind in BookKind])
@@ -168,7 +169,9 @@ class BookCli(BookCliInterface):
             "--state-dir", type=Path, help="where the run is kept (default: OUT.state)"
         )
         create.add_argument(
-            "--resume", action="store_true", help="continue the run in the state folder"
+            "--resume",
+            action="store_true",
+            help="continue the run in the state folder; a failed run runs its failed stage again",
         )
         create.add_argument(
             "--ignore-estimate",
