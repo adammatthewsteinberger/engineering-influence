@@ -385,17 +385,23 @@ jobs:
         run: uv run vibey-gh conventional-check --commits "$COMMITS"
       # A release pull request is checked commit by commit, skipping the same Dependabot commits and merges as the
       # provenance check above: GitHub's merge of a Dependabot pull request has a subject that cannot be conventional.
+      # It also skips the commits named in `exempt`, by full SHA: subjects already on develop that the check missed,
+      # because history is not rewritten. Each is listed with why; their trailer is still checked above.
+      #   1f384747: #297 was squashed with its title "docs+test: ...", which names two types where one is allowed.
       - if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
         env:
           COMMITS: ${{ steps.range.outputs.commits }}
         run: |
           set -eu
           is_dependabot() { [ "$1" = '49699333+dependabot[bot]@users.noreply.github.com' ]; }
+          exempt=' 1f384747828fa76fa553a5f4c7e97fb73a0f80d9 '
           skipped=0
+          exempted=0
           processed=0
           while read -r sha <&3; do
             processed=$((processed + 1))
             if is_dependabot "$(git log -1 --format='%ae' "$sha")"; then skipped=$((skipped + 1)); continue; fi
+            case "$exempt" in *" $sha "*) exempted=$((exempted + 1)); continue ;; esac
             read -r first second _ <<< "$(git log -1 --format='%P' "$sha")"
             if [ -n "$second" ]; then
               brought=0
@@ -410,7 +416,7 @@ jobs:
           done 3< <(git rev-list --reverse "$COMMITS")
           total="$(git rev-list --count "$COMMITS")"
           [ "$processed" -eq "$total" ] || { echo "checked $processed of $total commits" >&2; exit 1; }
-          echo "skipped $skipped Dependabot commits or merges that brought only Dependabot commits"
+          echo "skipped $skipped Dependabot commits or merges that brought only Dependabot commits, and $exempted exempt commits"
 
   compose-smoke:
     needs: changes
