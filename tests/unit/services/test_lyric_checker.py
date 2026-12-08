@@ -113,6 +113,23 @@ def test_a_word_one_letter_from_a_dictionary_word_is_told_which_word(
     assert any("'glorpnax'" in d and "; the dictionary has '" not in d for d in details)
 
 
+def test_a_word_missing_one_letter_of_a_dictionary_word_is_told_which_word(
+    checker: LyricChecker,
+) -> None:
+    # Run 17 wrote Per-chor-ate in all three drafts of song 3; perchlorate is one letter longer.
+    issues = checker.check(sheet("X", (SectionLabel.VERSE, ["Per-chor-ate burns", "a lif"])))
+    details = [i.detail for i in issues if i.code == "LYRICS_UNKNOWN_WORD"]
+    assert any(
+        "'Per-chor-ate'" in d and d.endswith("; the dictionary has 'perchlorate'") for d in details
+    )
+    short = next(d for d in details if "'lif'" in d)
+    assert (
+        1
+        <= short.split("; the dictionary has ", 1)[1].count(" and ") + 1
+        <= LyricChecker.MOST_NAMED
+    )
+
+
 def test_uneven_lines_in_a_section_warn(checker: LyricChecker) -> None:
     uneven = sheet(
         "X",

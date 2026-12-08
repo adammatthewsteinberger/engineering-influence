@@ -2,6 +2,7 @@
 """Checks a lyric sheet against the dictionary and the craft of songwriting, with no model."""
 
 import re
+import string
 from collections import Counter
 from typing import ClassVar
 
@@ -33,6 +34,8 @@ class LyricChecker(LyricCheckerInterface):
         {SectionLabel.VERSE, SectionLabel.CHORUS, SectionLabel.PRE_CHORUS}
     )
     MAX_SPREAD: ClassVar[int] = 3
+    LETTERS: ClassVar[str] = string.ascii_lowercase
+    MOST_NAMED: ClassVar[int] = 3
     TELLS: ClassVar[frozenset[str]] = frozenset(
         [
             "tapestry",
@@ -171,14 +174,17 @@ class LyricChecker(LyricCheckerInterface):
         return problems
 
     def _near(self, text: str) -> str:
-        """A hint naming the dictionary words one letter shorter than `text`, or nothing when there are none. Run 15
-        wrote ``Yellow-ning`` for the title ``Yellowing`` three times, because nothing said which word it had missed."""
+        """A hint naming up to `MOST_NAMED` dictionary words one letter shorter or longer than `text`, or nothing when
+        there are none. Run 15 wrote ``Yellow-ning`` for the title ``Yellowing`` three times, and run 17 wrote
+        ``Per-chor-ate`` for ``perchlorate`` three times, because nothing said which word it had missed."""
         plain = text.lower()
-        near = dict.fromkeys(
-            shorter
-            for shorter in (plain[:i] + plain[i + 1 :] for i in range(len(plain)))
-            if len(shorter) > 1 and not self._stress.of(shorter).estimated
-        )
+        shorter = (plain[:i] + plain[i + 1 :] for i in range(len(plain)))
+        longer = (plain[:i] + c + plain[i:] for i in range(len(plain) + 1) for c in self.LETTERS)
+        near = list(
+            dict.fromkeys(
+                w for w in (*shorter, *longer) if len(w) > 1 and not self._stress.of(w).estimated
+            )
+        )[: self.MOST_NAMED]
         return f"; the dictionary has {' and '.join(repr(w) for w in near)}" if near else ""
 
     def _section(
