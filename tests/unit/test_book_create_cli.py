@@ -28,6 +28,7 @@ from engineering_influence.models.budget import Budget
 from engineering_influence.models.budget_plan import BudgetPlan
 from engineering_influence.models.cost_estimate import CostEstimate
 from engineering_influence.models.export_summary import ExportSummary
+from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.quality_issue import QualityIssue
 from engineering_influence.models.run_status import RunStatus
 from engineering_influence.models.source_entry import SourceEntry
@@ -57,6 +58,7 @@ class Creator(LocalBookCreatorInterface):
         self.stops: list[str | None] = []
         self.modes: list[str] = []
         self.audiobooks: list[bool] = []
+        self.releases: list[bool] = []
         self.status = "Kokoro (ONNX), voice am_michael"
         self.resumed: list[bool] = []
         self.exported: list[Path] = []
@@ -85,8 +87,10 @@ class Creator(LocalBookCreatorInterface):
         revision: int = 1,
         revision_date: str | None = None,
         audiobook: bool = True,
+        release: bool = True,
     ) -> BookRun:
         self.audiobooks.append(audiobook)
+        self.releases.append(release)
         self.started.append(brief)
         self.titles.append(title)
         self.modes.append(mode)
@@ -585,3 +589,128 @@ def test_an_audiobook_mode_run_is_not_given_the_audiobook_line(
     harness = Harness(run_in(RunStatus.COMPLETED))
     assert harness.run("a book", *create(tmp_path, "--mode", "audiobook")) == 0
     assert "audiobook:" not in capsys.readouterr().out
+
+
+def album(tmp_path: Path, *extra: str) -> list[str]:
+    return ["--kind", "album", "--budget-usd", "5", "--out", str(tmp_path / "out"), *extra]
+
+
+def test_an_album_brief_carries_its_settings_and_release_is_on_by_default(tmp_path: Path) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    code = harness.run(
+        "an album about a long drive",
+        *album(tmp_path),
+        "--genre",
+        "folk",
+        "--songs",
+        "8",
+        "--voice",
+        "lem_ds25:civet",
+        "--album-minutes",
+        "30",
+        "--explicit",
+    )
+    assert code == 0
+    spec = harness.creator.started[0].album
+    assert spec is not None
+    assert (spec.genre, spec.songs, spec.voice, spec.minutes, spec.explicit) == (
+        "folk",
+        8,
+        "lem_ds25:civet",
+        30,
+        True,
+    )
+    assert harness.creator.releases == [True]
+
+
+def test_an_album_takes_ten_songs_unless_told_otherwise(tmp_path: Path) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("a record", *album(tmp_path), "--genre", "pop") == 0
+    spec = harness.creator.started[0].album
+    assert spec is not None
+    assert (spec.songs, spec.voice, spec.minutes, spec.explicit) == (10, None, None, False)
+
+
+def test_no_release_reaches_the_run(tmp_path: Path) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("a record", *album(tmp_path), "--genre", "pop", "--no-release") == 0
+    assert harness.creator.releases == [False]
+
+
+def test_an_album_without_a_genre_is_refused_before_anything_starts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("a record", *album(tmp_path)) == 2
+    assert "an album needs --genre" in capsys.readouterr().err
+    assert harness.creator.started == []
+
+
+def test_an_album_with_too_many_songs_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("a record", *album(tmp_path), "--genre", "pop", "--songs", "21") == 2
+    assert "songs" in capsys.readouterr().err
+    assert harness.creator.started == []
+
+
+def test_album_flags_on_another_kind_are_named_and_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    code = harness.run("bees", *create(tmp_path), "--songs", "4", "--genre", "pop")
+    assert code == 2
+    assert "--songs, --genre apply to an album, not a nonfiction book" in capsys.readouterr().err
+    assert harness.creator.started == []
+
+
+def test_a_book_made_without_album_flags_has_no_album_settings(tmp_path: Path) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("bees", *create(tmp_path)) == 0
+    assert harness.creator.started[0].album is None
+
+
+def test_no_release_on_another_kind_is_refused_before_a_run_is_made(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("bees", *create(tmp_path), "--no-release") == 2
+    assert "--no-release apply to an album, not a nonfiction book" in capsys.readouterr().err
+    assert harness.made == [] and harness.creator.started == []
+
+
+def test_an_album_is_not_told_about_an_audiobook(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    harness = Harness(run_in(RunStatus.COMPLETED))
+    assert harness.run("a record", *album(tmp_path), "--genre", "pop") == 0
+    assert "audiobook:" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("plan", "said"),
+    [
+        (PLAN, "the book is written to {out} (14 files; the finished files are in {out}/run/book)"),
+        (
+            StagePlan(BookKind.SCREENPLAY, ("brief", "build_screenplay_pdf")),
+            "the screenplay is written to {out} (14 files; the finished files are in {out}/run)",
+        ),
+        (
+            StagePlan(BookKind.ALBUM, ("concept", "engrave", "package")),
+            "the album is written to {out} (14 files; the finished files are in {out}/run/release)",
+        ),
+        (
+            StagePlan(BookKind.ALBUM, ("concept", "engrave")),
+            "the album is written to {out} (14 files; the finished files are in {out}/run/sheets)",
+        ),
+    ],
+)
+def test_the_last_line_names_where_this_kind_of_work_leaves_its_finished_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], plan: StagePlan, said: str
+) -> None:
+    album = AlbumSpec("pop") if plan.kind is BookKind.ALBUM else None
+    brief = BookBrief(plan.kind, "bees", 5_000_000, album=album)
+    harness = Harness(run_in(RunStatus.COMPLETED, brief=brief, plan=plan, stage=plan.stages[-1]))
+    assert harness.run("an idea", *create(tmp_path)) == 0
+    assert said.format(out=tmp_path / "out") in capsys.readouterr().out

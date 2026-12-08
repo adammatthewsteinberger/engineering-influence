@@ -4,6 +4,7 @@ import ast
 import re
 from pathlib import Path
 
+from error_code_reader import error_statuses
 from snapshot import Snapshot
 
 import engineering_influence
@@ -14,27 +15,26 @@ ISSUE = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*")
 
 
 class Codes:
-    """Every literal code the application can raise, by reading its source.
+    """Every code a client can be told, by reading the application's source.
 
-    An **error code** is what a request or command is refused with (``code="RUN_NOT_FOUND"`` in any call, or
-    ``ApplicationError("...")``). An **issue code** is what a run records about its book (``QualityIssue(stage, "code",
-    ...)`` or ``QualityIssue(..., code="...")``) and what the run summary and ``quality-report.json`` carry. A code
-    built at run time (a continuity finding's kind) is not a literal and is not listed.
+    An **error code** is what a request or command is refused with: every ``ApplicationError``'s ``code``, followed
+    back through the parameters and variables that carry it (``tests/error_code_reader.py``), so a code passed in by
+    a caller or built from a stage name is listed too. An **issue code** is what a run records about its book
+    (``QualityIssue(stage, "code", ...)`` or ``QualityIssue(..., code="...")``) and what the run summary and
+    ``quality-report.json`` carry; a literal one is listed, and one built at run time (a continuity finding's kind) is
+    not.
     """
 
     @classmethod
     def found(cls) -> tuple[list[str], list[str]]:
-        errors: set[str] = set()
         issues: set[str] = set()
         for path in sorted(ROOT.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             names = cls._assigned(tree)
             for node in ast.walk(tree):
-                if isinstance(node, ast.Call):
-                    (issues if cls._name(node) == "QualityIssue" else errors).update(
-                        cls._codes(node, names)
-                    )
-        return sorted(errors), sorted(issues)
+                if isinstance(node, ast.Call) and cls._name(node) == "QualityIssue":
+                    issues.update(cls._codes(node, names))
+        return sorted(error_statuses()[0]), sorted(issues)
 
     @classmethod
     def _assigned(cls, tree: ast.AST) -> dict[str, set[str]]:
@@ -72,11 +72,9 @@ class Codes:
 
     @classmethod
     def _codes(cls, call: ast.Call, names: dict[str, set[str]]) -> list[str]:
-        name = cls._name(call)
+        """The codes one ``QualityIssue(...)`` records: its ``code=`` or its second argument."""
         values = [keyword.value for keyword in call.keywords if keyword.arg == "code"]
-        if name == "ApplicationError" and call.args:
-            values.append(call.args[0])
-        if name == "QualityIssue" and len(call.args) > 1:
+        if len(call.args) > 1:
             values.append(call.args[1])
         found: set[str] = set()
         for value in values:

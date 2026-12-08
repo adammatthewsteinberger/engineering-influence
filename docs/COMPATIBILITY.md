@@ -1,13 +1,14 @@
 # Compatibility: what is promised, and how a change to it is caught
 
 **BLUF:** Ten public contracts are frozen: each has a snapshot file, and a test fails the moment the real thing
-differs from its snapshot. Before 1.0.0 a minor version may still break one, and the changelog will say so. From
-1.0.0 a changed snapshot needs a reason, a changelog entry and, if it is not compatible, a new schema version.
+differs from its snapshot. Since 1.0.0 the package follows Semantic Versioning: a changed snapshot needs a reason, a
+changelog entry and, if it is not compatible, a new schema version or a major release. Clients must accept values
+they do not know yet.
 
-The package follows [ADR 0004](adr/0004-versioning-compatibility-and-deprecation.md). **Before 1.0.0 a minor version may break any
-contract below, and the changelog says so.** What exists today is the guard that makes a break visible: every contract in this
-page is committed as a snapshot in `tests/contracts/snapshots/`, and a test fails the moment the real thing differs from it. From
-1.0.0 a snapshot that changes is a change that needs a reason, a changelog entry and, if it is not compatible, a new schema version.
+The package follows [ADR 0004](adr/0004-versioning-compatibility-and-deprecation.md) and, since 1.0.0, Semantic Versioning: a
+minor or patch release does not break a contract below. The guard that makes a break visible is the snapshot: every contract in this
+page is committed in `tests/contracts/snapshots/`, and a test fails the moment the real thing differs from it. A snapshot that changes
+is a change that needs a reason, a changelog entry and, if it is not compatible, a new schema version or a major release.
 
 ## How a promise is kept by a file
 
@@ -27,8 +28,8 @@ page is committed as a snapshot in `tests/contracts/snapshots/`, and a test fail
 > it. That is the point: a break cannot happen by accident, only on purpose and in plain sight. The limit: the
 > file records the shape, not the meaning. A field that keeps its name and changes what it means would slip past.
 >
-> **Daniel:** So I am protected from accidents, the changelog tells me about decisions, and before 1.0 I should
-> still pin a version.
+> **Daniel:** So I am protected from accidents, the changelog tells me about decisions, and a break waits for a
+> major version.
 
 ## The contracts
 
@@ -43,7 +44,7 @@ page is committed as a snapshot in `tests/contracts/snapshots/`, and a test fail
 | The command line | the `ei` parser (every command, option, choice and default) | `cli_command_tree.json` |
 | The SDK | `engineering_influence_sdk` (both clients: every public method and its signature) | `sdk_public_surface.json` |
 | The MCP tools | the tools of `ei serve mcp` and their arguments | `mcp_tools.json` |
-| Error codes (`RUN_NOT_FOUND`) and the issue codes a run records (`stage-failed`) | the literals in the source | `error_codes.json`, `issue_codes.json` |
+| Error codes (`RUN_NOT_FOUND`) and the issue codes a run records (`stage-failed`) | the source: every code an `ApplicationError` can carry, and the literal issue codes | `error_codes.json`, `issue_codes.json` |
 
 Every versioned document carries a `schema_version` (the REST API carries it in the path, `/v1/`). A document with no
 `schema_version` is read as version 1, so what was written before the field existed still loads. A different version is refused,
@@ -60,6 +61,8 @@ The snapshots leave out prose: a docstring, a help line and a name generated fro
 - A new REST path, a new optional query or body field, a new response field.
 - A new `ei` command or option (with a default that keeps the old behaviour), a new SDK method, a new MCP tool.
 - A new error code or issue code.
+- A new value of a field the server sends: a run's kind (such as `album`), a stage name, a status. A client must accept a
+  value it does not know rather than fail on it.
 
 **Breaking (needs a new schema version, or a major release after 1.0.0):**
 

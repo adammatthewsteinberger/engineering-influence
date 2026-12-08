@@ -193,7 +193,8 @@ jobs:
           done
           sudo apt-get "${options[@]}" install -y --no-install-recommends "${packages[@]}"
       - run: uv sync --locked --extra test --extra runtime --extra publishing
-      - run: uv run pytest -m toolchain -p no:cacheprovider -v
+      # The album's tests need other programs and run in the toolchain-music job.
+      - run: uv run pytest -m toolchain --ignore-glob='tests/toolchain/test_album_*' -p no:cacheprovider -v
         env:
           EI_SNAPSHOT_ARTIFACT_DIR: ${{ runner.temp }}/fixture-snapshot
       - if: always()
@@ -202,6 +203,84 @@ jobs:
           name: fixture-snapshot
           path: ${{ runner.temp }}/fixture-snapshot
           if-no-files-found: ignore
+
+  # The album's programs, run for real: LilyPond engraves, FluidSynth plays the band, ffmpeg mixes, masters and encodes.
+  # The tests skip a program that is missing, so the job fails if any test was skipped: an album job that skipped
+  # everything would be green and prove nothing. It also builds the `worker-music` image and starts each program in it,
+  # with the filesystem read-only and every capability dropped.
+  toolchain-music:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.6"
+          enable-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the album programs
+        timeout-minutes: 10
+        env:
+          PACKAGES: ffmpeg fluidsynth fluid-soundfont-gm lilypond
+        run: |
+          set -eu
+          read -r -a packages <<< "$PACKAGES"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+      - run: uv sync --locked --extra test --extra runtime --extra publishing
+      - name: Run the album toolchain tests, and fail on a skipped one
+        run: |
+          set -euo pipefail
+          uv run pytest -m toolchain tests/toolchain/test_album_*.py -p no:cacheprovider -v -rs --color=no | tee "$RUNNER_TEMP/music.log"
+          if grep -q ' SKIPPED' "$RUNNER_TEMP/music.log"; then
+            echo "an album toolchain test was skipped: a program is missing" >&2
+            exit 1
+          fi
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the music worker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: worker-music
+          load: true
+          tags: ei-music-ci:${{ github.sha }}
+          cache-from: type=gha,scope=music
+      # The script runs in the image's own sh, so it sets pipefail itself: without it a missing program in front of
+      # `head` would not fail the step. It engraves a score to PDF and MIDI, plays the MIDI with the SoundFont and
+      # encodes the result, read-only, as the worker would run them (Ubuntu's packages are what the tests above use; the
+      # image has Debian's).
+      - name: Run each program in the image, read-only
+        run: |
+          set -euo pipefail
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --entrypoint sh "ei-music-ci:${GITHUB_SHA}" -c '
+              set -eu
+              set -o pipefail
+              ei --version
+              ffmpeg -version | head -n 1
+              fluidsynth --version | head -n 1
+              lilypond --version | head -n 1
+              test -s /usr/share/sounds/sf2/FluidR3_GM.sf2
+              test -s /usr/share/doc/engineering-influence-music/NOTICE
+              for package in ffmpeg fluidsynth fluid-soundfont-gm lilypond; do
+                test -s "/usr/share/doc/$package/copyright"
+              done
+              cd /tmp
+              printf '"'"'\\version "2.24.0"\n\\score { { c4 d e f } \\layout { } \\midi { } }\n'"'"' > t.ly
+              lilypond -o t t.ly > /dev/null 2>&1
+              test -s t.pdf
+              test -s t.midi
+              fluidsynth -ni -r 44100 -F t.wav /usr/share/sounds/sf2/FluidR3_GM.sf2 t.midi > /dev/null 2>&1
+              test -s t.wav
+              ffmpeg -nostdin -loglevel error -i t.wav -c:a flac t.flac
+              test -s t.flac
+              echo SMOKE_OK
+          '
 
   leak-scan:
     runs-on: ubuntu-latest
@@ -217,6 +296,8 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The action requires a license for a repository an organization owns; a secret reaches a step only when named here.
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
   provenance:
     runs-on: ubuntu-latest
@@ -304,17 +385,23 @@ jobs:
         run: uv run vibey-gh conventional-check --commits "$COMMITS"
       # A release pull request is checked commit by commit, skipping the same Dependabot commits and merges as the
       # provenance check above: GitHub's merge of a Dependabot pull request has a subject that cannot be conventional.
+      # It also skips the commits named in `exempt`, by full SHA: subjects already on develop that the check missed,
+      # because history is not rewritten. Each is listed with why; their trailer is still checked above.
+      #   1f384747: #297 was squashed with its title "docs+test: ...", which names two types where one is allowed.
       - if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
         env:
           COMMITS: ${{ steps.range.outputs.commits }}
         run: |
           set -eu
           is_dependabot() { [ "$1" = '49699333+dependabot[bot]@users.noreply.github.com' ]; }
+          exempt=' 1f384747828fa76fa553a5f4c7e97fb73a0f80d9 '
           skipped=0
+          exempted=0
           processed=0
           while read -r sha <&3; do
             processed=$((processed + 1))
             if is_dependabot "$(git log -1 --format='%ae' "$sha")"; then skipped=$((skipped + 1)); continue; fi
+            case "$exempt" in *" $sha "*) exempted=$((exempted + 1)); continue ;; esac
             read -r first second _ <<< "$(git log -1 --format='%P' "$sha")"
             if [ -n "$second" ]; then
               brought=0
@@ -329,7 +416,7 @@ jobs:
           done 3< <(git rev-list --reverse "$COMMITS")
           total="$(git rev-list --count "$COMMITS")"
           [ "$processed" -eq "$total" ] || { echo "checked $processed of $total commits" >&2; exit 1; }
-          echo "skipped $skipped Dependabot commits or merges that brought only Dependabot commits"
+          echo "skipped $skipped Dependabot commits or merges that brought only Dependabot commits, and $exempted exempt commits"
 
   compose-smoke:
     needs: changes

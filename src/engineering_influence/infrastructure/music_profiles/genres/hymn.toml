@@ -1,0 +1,25 @@
+# Genre profile: Hymn and congregational. Style limits only; a voice's hard range and the 1:30 to 6:00 length limit are the same for every genre.
+name = "hymn"
+title = "Hymn and congregational"
+forms = [
+  ["verse", "verse", "verse", "verse"],
+  ["verse", "chorus", "verse", "chorus", "verse", "chorus"],
+]
+min_seconds = 120
+max_seconds = 240
+first_chorus_min = 25
+first_chorus_max = 60
+tempo_min = 60
+tempo_max = 100
+meters = ["4/4", "3/4"]
+harmony_style = "functional"
+max_borrowed = 1
+step_inertia = 0.51
+max_mean_interval = 2.5
+hook_low = 4
+hook_high = 9
+swing = 0.0
+instrumentation = [19, 0]
+drum_groove = "none"
+voice_styles = ["clear", "warm"]
+singalong = true

@@ -1,0 +1,1 @@
+Added genre profiles for the album work kind: a profile model, a TOML parser, a library that reads twelve profiles shipped in the package (pop, rock, indie and folk, country, R&B and soul, singer-songwriter, worship and CCM, hymn, gospel, jazz standard, blues, electronic and synth-pop) plus any in extra folders, and the error codes `GENRE_UNKNOWN` and `GENRE_PROFILE_INVALID`.

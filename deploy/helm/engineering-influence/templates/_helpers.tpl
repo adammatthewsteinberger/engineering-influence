@@ -61,5 +61,19 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
       name: {{ .Values.existingSecret }}
       key: EI_S3_SECRET_ACCESS_KEY
 {{- end }}
+{{- $reserved := list "EI_DATABASE_URL" "EI_RABBITMQ_URL" "EI_API_KEYS" "EI_S3_ACCESS_KEY_ID" "EI_S3_SECRET_ACCESS_KEY" }}
+{{- range .Values.extraSecretKeys }}
+{{- if not (regexMatch "^[A-Za-z_][A-Za-z0-9_]*$" .) }}
+{{- fail (printf "extraSecretKeys: %q is not an environment variable name" .) }}
+{{- end }}
+{{- if has . $reserved }}
+{{- fail (printf "extraSecretKeys: %s is set already; list only the other keys of existingSecret" .) }}
+{{- end }}
+- name: {{ . }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $.Values.existingSecret }}
+      key: {{ . }}
+{{- end }}
 {{- end -}}
 

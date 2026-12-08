@@ -26,6 +26,7 @@ from engineering_influence.models.bible_card import BibleCard
 from engineering_influence.models.book_brief import BookBrief
 from engineering_influence.models.book_kind import BookKind
 from engineering_influence.models.book_run import BookRun
+from engineering_influence.models.music.album_spec import AlbumSpec
 from engineering_influence.models.run_status import RunStatus
 from engineering_influence.models.source_entry import SourceEntry
 
@@ -97,7 +98,8 @@ class BookCli(BookCliInterface):
             description="Runs every stage of the plan for the kind of book (the stages a worker would run, "
             "with the models and search the environment names) and writes the book, its PDF, EPUB, covers, "
             "listing and quality report to --out. The run is kept in a state folder beside it, so a run that "
-            "stops can be continued with --resume without paying for finished stages again.",
+            "stops can be continued with --resume without paying for finished stages again; a failed run's "
+            "stage runs again from its start.",
         )
         create.add_argument("idea", nargs="?", help="what the book is about")
         create.add_argument("--kind", choices=[kind.value for kind in BookKind])
@@ -167,7 +169,9 @@ class BookCli(BookCliInterface):
             "--state-dir", type=Path, help="where the run is kept (default: OUT.state)"
         )
         create.add_argument(
-            "--resume", action="store_true", help="continue the run in the state folder"
+            "--resume",
+            action="store_true",
+            help="continue the run in the state folder; a failed run runs its failed stage again",
         )
         create.add_argument(
             "--ignore-estimate",
@@ -183,6 +187,18 @@ class BookCli(BookCliInterface):
             "--approve-spend",
             action="store_true",
             help="with --resume: grant the extra budget a stopped run asked for",
+        )
+        create.add_argument("--songs", type=int, help="an album's song count (1 to 20; default 10)")
+        create.add_argument("--genre", help="an album's genre profile, such as pop or indie_folk")
+        create.add_argument("--voice", help="an album's preferred voice: a bank, or bank:mode")
+        create.add_argument("--album-minutes", type=int, help="an album's total length in minutes")
+        create.add_argument(
+            "--explicit", action="store_true", help="an album may use explicit language"
+        )
+        create.add_argument(
+            "--no-release",
+            action="store_true",
+            help="an album stops after the sheet music: no recording, mixing or release package (without it, the album is made in full, and the tools it needs are checked first)",
         )
         publish = self._slugs(sub.add_parser("publish", help="the full acceptance pipeline"))
         publish.add_argument("--audit-only", action="store_true")
@@ -264,7 +280,12 @@ class BookCli(BookCliInterface):
                 creator, brief, arguments.ignore_estimate
             ):
                 return 2
-            if brief is not None and arguments.mode == "book" and not arguments.no_audiobook:
+            if (
+                brief is not None
+                and brief.kind is not BookKind.ALBUM
+                and arguments.mode == "book"
+                and not arguments.no_audiobook
+            ):
                 progress(f"audiobook: {creator.audiobook_status()}")
             with self._awake(arguments):
                 run = (
@@ -283,6 +304,7 @@ class BookCli(BookCliInterface):
                         revision=arguments.revision,
                         revision_date=self._revision_date(arguments),
                         audiobook=not arguments.no_audiobook,
+                        release=not arguments.no_release,
                     )
                 )
             return self._finish(creator, run, arguments.out, state)
@@ -408,8 +430,9 @@ class BookCli(BookCliInterface):
         for issue in run.issues:
             print(f"issue: {issue.code}: {issue.detail}", file=sys.stderr)
         if run.status is RunStatus.COMPLETED:
+            work, finished = self._finished(run)
             print(
-                f"the book is written to {out} ({done.files} files; the finished files are in {out}/run/book); {spent}"
+                f"the {work} is written to {out} ({done.files} files; the finished files are in {out}/{finished}); {spent}"
             )
             return 0
         print(
@@ -417,6 +440,16 @@ class BookCli(BookCliInterface):
             file=sys.stderr,
         )
         return 1
+
+    @staticmethod
+    def _finished(run: BookRun) -> tuple[str, str]:
+        """Name the kind of work and the folder under the output where its finished files are."""
+        kind = run.brief.kind
+        if kind is BookKind.SCREENPLAY:
+            return "screenplay", "run"
+        if kind is BookKind.ALBUM:
+            return "album", "run/release" if "package" in run.plan.stages else "run/sheets"
+        return "book", "run/book"
 
     def _brief(self, arguments: argparse.Namespace) -> BookBrief:
         for name, value in (
@@ -447,11 +480,41 @@ class BookCli(BookCliInterface):
                 audience=arguments.audience,
                 target_words=arguments.target_words,
                 trim_size=arguments.trim_size,
+                album=self._album(arguments),
             )
         except ValueError as error:
             raise ApplicationError(
                 code="BRIEF_INVALID", message=str(error), http_status=422
             ) from error
+
+    @staticmethod
+    def _album(arguments: argparse.Namespace) -> AlbumSpec | None:
+        """The album settings the flags give, or none when none were given. Raise ValueError for a flag that is
+        not for the kind, or a missing genre; the brief checks the rest."""
+        flags = {
+            "--songs": arguments.songs,
+            "--genre": arguments.genre,
+            "--voice": arguments.voice,
+            "--album-minutes": arguments.album_minutes,
+            "--explicit": arguments.explicit or None,
+            "--no-release": arguments.no_release or None,
+        }
+        given = [name for name, value in flags.items() if value is not None]
+        if arguments.kind != BookKind.ALBUM.value:
+            if given:
+                raise ValueError(
+                    f"{', '.join(given)} apply to an album, not a {arguments.kind} book"
+                )
+            return None
+        if arguments.genre is None:
+            raise ValueError("an album needs --genre, such as --genre pop")
+        return AlbumSpec(
+            genre=arguments.genre,
+            songs=AlbumSpec.DEFAULT_SONGS if arguments.songs is None else arguments.songs,
+            voice=arguments.voice,
+            minutes=arguments.album_minutes,
+            explicit=arguments.explicit,
+        )
 
     def _guarded(
         self, handler: Any, controller: PublishingController, slug: str, arguments: Any

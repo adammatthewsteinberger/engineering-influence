@@ -34,8 +34,14 @@ podDisruptionBudget:
 #   EI_DATABASE_URL   SQLAlchemy URL for Postgres, e.g. postgresql+psycopg://user:pw@host:5432/db
 #   EI_RABBITMQ_URL   amqp://user:pw@host:5672/
 #   EI_API_KEYS       comma-separated API keys, each at least 24 characters
-#   plus any model or search keys the run settings name (see docs/CONFIGURATION.md)
+#   plus any model or search keys the run settings name (see docs/CONFIGURATION.md), listed in extraSecretKeys
 existingSecret: ""
+
+# The other keys of existingSecret that the API, the worker and the migration job read as environment variables: a
+# model key, a search key, EI_WEBHOOK_SECRET. A key not listed here never reaches a pod. With openbao.enabled, list it
+# in openbao.keys as well, so the operator copies it into existingSecret.
+#   extraSecretKeys: [EI_OPENROUTER_API_KEY, BRAVE_SEARCH_API_KEY]
+extraSecretKeys: []
 
 # Non-secret settings, written to a ConfigMap and read by every pod.
 config:

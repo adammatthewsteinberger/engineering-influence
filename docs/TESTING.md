@@ -8,6 +8,11 @@ well.
 
 CI (`.github/workflows/ci.yml`) is the source of truth. These are its jobs and how to run each locally.
 
+A change that touches only `docs/`, Markdown files or `changelog.d/` skips the jobs that build, test or package the code:
+`kubernetes`, `toolchain`, `toolchain-music`, `compose-smoke`, `integration` and `distribution` (a `changes` job decides,
+and a skipped job counts as passing for a required check). The Python matrix (`checks`, which holds the docs tests),
+the leak scan, provenance and the workflow checks always run.
+
 ```bash
 uv sync --extra test --extra runtime --extra dev --extra publishing
 ```
@@ -20,14 +25,16 @@ uv sync --extra test --extra runtime --extra dev --extra publishing
 | Dependencies | `uv run pip-audit` | known vulnerabilities (the two local packages are reported as unauditable; that is expected) |
 | Types | `uv run mypy --strict src packages` | strict typing |
 | Format | `uv run ruff format --check .` | one formatting, no drift |
-| Tests | `uv run pytest --cov --cov-branch --cov-fail-under=100` | all tests and **100% branch coverage**, on Python 3.12, 3.13 and 3.14 |
+| Tests | `uv run pytest --cov --cov-branch --cov-fail-under=100 -n auto` | all tests and **100% branch coverage**, on Python 3.12, 3.13 and 3.14, in parallel. CI also sets `EI_REQUIRE_NATIVE_SANDBOX=1` and installs bubblewrap, so the MCP sandbox tests must run there, not skip |
 | Integration | `eval "$(sh tests/integration/stack.sh up)"`, then `uv run pytest -m integration tests/integration` | the migrations on PostgreSQL, the stores under concurrent writers, jobs through RabbitMQ, and a book run that finishes through the stack however its workers die |
 | Compose smoke | `sh examples/compose_smoke.sh` | the real stack: credentials refused, a two-stage pipeline completes, a malformed message is dead-lettered, the curl example works |
 | Provenance | `vibey-gh check --ci`; on pull requests `vibey-gh provenance-check` and `conventional-check` | file headers, `Made-With:` trailers, Conventional Commit subjects |
-| Leak scan | gitleaks plus a path check | no secrets and no private-content paths in history |
+| Leak scan | gitleaks plus a path check; gitleaks needs the `GITLEAKS_LICENSE` repository secret, because an organization owns the repository | no secrets and no private-content paths in history |
 | Workflows | `actionlint`, `zizmor` | workflow correctness and security |
-| Distribution | built in CI | wheel and sdist install and run; `py.typed` ships |
-| Toolchain | `uv run pytest -m toolchain` (the CI `toolchain` job) | real LuaLaTeX, epubcheck and the book build end to end |
+| Distribution | `uv run pytest -m distribution --no-cov tests/e2e/test_distribution.py` (the CI `distribution` job, through `build-distribution.yml`, after it builds both packages) | wheel and sdist install and run; `py.typed` ships |
+| Toolchain | `uv run pytest -m toolchain --ignore-glob='tests/toolchain/test_album_*'` (the CI `toolchain` job) | real LuaLaTeX, epubcheck and the book build end to end |
+| Album toolchain | `uv run pytest -m toolchain tests/toolchain/test_album_*.py` (the CI `toolchain-music` job) | real LilyPond, FluidSynth and ffmpeg: sheet music, the band's stems, the mix, master, FLAC, WAV and MP3. A skipped test fails the job, since a skip means a program is missing. The job then builds the `worker-music` image and runs each program in it read-only |
+| Kubernetes | `helm lint` and `helm template ... \| kubeconform -strict -ignore-missing-schemas` on the chart, `kubectl kustomize` on each overlay, then a Trivy scan of the runtime image (the CI `kubernetes` job; see [DEPLOYMENT.md](DEPLOYMENT.md#checks)) | the chart renders and validates with its defaults and with most optional objects on, both overlays validate, and the runtime image has no fixable HIGH or CRITICAL finding |
 | Canary | `.github/workflows/canary.yml` | a daily fresh dependency resolve, to catch an upstream break early |
 | Nightly evaluation | `.github/workflows/nightly-eval.yml` | `ei evaluate` against a real model; **paid**, off until `RUN_NIGHTLY_EVAL` is `true`, and never run |
 
@@ -61,6 +68,9 @@ uv sync --extra test --extra runtime --extra dev --extra publishing
 | `tests/parity` | every interface (API, MCP, CLI, SDK) gives the same result for the same input |
 | `tests/integration` | a real PostgreSQL and RabbitMQ, started by `stack.sh`; each test gets its own schema and queues |
 | `tests/e2e` | real processes: the CLI, the examples against a live uvicorn server, wheel installation |
+| `tests/contracts` | the frozen public contracts and their snapshots (see [Contract snapshots](#contract-snapshots)) |
+| `tests/toolchain` | real external tools: the TeX book builds and the album's LilyPond, FluidSynth and ffmpeg (the `toolchain` marker) |
+| `tests/paid` | tests that call a real provider and spend money (the `paid` marker, refused without `EI_ALLOW_PAID=1`) |
 
 ## The examples are tests
 
@@ -131,7 +141,7 @@ transport when a cassette-backed run is added.
 
 The evaluation harness (`ei evaluate`, [EVALUATION.md](EVALUATION.md)) is tested end to end against a scripted writing model that also plays the judge, so no test spends money; whether a real model clears the bar is only known from a paid run.
 
-`tests/contracts/` freezes every public contract (the schemas, the OpenAPI document, the CLI tree, the SDK, the MCP tools, the error codes and the webhook catalogue) against a committed copy in `tests/contracts/snapshots/`. A failing test there means a public contract moved. If it moved on purpose, run `EI_UPDATE_CONTRACTS=1 uv run pytest tests/contracts`, read the diff, and follow [COMPATIBILITY.md](COMPATIBILITY.md). They run in the normal suite and need no extras beyond the dev install.
+`tests/contracts/` freezes every public contract (the schemas, the OpenAPI document, the CLI tree, the SDK, the MCP tools, the error codes and the webhook catalogue) against a committed copy in `tests/contracts/snapshots/`. A failing test there means a public contract moved. If it moved on purpose, run `EI_UPDATE_CONTRACTS=1 uv run pytest tests/contracts`, read the diff, and follow [COMPATIBILITY.md](COMPATIBILITY.md). The same variable rewrites the album score writers' golden files in `tests/golden/album`, which `tests/unit/services/test_score_writers_golden.py` compares against (`EI_UPDATE_CONTRACTS=1 uv run pytest tests/unit/services/test_score_writers_golden.py`). They run in the normal suite and need no extras beyond the dev install.
 
 ## The toolchain test
 

@@ -11,6 +11,7 @@ from engineering_influence.infrastructure.process.interfaces.process_runner_inte
     ProcessRunnerInterface,
 )
 from engineering_influence.infrastructure.process.process_runner import ProcessRunner
+from engineering_influence.infrastructure.typesetting.tool_environment import ToolEnvironment
 from engineering_influence.interfaces.canon_check_interface import CanonCheckInterface
 from engineering_influence.models.tool_limits import ToolLimits
 
@@ -19,7 +20,9 @@ class CommandCanonCheck(CanonCheckInterface):
     """The command is split into words the way a shell would split it, and run with no shell, in the author's folder.
     This repository never holds the author's canon; the command reads the author's own files there.
 
-    The check only reads, so only its time and memory are limited.
+    The check only reads, so only its time and memory are limited. It gets the same allow-listed environment as the
+    typesetting tools (the path, the home folder, the locale and a temporary folder), never a copy of the worker's,
+    so a model key, a database URL or a token in the worker's environment does not reach it.
     """
 
     LIMITS = ToolLimits(timeout_seconds=600.0, max_memory_bytes=2 * 2**30, max_disk_bytes=2**30)
@@ -29,11 +32,14 @@ class CommandCanonCheck(CanonCheckInterface):
         command: list[str],
         folder: Path,
         runner: ProcessRunnerInterface | None = None,
+        environ: Mapping[str, str] | None = None,
     ) -> None:
-        """Remember the command, its folder, and the process runner that runs it."""
+        """Remember the command, its folder, the process runner that runs it, and the environment it is allowed a part
+        of (by default this process's)."""
         self._command = command
         self._folder = folder
         self._runner = runner or ProcessRunner()
+        self._environ = environ
 
     @classmethod
     def from_environment(
@@ -51,9 +57,12 @@ class CommandCanonCheck(CanonCheckInterface):
             raise ValueError(
                 "EI_SCREENPLAY_CANON_CHECK needs EI_SCREENPLAY_CANON_FOLDER, the folder it runs in"
             )
-        return cls(shlex.split(command), Path(folder), runner)
+        return cls(shlex.split(command), Path(folder), runner, environment)
 
     def run(self) -> tuple[int, str]:
         """Run the author's check command in its folder, and return its exit status and its output, standard error after standard output."""
-        status, stdout, stderr = self._runner.run(self._command, self.LIMITS, cwd=self._folder)
+        env = ToolEnvironment(self._environ).build()
+        status, stdout, stderr = self._runner.run(
+            self._command, self.LIMITS, cwd=self._folder, env=env
+        )
         return status, stdout + stderr

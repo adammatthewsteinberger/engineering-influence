@@ -71,22 +71,25 @@ An agent without the skill needs only these instructions. They are complete.
 You can write a book with the `ei` command. Follow these steps exactly.
 
 1. Run `ei doctor --ready`. If it exits non-zero, stop and tell me each FAIL line. Do not start a run.
-2. Ask me for: the idea, the kind (nonfiction or novel), the path to my author profile, and a budget in
-   dollars. Never write an author profile yourself.
+2. Ask me for: the idea, the kind (nonfiction, novel, screenplay or album), the path to my author profile,
+   and a budget in dollars. A screenplay also needs the folder of source files it adapts (--source DIR).
+   An album needs a genre (--genre NAME) and takes no --source. Never write an author profile yourself.
 3. Start the run in the background, because it takes a long time:
      ei book create --kind KIND "IDEA" --budget-usd N --out ./BOOK --profile PROFILE > ./BOOK.log 2>&1
    --out must be a new or empty folder.
 4. When it ends, read the exit code:
-     0  the book is written: the files are in ./BOOK/run/book/ and the report is ./BOOK/run/quality-report.json
-     1  the run failed, and a failed run is final: tell me the `issue:` lines in ./BOOK.log. What it made is
+     0  the book is written: the last line names the folder (./BOOK/run/book/; ./BOOK/run/ for a screenplay; ./BOOK/run/release/ for an album)
+        and the report is ./BOOK/run/quality-report.json
+     1  the run failed: tell me the `issue:` lines in ./BOOK.log. What it made is
         still in ./BOOK/
      2  it could not start: tell me the error message
      3  it stopped to ask for more budget: ASK ME. Only if I say yes, run
           ei book create --out ./BOOK --resume --approve-spend
 5. To continue a run that was interrupted (a crash, a closed terminal):
      ei book create --out ./BOOK --resume
-   Finished stages are never run or paid for again. A run that ended in failure (exit 1) is final and
-   --resume will not retry it: tell me, and start a new run with a new --out if I ask.
+   Finished stages are never run or paid for again. A run that ended in failure (exit 1) runs its failed
+   stage again with --resume, into a new folder (--out ./BOOK2 --state-dir ./BOOK.state --resume), but only
+   once its cause is fixed, and only if I ask: with no fix it fails the same way.
 
 Never pass --approve-spend or --ignore-estimate unless I agreed to that spend in this conversation.
 Never set EI_ALLOW_PAID or run `ei evaluate` unless I asked for a paid evaluation.
@@ -97,7 +100,7 @@ Report what the quality report says, warnings included. Nothing is uploaded anyw
 
 | Where | What |
 |---|---|
-| Standard output | An `estimate:` line, then one `stage: outcome` line as each stage finishes, then a summary line |
+| Standard output | An `estimate:` line, then an `audiobook:` line (not for an album) saying whether the book will also be narrated, then one `stage: outcome` line as each stage finishes, then a summary line |
 | Standard error | Errors, and one `issue: CODE: detail` line for each issue the run recorded |
 | `BOOK/run/quality-report.json` | The machine-readable result: `status`, errors, warnings, the files with checksums, and a `spend` block |
 | `BOOK.state/` | The run's memory. It is what `--resume` reads. Leave it alone |
@@ -137,7 +140,7 @@ For a host that reads a JSON file:
 
 | Tool | What the agent does with it |
 |---|---|
-| `create_run` | Starts a book run from a brief: `{"schema_version": 1, "kind": "nonfiction", "idea": "…", "budget_micro_usd": 5000000}` |
+| `create_run` | Starts a run from a brief: `{"schema_version": 1, "kind": "nonfiction", "idea": "…", "budget_micro_usd": 5000000}`. The kind is `nonfiction`, `novel` or `screenplay`; an album brief is refused (`RUN_KIND_UNSUPPORTED`), because only `ei book create` can start an album |
 | `get_run`, `list_runs` | Watches a run. Nothing is pushed, so the agent polls |
 | `resume_run`, `cancel_run` | Continues a parked run, or stops one |
 | `read_artifact` | Reads one stored file, up to 1 MiB |
@@ -146,6 +149,7 @@ For a host that reads a JSON file:
 
 **Limits to know before you choose this path:**
 
+- An album cannot be started over MCP. Use `ei book create --kind album` on the machine that has the album's tools.
 - A run started over MCP may be given at most `EI_MCP_MAX_RUN_BUDGET_MICRO_USD` (five dollars by default);
   more is refused with `BUDGET_ABOVE_LIMIT`.
 - A file over 1 MiB, which a book's PDF usually is, cannot be read over MCP (`ARTIFACT_TOO_LARGE`). Fetch it
