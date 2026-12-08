@@ -19,3 +19,7 @@ class AlbumMelodyCheckInterface(ABC):
     @abstractmethod
     def problems(self, score: Score, voice: VoiceProfile) -> tuple[str, ...]:
         """What is wrong with the score, one sentence for each blocking problem; empty when nothing blocks it."""
+
+    @abstractmethod
+    def section_problems(self, score: Score, voice: VoiceProfile) -> tuple[str, ...]:
+        """What blocks a score of one section of a song: every check but the form, which measures a whole song."""

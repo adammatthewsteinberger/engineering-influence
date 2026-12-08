@@ -25,12 +25,13 @@ class LyricSyllabifier(LyricSyllabifierInterface):
 
     Only the count comes from the dictionary. Where the hyphens fall is a rule of spelling and shows only on the sheet
     music: a cut goes before a lone consonant (``wa-ter``), after the first of several (``num-bers``), and after
-    ``ck`` or ``ng`` (``tick-ing``); ``th``, ``sh``, ``ch``, ``ph`` and ``wh`` stay with the vowel after them
-    (``fa-ther``), and a contraction's ``n't`` is a syllable of its own (``could-n't``)."""
+    ``ck`` or ``ng`` (``tick-ing``); ``th``, ``sh``, ``ch``, ``ph``, ``wh`` and ``qu`` stay with the vowel after them
+    (``fa-ther``, ``e-qual``), the ``u`` of ``qu`` is not a vowel (``qui-et``), and a contraction's ``n't`` is a
+    syllable of its own (``could-n't``)."""
 
     VOWELS: ClassVar[frozenset[str]] = frozenset("aeiou")
     KEPT_LEFT: ClassVar[frozenset[str]] = frozenset({"ck", "ng"})
-    KEPT_RIGHT: ClassVar[frozenset[str]] = frozenset({"th", "sh", "ch", "ph", "wh"})
+    KEPT_RIGHT: ClassVar[frozenset[str]] = frozenset({"th", "sh", "ch", "ph", "wh", "qu"})
 
     def __init__(self, stress: SyllableStressInterface) -> None:
         """Count syllables with `stress`."""
@@ -73,7 +74,10 @@ class LyricSyllabifier(LyricSyllabifierInterface):
     def _groups(self, word: str, count: int) -> list[tuple[int, int]] | None:
         """The vowel groups of the word, as (start, end), made `count` long; None when it has no vowel to split."""
         lower = word.lower()
-        vowel = [c in self.VOWELS or (c == "y" and i > 0) for i, c in enumerate(lower)]
+        vowel = [
+            (c in self.VOWELS and lower[i - 1 : i + 1] != "qu") or (c == "y" and i > 0)
+            for i, c in enumerate(lower)
+        ]
         groups: list[tuple[int, int]] = []
         for i, sung in enumerate(vowel):
             if sung and groups and groups[-1][1] == i:

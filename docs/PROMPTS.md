@@ -96,7 +96,7 @@ its shape (`BookMetadata`). Em and en dashes in it are rewritten before it is re
 | `album_concept` | 2 | Writes the concept of an album from its idea: the arc, themes, sound palette, sequencing and whether it touches religion or politics (a JSON object) |
 | `album_harmony_song` | 1 | Writes the chords of one song of an album from its plan and its words: the whole form bar by bar, in the song's key, with a cadence at the end of each section (a JSON object) |
 | `album_lyrics_song` | 2 | Writes the words of one song of an album from its plan: the sung sections in order, with syllable breaks, a title in the chorus and rhymes the dictionary can check (a JSON object) |
-| `album_melody_song` | 2 | Writes the tune of one song of an album from its words and chords: one note for each syllable, stress on the strong beats, inside the cast voice's range (a JSON object) |
+| `album_melody_section` | 1 | Writes the tune of one sung section of an album's song from its words and chords: one note for each syllable, stress on the strong beats, inside the cast voice's range (a JSON object) |
 | `album_tracklist` | 2 | Plans every song of an album from its concept: title, premise, form, key, tempo, meter, length, arousal and the voice it asks for (a JSON object) |
 | `screenplay_anchors` | 5 | Writes the anchors of a screenplay: spine, opening and closing images, All Is Lost, what can and cannot be lost, and the structural mode |
 | `screenplay_audit` | 1 | Audits a novel for its screenplay: a verdict on each source file, how each character is internalized, the source each beat comes from, and what the film adds |
@@ -174,13 +174,18 @@ The five `album_*` templates follow the same rules, with three things of their o
   `album_concept` also has the `inputs` blank above.
 - **Strict JSON answers.** Each asks for one JSON object and nothing else. The concept and the tracklist are checked
   when their stage ends; an answer that fails is asked for once more with its problems, then stops the run with
-  `ALBUM_CONCEPT_INVALID` or `ALBUM_TRACKLIST_INVALID`. `album_lyrics_song`, `album_harmony_song` and
-  `album_melody_song` are asked once per song: an answer that cannot be read is `LYRICS_UNPARSEABLE`,
-  `HARMONY_UNPARSEABLE` or `MELODY_UNPARSEABLE`, and that, or an answer that breaks the song's rules, becomes a
-  finding for one more try; a second failure stops the run with `ALBUM_LYRICS_INVALID`, `ALBUM_HARMONY_INVALID` or
-  `ALBUM_MELODY_INVALID`. An answer that is incomplete or empty stops it at once with `STAGE_ANSWER_UNUSABLE`.
+  `ALBUM_CONCEPT_INVALID` or `ALBUM_TRACKLIST_INVALID`. `album_lyrics_song` and `album_harmony_song` are asked once
+  per song, and `album_melody_section` once per sung section of a song (a whole song's tune is more notes than a small
+  model will write in one answer): an answer that cannot be read is `LYRICS_UNPARSEABLE`, `HARMONY_UNPARSEABLE` or
+  `MELODY_UNPARSEABLE`, and that, or a song that breaks its rules, becomes a finding for the next try, up to three; a
+  third failure stops the run with `ALBUM_LYRICS_INVALID`, `ALBUM_HARMONY_INVALID` or `ALBUM_MELODY_INVALID`. A
+  section's tune that cannot be read, does not sing the section's syllables once in order, runs past its bars,
+  overlaps, or would fail the stage's own prosody, range or harmony check on a score of that section alone, is asked
+  for again with the reason, up to three times, before `ALBUM_MELODY_INVALID` names the section. An
+  answer that is incomplete or empty stops the run at once with `STAGE_ANSWER_UNUSABLE`.
 - **The retry is its own call.** A song's prompt version ends in `#tryN` (`album_lyrics_song@2#try2`), so the journal
-  asks the model again on the second try rather than replaying the failed answer. The findings are added after the
+  asks the model again on the second try rather than replaying the failed answer; a melody section's ends in
+  `#tryN#sectionK.M`, the song's try, the sung section and that section's own try. The findings are added after the
   prompt as an `<untrusted name="findings">` block, since they quote what the model wrote.
 
 ## Versions are part of the journal key

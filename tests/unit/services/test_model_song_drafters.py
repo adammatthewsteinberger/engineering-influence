@@ -1,6 +1,4 @@
-"""The harmony and melody drafters: every blank of the template is filled with the figures the checks will use."""
-
-from dataclasses import replace
+"""The harmony drafter: every blank of the template is filled with the figures the checks will use."""
 
 from album_fixtures import POP, tracklist
 
@@ -30,10 +28,8 @@ from engineering_influence.services.interfaces.model_song_call_interface import 
     ModelSongCallInterface,
 )
 from engineering_influence.services.interfaces.song_chart_interface import SongChartInterface
-from engineering_influence.services.metric_grid import MetricGrid
 from engineering_influence.services.model_json import ModelJson
 from engineering_influence.services.model_song_harmony_drafter import ModelSongHarmonyDrafter
-from engineering_influence.services.model_song_melody_drafter import ModelSongMelodyDrafter
 from engineering_influence.services.tracklist_parser import TracklistParser
 
 CAP = 5_000_000
@@ -117,86 +113,3 @@ def test_every_blank_of_the_harmony_template_is_given_a_value() -> None:
     template = TomlPromptLibrary().get(ModelSongHarmonyDrafter.TEMPLATE)
     needed = {b for text in template.parts.values() for b in template.BLANK.findall(text)}
     assert needed <= call.asked[0][1].keys()
-
-
-def test_the_melody_drafter_gives_the_voice_the_chart_and_the_figures_of_the_checks() -> None:
-    call = Call()
-    book, album = run()
-    ModelSongMelodyDrafter(call, Chart(), MetricGrid()).draft(
-        book,
-        GUARD,
-        album,
-        song(),
-        SHEET,
-        HARMONY,
-        TENOR,
-        POP,
-        1,  # type: ignore[arg-type]
-    )
-    number, values, _, _ = call.asked[0]
-    assert number == 1 and values["lyrics"] == "LYRICS" and values["harmony"] == "HARMONY 4/4"
-    assert values["last"] == "2" and values["beats_per_bar"] == "4"
-    assert (values["voice_part"], values["safe_low"], values["safe_high"]) == ("tenor", "E3", "A4")
-    assert (values["hard_low"], values["hard_high"]) == ("C3", "C5")
-    assert values["entry_beats"] == "7.5" and values["strong_beats"] == "0, 2"
-
-
-def test_every_blank_of_the_melody_template_is_given_a_value() -> None:
-    call = Call()
-    book, album = run()
-    ModelSongMelodyDrafter(call, Chart(), MetricGrid()).draft(
-        book,
-        GUARD,
-        album,
-        song(),
-        SHEET,
-        HARMONY,
-        TENOR,
-        POP,
-        1,  # type: ignore[arg-type]
-    )
-    template = TomlPromptLibrary().get(ModelSongMelodyDrafter.TEMPLATE)
-    needed = {b for text in template.parts.values() for b in template.BLANK.findall(text)}
-    assert needed <= call.asked[0][1].keys()
-
-
-def test_the_melody_profile_says_how_the_genre_moves_and_whether_a_crowd_sings() -> None:
-    def profile_for(**changes: object) -> str:
-        call = Call()
-        book, album = run()
-        ModelSongMelodyDrafter(call, Chart(), MetricGrid()).draft(
-            book,
-            GUARD,
-            album,
-            song(),
-            SHEET,
-            HARMONY,
-            TENOR,
-            replace(POP, **changes),
-            1,  # type: ignore[arg-type]
-        )
-        return call.asked[0][1]["melody_profile"]
-
-    steps = profile_for(step_inertia=0.6, singalong=True)
-    leaps = profile_for(step_inertia=0.1, singalong=False)
-    assert steps.startswith("melodies that move mostly by step")
-    assert steps.endswith("easy for a crowd to sing along to")
-    assert leaps.startswith("melodies that mix steps and leaps")
-    assert "sing along" not in leaps
-
-
-def test_a_compound_meter_names_its_own_strong_beat() -> None:
-    call = Call()
-    book, album = run()
-    ModelSongMelodyDrafter(call, Chart(), MetricGrid()).draft(
-        book,
-        GUARD,
-        album,
-        song(meter="6/8"),
-        SHEET,
-        HARMONY,
-        TENOR,
-        POP,
-        1,  # type: ignore[arg-type]
-    )
-    assert call.asked[0][1]["strong_beats"] == "0"

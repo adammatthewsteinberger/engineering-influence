@@ -349,6 +349,7 @@ from engineering_influence.services.shooting_script_renderer import ShootingScri
 from engineering_influence.services.shot_list_builder import ShotListBuilder
 from engineering_influence.services.skill_lock_verifier import SkillLockVerifier
 from engineering_influence.services.song_chart import SongChart
+from engineering_influence.services.song_sections import SongSections
 from engineering_influence.services.source_digest_stage_executor import SourceDigestStageExecutor
 from engineering_influence.services.speech_normalizer import SpeechNormalizer
 from engineering_influence.services.spend_guard import SpendGuard
@@ -582,6 +583,10 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         assembler = ScoreAssembler(SyllableStress(pronunciations))
         chart = SongChart(assembler)
         metric = MetricGrid()
+        melodies = MelodyParser(reader)
+        songs = AlbumMelodyCheck(
+            ProsodyChecker(metric), RangeChecker(), HarmonyChecker(metric), FormChecker()
+        )
         harmony = AlbumHarmonyStageExecutor(
             artifacts,
             parser,
@@ -619,14 +624,16 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 ),
                 chart,
                 metric,
+                SongSections(),
+                melodies,
+                assembler,
+                songs,
             ),
             sheets,
             harmonies,
-            MelodyParser(reader),
+            melodies,
             assembler,
-            AlbumMelodyCheck(
-                ProsodyChecker(metric), RangeChecker(), HarmonyChecker(metric), FormChecker()
-            ),
+            songs,
             ScoreJson(),
             MusicXmlWriter(NoteSplitter(), PitchSpeller()),
             self.genres(),

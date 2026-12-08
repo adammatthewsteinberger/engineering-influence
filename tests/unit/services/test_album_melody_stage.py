@@ -95,6 +95,11 @@ class Check(AlbumMelodyCheckInterface):
         self.seen.append((score, voice))
         return self.answers.pop(0) if self.answers else ()
 
+    def section_problems(
+        self, score: Score, voice: VoiceProfile
+    ) -> tuple[str, ...]:  # pragma: no cover - the stage checks whole songs
+        return ()
+
 
 class Bank(VoiceBankInterface):
     def __init__(self, *banks: Voicebank) -> None:

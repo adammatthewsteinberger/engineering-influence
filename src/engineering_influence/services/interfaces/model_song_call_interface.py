@@ -25,5 +25,7 @@ class ModelSongCallInterface(ABC):
         values: dict[str, str],
         try_number: int,
         findings: str = "",
+        part: str = "",
     ) -> str:
-        """The model's answer, or an ApplicationError coded STAGE_ANSWER_UNUSABLE when it is incomplete or empty."""
+        """The model's answer, or an ApplicationError coded STAGE_ANSWER_UNUSABLE when it is incomplete or empty. A
+        `part` (``section3.1``) names which piece of the song a prompt asks for, after the try in its version."""

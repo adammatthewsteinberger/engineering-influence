@@ -55,3 +55,24 @@ def test_the_real_checkers_block_a_note_no_voice_reaches_and_a_song_that_is_too_
     assert len(found) == 2
     assert "outside what the tenor voice can sing" in found[0]
     assert "a release needs 1:30" in found[1]
+
+
+def test_a_section_is_checked_for_everything_but_the_length_of_a_whole_song(
+    build_score: Callable[..., Score],
+) -> None:
+    check = AlbumMelodyCheck(
+        Says(issue("prosody", "a", True)),  # type: ignore[arg-type]
+        Says(issue("range", "b", True)),  # type: ignore[arg-type]
+        Says(issue("harmony", "c", True), issue("harmony", "warn", False)),  # type: ignore[arg-type]
+        Says(issue("form", "too short", True)),  # type: ignore[arg-type]
+    )
+    assert check.section_problems(build_score([(60, 0, 480, 0)]), TENOR) == ("a", "b", "c")
+
+
+def test_the_real_checkers_pass_a_short_section_a_voice_can_sing(
+    build_score: Callable[..., Score],
+) -> None:
+    check = AlbumMelodyCheck(
+        ProsodyChecker(MetricGrid()), RangeChecker(), HarmonyChecker(MetricGrid()), FormChecker()
+    )
+    assert check.section_problems(build_score([(60, 0, 480, 0)]), TENOR) == ()

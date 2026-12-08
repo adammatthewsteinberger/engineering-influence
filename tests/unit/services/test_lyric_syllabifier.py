@@ -59,6 +59,10 @@ def written(result: LyricSheet) -> list[str]:
         ("couldn't", 2, ("could", "n't")),
         ("didn't", 2, ("did", "n't")),
         ("wouldn't", 3, ("wo", "uld", "n't")),
+        ("quiet", 2, ("qui", "et")),
+        ("Quiet", 2, ("Qui", "et")),
+        ("equal", 2, ("e", "qual")),
+        ("liquid", 2, ("li", "quid")),
     ],
 )
 def test_a_word_is_spelled_as_that_many_syllables(

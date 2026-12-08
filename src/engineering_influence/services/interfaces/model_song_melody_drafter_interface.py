@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 class ModelSongMelodyDrafterInterface(ABC):
-    """Asks a model for the tune of one song."""
+    """Asks a model for the tune of one song, a sung section at a time, and joins the sections into the song."""
 
     __slots__ = ()
 
@@ -36,4 +36,5 @@ class ModelSongMelodyDrafterInterface(ABC):
         try_number: int,
         findings: str = "",
     ) -> str:
-        """The model's melody for the song as text, or an ApplicationError when the answer cannot be used."""
+        """The song's melody as ``{"notes": [..]}`` counted from its start, or ALBUM_MELODY_INVALID when a section's
+        answer cannot be used after every try."""

@@ -13,9 +13,9 @@ fingerprint = "bc489e90f5ad0e31f73989205465e7f0ecefa6dc76c073dbfa263224779003a1"
 version = 2
 fingerprint = "90bdd049041f8ec2d10cec0e1259a50470d5ce6ff1f732690ba98020ae8a060d"
 
-[album_melody_song]
-version = 2
-fingerprint = "05246f29199756bc307402042190b2ccdaeb234e0400389ffa443382a61170a6"
+[album_melody_section]
+version = 1
+fingerprint = "9bb68df9dcb43d2afce4a53314df6c874ed665f547f5fef291f3820d93c0d997"
 
 [album_tracklist]
 version = 2
