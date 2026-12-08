@@ -21,8 +21,11 @@ class JsonObjectReader(JsonObjectReaderInterface):
 
     A model also leaves each object in a list unclosed (``[{"label": "verse", "lines": [..], {"label": ..``): album
     runs 12 and 14 lost a draft each to it. When the text does not parse, a ``}`` is put where a list's last value ends
-    and the next object starts, and before the list's own end, and the result is used only if it parses."""
+    and the next object starts, and before the list's own end, and the result is used only if it parses. A stray quote
+    before a list's next object (``},"{"label"``) is dropped in the same repair: album run 18 lost a song's right
+    chords to it."""
 
+    STRAY_QUOTE: ClassVar[re.Pattern[str]] = re.compile(',\\s*"\\s*\\{')
     UNCLOSED: ClassVar[re.Pattern[str]] = re.compile("\\]\\s*,\\s*\\{")
     UNCLOSED_LAST: ClassVar[re.Pattern[str]] = re.compile("\\]\\s*\\]\\s*\\}$")
 
@@ -39,7 +42,8 @@ class JsonObjectReader(JsonObjectReaderInterface):
         try:
             data = self._spliced(self._loads(found))
         except json.JSONDecodeError as error:
-            closed = self.UNCLOSED_LAST.sub("]}]}", self.UNCLOSED.sub("]},{", found))
+            unquoted = self.STRAY_QUOTE.sub(",{", found)
+            closed = self.UNCLOSED_LAST.sub("]}]}", self.UNCLOSED.sub("]},{", unquoted))
             try:
                 data = self._spliced(self._loads(closed))
             except json.JSONDecodeError:

@@ -150,6 +150,16 @@ def test_a_draft_that_fails_a_check_is_redone_once_with_the_findings() -> None:
     assert "harmony/song_01.json" in store.names("run-1")
 
 
+def test_a_redraft_is_shown_the_chords_it_is_correcting() -> None:
+    # Album run 18: song 6's redrafts, shown only "about 91 bars", went from 89 bars to 56 and then 71.
+    store, first = stocked(1), chords(bars=[6] * 6)
+    drafter = Drafter(first, chords())
+    go(drafter, store, run_for(brief(songs=1)))
+    shown = drafter.asked[1][2]
+    assert shown.startswith(f"The previous chords:\n{first}\n\nWhy they failed: ")
+    assert "which is about 75 bars" in shown.split("Why they failed: ", 1)[1]
+
+
 def test_chords_that_cannot_be_read_are_redone_too() -> None:
     store, drafter = stocked(1), Drafter("no json here", chords())
     go(drafter, store, run_for(brief(songs=1)))
@@ -172,6 +182,9 @@ def test_three_failed_drafts_stop_the_stage_and_name_the_song() -> None:
         go(drafter, store, run_for(brief(songs=2)))
     assert stopped.value.code == "ALBUM_HARMONY_INVALID" and stopped.value.http_status == 422
     assert stopped.value.message.startswith("song 2: ")
+    assert (
+        "previous chords" not in stopped.value.message
+    )  # the stop names the problems, not the chords
     assert "harmony/song_01.json" in store.names("run-1")
     assert "harmony/song_02.json" not in store.names("run-1")
 
