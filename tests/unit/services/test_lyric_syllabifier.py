@@ -127,10 +127,25 @@ def counted(result: LyricSheet) -> list[list[tuple[str, int]]]:
 
 
 def test_words_a_hyphen_joins_are_sung_as_the_words_they_are(splitter: LyricSyllabifier) -> None:
-    result = splitter.split(sheet("Low-tide on Wheat-roots", "Dust-laced Sky-turns-brown"))
+    result = splitter.split(
+        sheet("Low-tide on Wheat-roots", "Dust-laced Sky-turns-brown", "the red-dust")
+    )
     assert counted(result) == [
         [("Low", 1), ("tide", 1), ("on", 1), ("Wheat", 1), ("roots", 1)],
         [("Dust", 1), ("laced", 1), ("Sky", 1), ("turns", 1), ("brown", 1)],
+        [
+            ("the", 1),
+            ("red", 1),
+            ("dust", 1),
+        ],  # run 16: "reddus" was misread as redd + s, a near miss
+    ]
+
+
+def test_a_short_function_word_joined_by_a_hyphen_is_a_word_too(splitter: LyricSyllabifier) -> None:
+    result = splitter.split(sheet("we-see the sun-is-gone", "Hold-on to-the-end"))
+    assert counted(result) == [
+        [("we", 1), ("see", 1), ("the", 1), ("sun", 1), ("is", 1), ("gone", 1)],
+        [("Hold", 1), ("on", 1), ("to", 1), ("the", 1), ("end", 1)],
     ]
 
 
@@ -142,7 +157,7 @@ def test_words_a_hyphen_joins_are_sung_as_the_words_they_are(splitter: LyricSyll
         "wind-dow",  # window with a letter doubled, though wind and dow are both in the dictionary
         "plan-net",
         "Yellow-ning",  # yellowing with a letter added, though yellow and ning are both in the dictionary (run 15)
-        "sun-is-gone",  # a two-letter part may be a syllable as well as a word
+        "a-sil-ent",  # silent with a letter added, though a is a function word
         "Tide-turn-ing",  # ing is only an ending
         "fir-ness",
         "Sky-ness",

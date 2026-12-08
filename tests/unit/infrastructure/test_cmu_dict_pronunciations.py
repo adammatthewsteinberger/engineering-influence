@@ -17,6 +17,7 @@ glide G L AY1 D
 stop S T AA1 P
 sky S K AY1
 pie P AY1
+redd R EH1 D
 box B AA1 K S
 it's IH1 T S
 
@@ -116,6 +117,6 @@ def test_a_regular_ending_on_a_word_the_dictionary_has_is_read_by_rule(
     assert CmuDictPronunciations(lambda: TEXT).lookup(word)[0] == phones
 
 
-@pytest.mark.parametrize("word", ["zzyzxs", "zzyzxed", "zzyzxing", "ing", "es", "s"])
+@pytest.mark.parametrize("word", ["zzyzxs", "zzyzxed", "zzyzxing", "ing", "es", "s", "reddus"])
 def test_an_ending_on_a_word_the_dictionary_lacks_is_unknown(word: str) -> None:
     assert CmuDictPronunciations(lambda: TEXT).lookup(word) == ()

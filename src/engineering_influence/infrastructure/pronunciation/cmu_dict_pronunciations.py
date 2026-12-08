@@ -64,8 +64,10 @@ class CmuDictPronunciations(PronunciationsInterface):
             stems = [word[:-2], word[:-1]] + ([word[:-3]] if twice else [])
             return self._stem_and(words, stems, self._ed_after)
         if word.endswith("s"):
+            # The two-letter cut is only for "es" (boxes): taken from any "s", "reddus" read as redd and s (run 16).
             plural = [word[:-3] + "y"] if word.endswith("ies") else []
-            return self._stem_and(words, [*plural, word[:-1], word[:-2]], self._s_after)
+            es = [word[:-2]] if word.endswith("es") else []
+            return self._stem_and(words, [*plural, word[:-1], *es], self._s_after)
         return ()
 
     @staticmethod
