@@ -78,8 +78,8 @@ written into the band file.
 
 **Code checks what a model writes, so a model never judges its own work.** Each song's words, chords and tune are read
 back and checked: the syllables against a dictionary, the stress against the beat, the notes against the range of the cast
-voice, the length against the plan. Before the words are checked, a word the model left whole (`ticking`, where the
-prompt asks for `tick-ing`) or split into a count the dictionary does not give (`ar-ri-ve`) is split again into the nearest
+voice, the length against the plan. Before the words are checked, a word the model wrote whole (`ticking`, as the
+prompt asks: in runs 15 to 19 the hyphenated 3% of words held 16 of the 20 unsayable ones, such as `hi-den`) or split into a count the dictionary does not give (`ar-ri-ve`) is split again into the nearest
 count one of its pronunciations has, the smaller on a tie, because a word's syllables are its notes. A word whose split the
 dictionary allows (`fire` whole or `fi-re`) is left as written. A word the dictionary does not know blocks the song,
 because the singer reads each word's sounds from the dictionary and cannot say one it lacks: run 10 got through every
@@ -92,7 +92,7 @@ dictionary also holds syllables and names (`ning`). A word the singer cannot say
 than a dictionary word is reported with up to three such words (`the dictionary has 'yellowing'` for `Yellow-ning`,
 `the dictionary has 'perchlorate'` for `Per-chor-ate`, which run 17 wrote in all three drafts of a song), so the
 redraft knows what it missed. Anything else is left for the check, and the redraft
-is told to put a space between words and keep hyphens for syllables. A song's title is sung in its chorus, so the tracklist check holds every title word to the same dictionary: run 11 titled a song `Stille Nacht`, and no set of lyrics could both sing the title and pass. Some spellings are read from a
+is told to write each word whole, with a space between words and no hyphens. A song's title is sung in its chorus, so the tracklist check holds every title word to the same dictionary: run 11 titled a song `Stille Nacht`, and no set of lyrics could both sing the title and pass. Some spellings are read from a
 word the dictionary has, by the rules of English: an accented letter as the plain one (`Tomás`), a regular ending as the
 stem and the ending's sound (`Opie's`, `glints`, `skies`, `boxes`, `glided`, `gliding`, `stopped`), and an invisible
 soft hyphen as nothing. The stem must be in the dictionary itself, so a made-up word (`duststired`) stays unknown, and

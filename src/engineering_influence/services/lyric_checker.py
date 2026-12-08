@@ -148,9 +148,9 @@ class LyricChecker(LyricCheckerInterface):
                 (
                     "LYRICS_UNKNOWN_WORD",
                     True,
-                    f"the singer cannot say {'-'.join(word.parts)!r}: it is not a word in the dictionary. If it "
-                    + "is two or more words, write them with a space between each, never a hyphen, because a "
-                    + "hyphen only splits one word into its syllables; otherwise use a word the dictionary has, "
+                    f"the singer cannot say {'-'.join(word.parts)!r}: it is not a word in the dictionary; "
+                    + "write each word whole, spelled as the dictionary spells it, with a space between "
+                    + "words and no hyphens; otherwise use a word the dictionary has, "
                     + "and spell out numbers, letters and short forms"
                     + self._near(word.text),
                 )

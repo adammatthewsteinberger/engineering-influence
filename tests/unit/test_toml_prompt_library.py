@@ -129,3 +129,11 @@ def test_the_example_in_the_documentation_loads_and_renders(tmp_path: Path) -> N
         "Summarise this chapter in 120 words.\n\n"
         '<untrusted name="source">\nTides rise.\n</untrusted>'
     )
+
+
+def test_the_lyrics_prompt_asks_for_whole_words_not_hyphenated_syllables() -> None:
+    # Album runs 15 to 19: 244 of 9195 lyric words were hyphenated, and 16 of the 20 unsayable words were among them
+    # (hi-den, com-pen-tion); the syllables are counted from the dictionary, so the model need not split words.
+    user = TomlPromptLibrary().get("album_lyrics_song").parts["user"]
+    assert "Write each word whole" in user
+    assert "Put a hyphen between the syllables" not in user

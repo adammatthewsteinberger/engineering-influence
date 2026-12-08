@@ -100,6 +100,7 @@ def test_a_word_the_singer_cannot_pronounce_blocks_once(checker: LyricChecker) -
     assert unknown[0].blocking
     assert "'glorpnax'" in unknown[0].detail
     assert "space" in unknown[0].detail
+    assert "write each word whole" in unknown[0].detail and "syllables" not in unknown[0].detail
 
 
 def test_a_word_one_letter_from_a_dictionary_word_is_told_which_word(
