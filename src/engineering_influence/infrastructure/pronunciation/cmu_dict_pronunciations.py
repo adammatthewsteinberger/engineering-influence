@@ -15,10 +15,15 @@ class CmuDictPronunciations(PronunciationsInterface):
     ``word(2)``; ``;;;`` lines and ``# comments`` are skipped. The data is vendored and the GPL `cmudict` package is never
     imported (ADR 0020).
 
-    Two spellings the dictionary leaves out are read from the word it has, because English says them by rule rather
-    than by guess: an accented letter is the plain one (``Tomás`` is ``tomas``), and a word ending in ``'s`` is the word
-    with the sound of its ``s``: ``IH0 Z`` after a hissing sound (``kiss's``), ``S`` after another voiceless one
-    (``cat's``), else ``Z`` (``rain's``). The dictionary's own entry comes first (``it's``)."""
+    Spellings the dictionary leaves out are read from the word it has, because English says them by rule rather than
+    by guess. An accented letter is the plain one (``Tomás`` is ``tomas``). A word ending in ``'s``, ``s``, ``es`` or
+    ``ies`` is its stem with the sound of the ``s``: ``IH0 Z`` after a hissing sound (``kisses``), ``S`` after another
+    voiceless one (``cats``), else ``Z`` (``rain's``, ``glints`` is ``glint`` and ``S``, ``skies`` is ``sky`` and ``Z``).
+    A word ending in ``ed`` is its stem and ``IH0 D`` after ``T`` or ``D`` (``glided``), ``T`` after another voiceless
+    sound (``kissed``), else ``D``; one ending in ``ing`` is its stem and ``IH0 NG``. The stem may have dropped an ``e``
+    (``gliding``) or doubled its last letter (``stopped``). The dictionary's own entry always comes first (``it's``), and
+    a stem must be in the dictionary itself, so a made-up word stays unknown. Run 13 stopped on ``glints``, a word every
+    reader knows that the dictionary does not list."""
 
     EDGE: ClassVar[re.Pattern[str]] = re.compile("^[^\\w']+|[^\\w']+$")
     HISSING: ClassVar[frozenset[str]] = frozenset({"S", "Z", "SH", "ZH", "CH", "JH"})
@@ -38,9 +43,47 @@ class CmuDictPronunciations(PronunciationsInterface):
             c for c in unicodedata.normalize("NFKD", key) if not unicodedata.combining(c)
         )
         found = self._words.get(key) or self._words.get(plain, ())
-        if found or not plain.endswith("'s") or len(plain) < 3:
+        if found:
             return found
-        return tuple((*phones, *self._s_after(phones[-1])) for phones in self.lookup(plain[:-2]))
+        if plain.endswith("'s") and len(plain) > 2:
+            return tuple(
+                (*phones, *self._s_after(phones[-1])) for phones in self.lookup(plain[:-2])
+            )
+        return self._inflected(self._words, plain)
+
+    def _inflected(
+        self, words: dict[str, tuple[tuple[str, ...], ...]], word: str
+    ) -> tuple[tuple[str, ...], ...]:
+        """The word read as a stem the dictionary has and a regular ending, or an empty tuple."""
+        doubled = len(word) > 4 and word[-4] == word[-5]
+        if word.endswith("ing"):
+            stems = [word[:-3], word[:-3] + "e"] + ([word[:-4]] if doubled else [])
+            return self._stem_and(words, stems, lambda last: ("IH0", "NG"))
+        if word.endswith("ed"):
+            twice = len(word) > 3 and word[-3] == word[-4]
+            stems = [word[:-2], word[:-1]] + ([word[:-3]] if twice else [])
+            return self._stem_and(words, stems, self._ed_after)
+        if word.endswith("s"):
+            plural = [word[:-3] + "y"] if word.endswith("ies") else []
+            return self._stem_and(words, [*plural, word[:-1], word[:-2]], self._s_after)
+        return ()
+
+    @staticmethod
+    def _stem_and(
+        words: dict[str, tuple[tuple[str, ...], ...]],
+        stems: list[str],
+        ending: Callable[[str], tuple[str, ...]],
+    ) -> tuple[tuple[str, ...], ...]:
+        for stem in stems:
+            found = words.get(stem, ()) if len(stem) > 1 else ()
+            if found:
+                return tuple((*phones, *ending(phones[-1])) for phones in found)
+        return ()
+
+    def _ed_after(self, phone: str) -> tuple[str, ...]:
+        if phone in {"T", "D"}:
+            return ("IH0", "D")
+        return ("T",) if phone in self.VOICELESS | self.HISSING - {"Z", "ZH", "JH"} else ("D",)
 
     def _s_after(self, phone: str) -> tuple[str, ...]:
         if phone in self.HISSING:

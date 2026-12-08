@@ -88,9 +88,10 @@ word. A word the dictionary lacks whose hyphens part it into plain words (`Low-t
 words: every part must be three letters or more, in the dictionary, and not only an ending (`ing`, `ness`), and the
 whole must not be one doubled letter away from a word the dictionary has (`com-ming`), because the dictionary also
 holds syllables and names (`ning` in a misspelled `O-pen-ning`). Anything else is left for the check, and the redraft
-is told to put a space between words and keep hyphens for syllables. A song's title is sung in its chorus, so the tracklist check holds every title word to the same dictionary: run 11 titled a song `Stille Nacht`, and no set of lyrics could both sing the title and pass. Three spellings are read from a
-word the dictionary has, by the rules of English: an accented letter as the plain one (`Tomás`), a word ending in `'s`
-as the word and the sound of its `s` (`Opie's`), and an invisible soft hyphen as nothing. A song's key
+is told to put a space between words and keep hyphens for syllables. A song's title is sung in its chorus, so the tracklist check holds every title word to the same dictionary: run 11 titled a song `Stille Nacht`, and no set of lyrics could both sing the title and pass. Some spellings are read from a
+word the dictionary has, by the rules of English: an accented letter as the plain one (`Tomás`), a regular ending as the
+stem and the ending's sound (`Opie's`, `glints`, `skies`, `glided`, `gliding`, `stopped`), and an invisible soft
+hyphen as nothing. The stem must be in the dictionary itself, so a made-up word (`duststired`) stays unknown. A song's key
 may be written with a sign or a word (`B♭ minor`, `B flat minor`), and a key with no signature of its own (`Db minor`,
 which would need eight flats) is read as the key with the same notes that has one (`C# minor`). Chords and notes may use
 the signs too (`B♭m`, `F♯4`), and a chord's root may be lowercase. A chord's quality may be any common lead-sheet

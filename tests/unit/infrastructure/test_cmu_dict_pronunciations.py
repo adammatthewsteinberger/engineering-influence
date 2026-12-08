@@ -1,3 +1,5 @@
+import pytest
+
 from engineering_influence.infrastructure.pronunciation.cmu_dict_pronunciations import (
     CmuDictPronunciations,
 )
@@ -11,6 +13,11 @@ don't D OW1 N T
 cat K AE1 T
 kiss K IH1 S
 tomas T OW0 M AA1 S
+glide G L AY1 D
+stop S T AA1 P
+sky S K AY1
+pie P AY1
+box B AA1 K S
 it's IH1 T S
 
 """
@@ -83,3 +90,32 @@ def test_an_accented_letter_is_read_as_the_plain_one() -> None:
     assert CmuDictPronunciations(lambda: TEXT).lookup("Tom\u00e1s") == (
         ("T", "OW0", "M", "AA1", "S"),
     )
+
+
+@pytest.mark.parametrize(
+    ("word", "phones"),
+    [
+        ("rains", ("R", "EY1", "N", "Z")),
+        ("cats", ("K", "AE1", "T", "S")),
+        ("kisses", ("K", "IH1", "S", "IH0", "Z")),
+        ("boxes", ("B", "AA1", "K", "S", "IH0", "Z")),
+        ("skies", ("S", "K", "AY1", "Z")),
+        ("pies", ("P", "AY1", "Z")),
+        ("rained", ("R", "EY1", "N", "D")),
+        ("kissed", ("K", "IH1", "S", "T")),
+        ("glided", ("G", "L", "AY1", "D", "IH0", "D")),
+        ("stopped", ("S", "T", "AA1", "P", "T")),
+        ("raining", ("R", "EY1", "N", "IH0", "NG")),
+        ("gliding", ("G", "L", "AY1", "D", "IH0", "NG")),
+        ("stopping", ("S", "T", "AA1", "P", "IH0", "NG")),
+    ],
+)
+def test_a_regular_ending_on_a_word_the_dictionary_has_is_read_by_rule(
+    word: str, phones: tuple[str, ...]
+) -> None:
+    assert CmuDictPronunciations(lambda: TEXT).lookup(word)[0] == phones
+
+
+@pytest.mark.parametrize("word", ["zzyzxs", "zzyzxed", "zzyzxing", "ing", "es", "s"])
+def test_an_ending_on_a_word_the_dictionary_lacks_is_unknown(word: str) -> None:
+    assert CmuDictPronunciations(lambda: TEXT).lookup(word) == ()
