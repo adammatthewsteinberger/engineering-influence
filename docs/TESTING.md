@@ -29,7 +29,7 @@ uv sync --extra test --extra runtime --extra dev --extra publishing
 | Integration | `eval "$(sh tests/integration/stack.sh up)"`, then `uv run pytest -m integration tests/integration` | the migrations on PostgreSQL, the stores under concurrent writers, jobs through RabbitMQ, and a book run that finishes through the stack however its workers die |
 | Compose smoke | `sh examples/compose_smoke.sh` | the real stack: credentials refused, a two-stage pipeline completes, a malformed message is dead-lettered, the curl example works |
 | Provenance | `vibey-gh check --ci`; on pull requests `vibey-gh provenance-check` and `conventional-check` | file headers, `Made-With:` trailers, Conventional Commit subjects |
-| Leak scan | gitleaks plus a path check | no secrets and no private-content paths in history |
+| Leak scan | gitleaks plus a path check; gitleaks needs the `GITLEAKS_LICENSE` repository secret, because an organization owns the repository | no secrets and no private-content paths in history |
 | Workflows | `actionlint`, `zizmor` | workflow correctness and security |
 | Distribution | `uv run pytest -m distribution --no-cov tests/e2e/test_distribution.py` (the CI `distribution` job, through `build-distribution.yml`, after it builds both packages) | wheel and sdist install and run; `py.typed` ships |
 | Toolchain | `uv run pytest -m toolchain --ignore-glob='tests/toolchain/test_album_*'` (the CI `toolchain` job) | real LuaLaTeX, epubcheck and the book build end to end |
