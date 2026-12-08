@@ -201,9 +201,21 @@ def test_a_section_that_fits_two_ways_goes_where_it_runs_on_from_the_section_bef
     assert SongSections().voiced(written, BARITONE, Pitch.parse("B3")) == written
 
 
-def test_a_section_no_octave_brings_into_the_voice_is_left_for_the_range_check() -> None:
-    written = (note(0, pitch="C2"), note(1, pitch="C5"))
+def test_a_note_no_single_octave_brings_into_the_voice_is_left_for_the_range_check() -> None:
+    written = (note(0, pitch="C1"), note(1, pitch="C3"), note(2, pitch="C6"))
     assert SongSections().voiced(written, BARITONE, None) == written
+
+
+def test_a_stray_note_above_the_voice_is_moved_down_an_octave_and_the_rest_left_as_written() -> (
+    None
+):
+    written = (note(0, pitch="D3"), note(1, pitch="C4"), note(2, pitch="F4"), note(3, pitch="E3"))
+    assert pitches(SongSections().voiced(written, BARITONE, None)) == ["D3", "C4", "F3", "E3"]
+
+
+def test_a_stray_note_below_the_voice_is_moved_up_an_octave() -> None:
+    written = (note(0, pitch="D4"), note(1, pitch="A2"), note(2, pitch="F2"))
+    assert pitches(SongSections().voiced(written, BARITONE, None)) == ["D4", "A2", "F3"]
 
 
 def test_an_octave_past_the_ends_of_midi_is_never_tried() -> None:
@@ -218,3 +230,7 @@ def test_moving_a_section_keeps_its_rhythm_and_syllables() -> None:
     assert [(n.start_tick, n.duration, n.syllable_index) for n in moved] == [
         (n.start_tick, n.duration, n.syllable_index) for n in written
     ]
+
+
+def test_a_section_with_no_notes_is_left_empty() -> None:
+    assert SongSections().voiced((), BARITONE, Pitch.parse("C3")) == ()

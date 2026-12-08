@@ -109,7 +109,9 @@ voice cannot reach), judged on that section alone, so the reason counts bars fro
 does. A small model does not keep reliably inside a range it is given, so the range is checked, not trusted. It
 also tends to write a man's tune where it would be notated, an octave above where it sounds, so a section that only
 fits the voice an octave away is moved there (the tune, rhythm and syllables stay as written); when two octaves fit,
-the one nearest where the section before ended is taken.
+the one nearest where the section before ended is taken. When no octave fits the whole section, a single note past an
+edge of the voice is moved by an octave into it, keeping its name. A section that still fails after three tries fails
+that draft of the song, not the stage: the song is drafted again with the reason, up to three drafts.
 
 A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 

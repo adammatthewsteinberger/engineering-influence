@@ -78,16 +78,19 @@ class SongSections(SongSectionsInterface):
         whole section by an octave keeps its tune, its rhythm and its chord tones, so the section is moved to the
         octave that fits the voice's hard range. When two octaves fit, the one starting nearest the note the section
         before ended on is taken, so the joined tune does not leap an octave between sections; with nothing before,
-        the notes as written are kept if they fit. When no octave fits they are left as written for the range check
-        to report."""
+        the notes as written are kept if they fit. When no octave fits the whole section, it stays where it is, and
+        each note still outside the voice is moved by an octave if that brings it inside (a tune that fits but for one
+        note past an edge of the voice, as gpt-oss:20b wrote three times for one verse); the note keeps its name, so a
+        chord tone stays one. A note no octave brings inside is left for the range check to report."""
+        if not notes:
+            return notes
         fitting = [
             shift
             for shift in self.OCTAVES
-            if all(0 <= note.pitch.midi + shift <= 127 for note in notes)
-            if all(voice.contains_hard(Pitch(note.pitch.midi + shift)) for note in notes)
+            if all(self._reaches(voice, note.pitch.midi + shift) for note in notes)
         ]
-        if not fitting or not notes:
-            return notes
+        if not fitting:
+            return tuple(self._stray(note, voice) for note in notes)
         start = notes[0].pitch.midi
         shift = (
             fitting[0]
@@ -95,6 +98,20 @@ class SongSections(SongSectionsInterface):
             else min(fitting, key=lambda s: abs(start + s - previous.midi))
         )
         return tuple(replace(note, pitch=Pitch(note.pitch.midi + shift)) for note in notes)
+
+    def _stray(self, note: Note, voice: VoiceProfile) -> Note:
+        """The note as written if the voice reaches it, else moved by the one octave that brings it inside."""
+        if voice.contains_hard(note.pitch):
+            return note
+        for shift in self.OCTAVES[1:]:
+            if self._reaches(voice, note.pitch.midi + shift):
+                return replace(note, pitch=Pitch(note.pitch.midi + shift))
+        return note
+
+    @staticmethod
+    def _reaches(voice: VoiceProfile, midi: int) -> bool:
+        """Whether a MIDI number is a pitch at all and inside the voice's hard range."""
+        return 0 <= midi <= 127 and voice.contains_hard(Pitch(midi))
 
     def placed(self, notes: tuple[Note, ...], section: SungSection) -> tuple[Note, ...]:
         """Notes written from the section's beat 0 and syllable 0, moved to where the section sits in the song."""

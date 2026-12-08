@@ -61,6 +61,7 @@ class AlbumMelodyStageExecutor(StageExecutorInterface):
 
     STAGE: ClassVar[str] = AlbumRecipes.MELODY_STAGE
     DRAFT_ATTEMPTS: ClassVar[int] = 3
+    GAVE_UP: ClassVar[str] = "ALBUM_MELODY_INVALID"
     MAX_PROBLEMS_SHOWN: ClassVar[int] = 5
 
     def __init__(
@@ -146,19 +147,27 @@ class AlbumMelodyStageExecutor(StageExecutorInterface):
     ) -> tuple[str, str]:
         findings = ""
         for number in range(1, self.DRAFT_ATTEMPTS + 1):
-            answer = await asyncio.to_thread(
-                self._drafter.draft,
-                run,
-                guard,
-                album,
-                plan,
-                sheet,
-                harmony,
-                voice,
-                profile,
-                number,
-                findings,
-            )
+            try:
+                answer = await asyncio.to_thread(
+                    self._drafter.draft,
+                    run,
+                    guard,
+                    album,
+                    plan,
+                    sheet,
+                    harmony,
+                    voice,
+                    profile,
+                    number,
+                    findings,
+                )
+            except ApplicationError as error:
+                # A section that ran out of tries fails this draft, not the stage: the song is drafted again with
+                # the reason. Any other error (an unusable answer, spend, the provider) stops the stage as before.
+                if error.code != self.GAVE_UP:
+                    raise
+                findings = error.message
+                continue
             try:
                 score = self._assembler.assemble(
                     sheet, harmony, self._melodies.parse(answer), plan.key, plan.time, plan.tempo

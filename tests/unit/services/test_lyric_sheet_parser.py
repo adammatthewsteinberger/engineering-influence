@@ -153,3 +153,22 @@ def test_sections_written_as_one_object_with_repeated_keys_are_read_in_order() -
         (SectionLabel.CHORUS, "two"),
         (SectionLabel.VERSE, "three"),
     ]
+
+
+@pytest.mark.parametrize("label", ["intro", "Outro"])
+def test_an_empty_intro_or_outro_marks_a_played_part_and_is_dropped(label: str) -> None:
+    result = parser.parse(
+        sheet(
+            sections=[
+                {"label": label, "lines": []},
+                {"label": "verse", "lines": ["one"]},
+                {"label": label, "lines": ["", " "]},
+            ]
+        )
+    )
+    assert [section.label for section in result.sections] == [SectionLabel.VERSE]
+
+
+def test_a_sheet_of_nothing_but_empty_played_parts_is_refused() -> None:
+    with pytest.raises(ApplicationError, match="the sheet has no sections"):
+        parser.parse(sheet(sections=[{"label": "intro", "lines": []}]))
