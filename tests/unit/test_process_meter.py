@@ -16,7 +16,9 @@ MIB = 2**20
 # nothing, and under memory pressure macOS moves them into its compressor, where ps no longer
 # counts them as resident: a busy machine measured 327 MiB for a group holding 600 MiB. Random
 # pages can still be swapped out, so each holder asks for tens of MiB, not hundreds, and the
-# bounds leave room for some of it to be paged out.
+# bounds leave room for some of it to be paged out. The holders never touch their memory again
+# once it is filled: a holder that keeps reading it pulls swapped pages back in, in bursts, and its
+# resident size then jumps up and back within milliseconds, faster than two readings can catch.
 
 
 def resident_bytes(group: int) -> int:
@@ -36,14 +38,15 @@ def meter_reading(group: int, held: int, floor: int) -> int:
     memory that is not there. So a low reading is excused only when the test's own reading, taken
     just before and just after, shows the group held less than ``held`` in RAM; a high one never is.
 
-    Paging shrinks the meter's reading and the test's own alike, so the two must agree whatever
-    the machine is doing: a meter that counts a process twice, or leaves one out, fails here even
-    when so much is paged out that the fixed bounds could not tell.
+    A holder that does not touch its memory can only lose pages to paging, never win them back, so
+    its resident size only falls: the meter's reading must lie between the test's own reading just
+    after and just before it. A meter that counts a process twice, or leaves one out, fails here
+    even when so much is paged out that the fixed bounds could not tell.
     """
     before = resident_bytes(group)
     measured = ProcessMeter().memory_bytes(group)
-    resident, most = sorted((before, resident_bytes(group)))
-    assert 0.6 * resident <= measured <= 1.5 * most, "the meter disagrees with ps about the group"
+    resident = resident_bytes(group)
+    assert 0.9 * resident <= measured <= 1.1 * before, "the meter disagrees with ps about the group"
     if measured <= floor and resident < held:
         pytest.skip(
             f"this machine is too short of memory to measure resident size: the test holds "
@@ -56,8 +59,7 @@ def holder(megabytes: int) -> subprocess.Popen[str]:
     """A child in its own group that holds the memory and then sleeps."""
     code = (
         f"import os, time; data = os.urandom({megabytes} * 1024 * 1024); "
-        "print('up', flush=True)\n"
-        "while True: touched = data[::4096]; time.sleep(0.1)"
+        "print('up', flush=True); time.sleep(3600)"
     )
     process = subprocess.Popen(
         [sys.executable, "-c", code], stdout=subprocess.PIPE, text=True, start_new_session=True
@@ -136,12 +138,12 @@ TWO_HOLDERS = """
 import os, subprocess, sys, time
 from pathlib import Path
 ready = Path(sys.argv[1])
-child = "import os, sys, time; from pathlib import Path; d = os.urandom(64 * 1024 * 1024); Path(sys.argv[1]).write_text('x'); exec('while True: touched = d[::4096]; time.sleep(0.1)')"
+child = "import os, sys, time; from pathlib import Path; d = os.urandom(64 * 1024 * 1024); Path(sys.argv[1]).write_text('x'); time.sleep(3600)"
 subprocess.Popen([sys.executable, "-c", child, str(ready)])
 data = os.urandom(64 * 1024 * 1024)
-while not ready.exists(): touched = data[::4096]; time.sleep(0.05)
+while not ready.exists(): time.sleep(0.05)
 print("up", flush=True)
-while True: touched = data[::4096]; time.sleep(0.1)
+time.sleep(3600)
 """
 
 
