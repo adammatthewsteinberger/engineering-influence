@@ -12,9 +12,44 @@ from engineering_influence.infrastructure.process.process_meter import ProcessMe
 
 MIB = 2**20
 
-# The holders fill their memory with random bytes. Pages of one repeated byte compress to almost
+# The holders keep their memory small and random. Pages of one repeated byte compress to almost
 # nothing, and under memory pressure macOS moves them into its compressor, where ps no longer
-# counts them as resident: a busy machine then measured 327 MiB for a group holding 600 MiB.
+# counts them as resident: a busy machine measured 327 MiB for a group holding 600 MiB. Random
+# pages can still be swapped out, so each holder asks for tens of MiB, not hundreds, and the
+# bounds leave room for some of it to be paged out.
+
+
+def resident_bytes(group: int) -> int:
+    """What ps says the group has in RAM right now: the test's own reading, not the meter's."""
+    listing = subprocess.run(
+        ["ps", "-axo", "pgid=,rss="], capture_output=True, text=True, check=True
+    ).stdout
+    rows = (line.split() for line in listing.splitlines())
+    return sum(int(rss) for pgid, rss in rows if int(pgid) == group) * 1024
+
+
+def meter_reading(group: int, held: int, floor: int) -> int:
+    """The meter's reading of the group; a skip when it is under the floor because of paging.
+
+    Resident size is what the OS keeps in RAM, not what a process owns. With swap nearly full (a
+    large local model loaded, say), even a small, busy holder is paged out, and no meter can measure
+    memory that is not there. So a low reading is excused only when the test's own reading, taken
+    just before and just after, shows the group held less than ``held`` in RAM; a high one never is.
+
+    Paging shrinks the meter's reading and the test's own alike, so the two must agree whatever
+    the machine is doing: a meter that counts a process twice, or leaves one out, fails here even
+    when so much is paged out that the fixed bounds could not tell.
+    """
+    before = resident_bytes(group)
+    measured = ProcessMeter().memory_bytes(group)
+    resident, most = sorted((before, resident_bytes(group)))
+    assert 0.6 * resident <= measured <= 1.5 * most, "the meter disagrees with ps about the group"
+    if measured <= floor and resident < held:
+        pytest.skip(
+            f"this machine is too short of memory to measure resident size: the test holds "
+            f"{held // MIB} MiB but as little as {resident // MIB} MiB of the group was in RAM"
+        )
+    return measured
 
 
 def holder(megabytes: int) -> subprocess.Popen[str]:
@@ -32,10 +67,10 @@ def holder(megabytes: int) -> subprocess.Popen[str]:
 
 
 def test_memory_is_the_resident_size_of_the_whole_group() -> None:
-    process = holder(300)
+    process = holder(64)
     try:
-        measured = ProcessMeter().memory_bytes(process.pid)
-        assert 200 * MIB < measured < 600 * MIB
+        measured = meter_reading(process.pid, held=64 * MIB, floor=40 * MIB)
+        assert 40 * MIB < measured < 150 * MIB  # one Python with 64 MiB; not two, not a bare one
     finally:
         process.kill()
         process.wait()
@@ -50,7 +85,7 @@ def test_memory_of_a_group_that_is_gone_is_zero() -> None:
 
 
 def test_memory_counts_only_the_named_group() -> None:
-    process = holder(200)
+    process = holder(64)
     try:
         assert ProcessMeter().memory_bytes(process.pid + 7919) == 0
     finally:
@@ -101,9 +136,9 @@ TWO_HOLDERS = """
 import os, subprocess, sys, time
 from pathlib import Path
 ready = Path(sys.argv[1])
-child = "import os, sys, time; from pathlib import Path; d = os.urandom(300 * 1024 * 1024); Path(sys.argv[1]).write_text('x'); exec('while True: touched = d[::4096]; time.sleep(0.1)')"
+child = "import os, sys, time; from pathlib import Path; d = os.urandom(64 * 1024 * 1024); Path(sys.argv[1]).write_text('x'); exec('while True: touched = d[::4096]; time.sleep(0.1)')"
 subprocess.Popen([sys.executable, "-c", child, str(ready)])
-data = os.urandom(300 * 1024 * 1024)
+data = os.urandom(64 * 1024 * 1024)
 while not ready.exists(): touched = data[::4096]; time.sleep(0.05)
 print("up", flush=True)
 while True: touched = data[::4096]; time.sleep(0.1)
@@ -119,7 +154,9 @@ def test_memory_is_summed_over_every_process_in_the_group(tmp_path: Path) -> Non
     )
     try:
         assert process.stdout is not None and process.stdout.readline() == "up\n"
-        assert ProcessMeter().memory_bytes(process.pid) > 350 * MIB
+        measured = meter_reading(process.pid, held=128 * MIB, floor=120 * MIB)
+        # One holder is about 82 MiB with Python itself, both about 164 MiB.
+        assert measured > 120 * MIB
     finally:
         os.killpg(process.pid, 9)
         process.wait()
@@ -130,11 +167,11 @@ def test_memory_is_summed_over_every_process_in_the_group(tmp_path: Path) -> Non
 def test_ps_is_run_from_where_the_system_keeps_it_not_looked_up_on_path(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    process = holder(50)
+    process = holder(16)
     try:
         monkeypatch.setenv("PATH", str(tmp_path))  # a folder with no ps in it
 
-        assert ProcessMeter().memory_bytes(os.getpgid(process.pid)) >= 50 * MIB
+        assert ProcessMeter().memory_bytes(os.getpgid(process.pid)) > 0  # ps ran and found it
     finally:
         process.kill()
         process.wait()
