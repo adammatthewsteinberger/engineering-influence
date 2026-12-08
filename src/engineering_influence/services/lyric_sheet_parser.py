@@ -86,7 +86,8 @@ class LyricSheetParser(LyricSheetParserInterface):
             text.replace("\u2019", "'")
             .replace("\u2018", "'")
             .replace("\u2010", "-")
-            .replace("\u2011", "-"),
+            .replace("\u2011", "-")
+            .replace("\u00ad", ""),
         )
         for token in spaced.split():
             word = self.EDGE.sub("", token)

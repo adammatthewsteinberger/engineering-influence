@@ -8,6 +8,10 @@ a(2) EY1
 aalborg AO1 L B AO0 R G # place, danish
 rain R EY1 N
 don't D OW1 N T
+cat K AE1 T
+kiss K IH1 S
+tomas T OW0 M AA1 S
+it's IH1 T S
 
 """
 
@@ -56,3 +60,26 @@ def test_curly_apostrophes_and_attached_punctuation_are_ignored() -> None:
     assert pronunciations.lookup("\u201cRain,\u201d") == (("R", "EY1", "N"),)
     assert pronunciations.lookup("rain?!") == (("R", "EY1", "N"),)
     assert pronunciations.lookup("---") == ()
+
+
+def test_a_possessive_is_the_word_with_the_sound_english_gives_its_s() -> None:
+    pronunciations = CmuDictPronunciations(lambda: TEXT)
+    assert pronunciations.lookup("rain's") == (("R", "EY1", "N", "Z"),)
+    assert pronunciations.lookup("Cat\u2019s") == (("K", "AE1", "T", "S"),)
+    assert pronunciations.lookup("kiss's") == (("K", "IH1", "S", "IH0", "Z"),)
+
+
+def test_the_dictionarys_own_entry_for_a_word_with_s_comes_first() -> None:
+    assert CmuDictPronunciations(lambda: TEXT).lookup("it's") == (("IH1", "T", "S"),)
+
+
+def test_the_possessive_of_an_unknown_word_is_unknown() -> None:
+    pronunciations = CmuDictPronunciations(lambda: TEXT)
+    assert pronunciations.lookup("zzyzx's") == ()
+    assert pronunciations.lookup("'s") == ()
+
+
+def test_an_accented_letter_is_read_as_the_plain_one() -> None:
+    assert CmuDictPronunciations(lambda: TEXT).lookup("Tom\u00e1s") == (
+        ("T", "OW0", "M", "AA1", "S"),
+    )

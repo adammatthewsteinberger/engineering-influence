@@ -142,6 +142,13 @@ def test_a_typographic_hyphen_marks_a_syllable_break_as_a_plain_one_does(hyphen:
     ]
 
 
+def test_a_soft_hyphen_is_dropped_because_it_is_not_seen_or_sung() -> None:
+    result = parser.parse(
+        sheet(sections=[{"label": "verse", "lines": ["Si\u00adx-six wa\u00adter"]}])
+    )
+    assert [w.parts for w in result.sections[0].lines[0].words] == [("Six", "six"), ("water",)]
+
+
 def test_sections_written_as_one_object_with_repeated_keys_are_read_in_order() -> None:
     text = (
         '{"title": "T", "sections": [{"label": "verse", "lines": ["one"],'

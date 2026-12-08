@@ -81,7 +81,12 @@ back and checked: the syllables against a dictionary, the stress against the bea
 voice, the length against the plan. Before the words are checked, a word the model left whole (`ticking`, where the
 prompt asks for `tick-ing`) or split into a count the dictionary does not give (`ar-ri-ve`) is split again into the nearest
 count one of its pronunciations has, the smaller on a tie, because a word's syllables are its notes. A word whose split the
-dictionary allows (`fire` whole or `fi-re`) and a word the dictionary does not know are left as written. A song's key
+dictionary allows (`fire` whole or `fi-re`) is left as written. A word the dictionary does not know blocks the song,
+because the singer reads each word's sounds from the dictionary and cannot say one it lacks: run 10 got through every
+tune and stopped at the singer on `lowtide`, which the model had written `Low-tide` and the hyphen had joined into one
+word. The redraft is told to put a space between words and keep hyphens for syllables. Three spellings are read from a
+word the dictionary has, by the rules of English: an accented letter as the plain one (`Tomás`), a word ending in `'s`
+as the word and the sound of its `s` (`Opie's`), and an invisible soft hyphen as nothing. A song's key
 may be written with a sign or a word (`B♭ minor`, `B flat minor`), and a key with no signature of its own (`Db minor`,
 which would need eight flats) is read as the key with the same notes that has one (`C# minor`). Chords and notes may use
 the signs too (`B♭m`, `F♯4`), and a chord's root may be lowercase. A chord's quality may be any common lead-sheet

@@ -20,9 +20,10 @@ from engineering_influence.services.interfaces.syllable_stress_interface import 
 
 
 class LyricChecker(LyricCheckerInterface):
-    """Two checks block: the title must sit in the first or last line of a chorus (if the song has one), and a word the
-    dictionary knows must be split into a syllable count the dictionary allows. The rest warn: words the dictionary lacks,
-    uneven lines, an odd line count, four or more lines that never rhyme, stock rhymes, and words a model overuses.
+    """Three checks block: the title must sit in the first or last line of a chorus (if the song has one), every word
+    must be in the dictionary, because the singer takes a word's sounds from it and cannot say one it lacks, and a word
+    must be split into a syllable count the dictionary allows. The rest warn: uneven lines, an odd line count, four or
+    more lines that never rhyme, stock rhymes, and words a model overuses.
 
     A model never judges rhyme or meter here; the dictionary and rules do. The tell list and the stock rhymes are short
     on purpose and move to a data file with the genre profiles."""
@@ -139,11 +140,15 @@ class LyricChecker(LyricCheckerInterface):
         allowed = {len(stress.stresses), *(len(a) for a in stress.alternatives)}
         problems: list[tuple[str, bool, str]] = []
         if stress.estimated:
+            # Blocks: the singer reads each word's sounds from the dictionary, and a model joins words with hyphens.
             problems.append(
                 (
                     "LYRICS_UNKNOWN_WORD",
-                    False,
-                    f"{word.text!r} is not in the dictionary, so its syllable count is a guess",
+                    True,
+                    f"the singer cannot say {'-'.join(word.parts)!r}: it is not a word in the dictionary. If it "
+                    + "is two or more words, write them with a space between each, never a hyphen, because a "
+                    + "hyphen only splits one word into its syllables; otherwise use a word the dictionary has, "
+                    + "and spell out numbers, letters and short forms",
                 )
             )
         elif word.syllable_count not in allowed:

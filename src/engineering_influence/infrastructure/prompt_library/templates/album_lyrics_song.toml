@@ -1,6 +1,6 @@
 # Prompt for one album stage. Change a word and the version must go up (docs/PROMPTS.md).
 name = "album_lyrics_song"
-version = 2
+version = 3
 description = "Writes the words of one song of an album from its plan: the sung sections in order, with syllable breaks, a title in the chorus and rhymes the dictionary can check."
 untrusted = ["idea", "language", "concept", "tracklist", "title", "premise"]
 
@@ -31,4 +31,4 @@ It runs about {{seconds}} seconds at {{bpm}} beats per minute in {{meter}}, in {
 
 Answer with one JSON object with two keys. "title" is the title above, exactly. "sections" is a list of objects in singing order, one for each of these sections and no others: {{sections}}. Each section has "label" (one of those names) and "lines" (a list of text lines).
 
-Write words a singer can sing. Put a hyphen between the syllables of every word of two or more syllables, as in "wa-ter" and "to-mor-row". Spell out numbers as words. Keep the lines of a section close in length, between four and ten syllables a line, and give a verse or chorus an even number of lines, usually four. If the song has a chorus, put the title in the first or last line of it. Make lines that should rhyme end on words the dictionary says rhyme, and avoid stock rhymes such as love and above. Put the word that matters most at the end of a line, on a strong beat. Say it plainly in short common words, name concrete things, and leave out words a model overuses, such as tapestry, symphony, whispers and echoes. Do not write stage directions, chords or notes about the song."""
+Write words a singer can sing. Put a hyphen between the syllables of every word of two or more syllables, as in "wa-ter" and "to-mor-row", and use a hyphen for nothing else: put a space between two words, as in "low tide", never "low-tide". The singer can only say words that are in an English dictionary, so do not run words together or make words up, and spell out numbers, letters and short forms as words. Keep the lines of a section close in length, between four and ten syllables a line, and give a verse or chorus an even number of lines, usually four. If the song has a chorus, put the title in the first or last line of it. Make lines that should rhyme end on words the dictionary says rhyme, and avoid stock rhymes such as love and above. Put the word that matters most at the end of a line, on a strong beat. Say it plainly in short common words, name concrete things, and leave out words a model overuses, such as tapestry, symphony, whispers and echoes. Do not write stage directions, chords or notes about the song."""
