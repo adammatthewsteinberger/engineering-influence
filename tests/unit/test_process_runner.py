@@ -282,10 +282,17 @@ def test_a_tool_exactly_at_a_limit_is_not_over_it(tmp_path: Path) -> None:
     )
 
 
+# The allocators below fill their memory with random bytes and keep touching it. Pages of one
+# repeated byte, left idle, are what macOS moves into its compressor first under memory pressure,
+# and ps does not count compressed pages as resident: on a busy machine the 400 MiB grandchild
+# then never measured over its 150 MiB limit, and the test ran into its 60-second wall instead.
+
+
 def test_a_tool_that_really_allocates_too_much_is_stopped() -> None:
     code = (
-        "import time; data = bytearray(400 * 1024 * 1024); print('allocated', flush=True)\n"
-        "while True: data[::4096] = bytes([1]) * len(range(0, len(data), 4096)); time.sleep(0.1)"
+        "import os, time; data = os.urandom(400 * 1024 * 1024); "
+        "print('allocated', flush=True)\n"
+        "while True: touched = data[::4096]; time.sleep(0.1)"
     )
     started = time.monotonic()
     with pytest.raises(BookBuildError, match="of memory, over its limit of 150 MiB"):
@@ -296,8 +303,11 @@ def test_a_tool_that_really_allocates_too_much_is_stopped() -> None:
 ALLOCATOR = """
 import os, sys, time
 open(sys.argv[1], "w").write(str(os.getpid()))
-data = b"x" * (400 * 1024 * 1024)
-time.sleep(60)
+data = os.urandom(400 * 1024 * 1024)
+deadline = time.monotonic() + 60
+while time.monotonic() < deadline:
+    touched = data[::4096]
+    time.sleep(0.1)
 """
 
 ALLOCATING_SPAWNER = """
