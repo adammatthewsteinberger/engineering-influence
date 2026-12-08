@@ -16,9 +16,9 @@ from engineering_influence.services.interfaces.syllable_stress_interface import 
 
 
 class LyricSyllabifier(LyricSyllabifierInterface):
-    """A word's syllable count decides how many notes the melody gives it, so a lyricist is asked to hyphenate every
-    word of two or more syllables. A model often leaves some whole, which would make ``ticking`` one note, or splits
-    one wrongly (``ar-ri-ve``). The dictionary knows the count, so a word it knows whose split gives a count none of
+    """A word's syllable count decides how many notes the melody gives it. The lyricist writes words whole (prompt
+    v4: in runs 15 to 19 the hyphenated 3% of words held 16 of the 20 unsayable ones, such as ``hi-den``), which
+    would make ``ticking`` one note, and a model that hyphenates anyway may split a word wrongly (``ar-ri-ve``). The dictionary knows the count, so a word it knows whose split gives a count none of
     its pronunciations has is split again here, into the nearest count one of them has, the smaller on a tie: a whole
     ``every`` is sung on two. A word whose split the dictionary allows (``fire`` whole or ``fi-re``) and a word the
     dictionary does not know are left as written, for the lyrics check to judge.
