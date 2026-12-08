@@ -37,17 +37,20 @@ class StdioMcpTransportFactory(McpTransportFactoryInterface):
         sandbox: McpServerSandboxInterface,
         meter: ProcessMeterInterface | None = None,
         sample_seconds: float = 0.5,
+        temp_root: Path | None = None,
     ) -> None:
-        """Remember the limits, the environment, the sandbox, and the meter and sampling interval."""
+        """Remember the limits, the environment, the sandbox, the meter and sampling interval, and
+        the folder the working directories go in (``None``: the system's temporary folder)."""
         self._limits = limits
         self._sandbox = sandbox
         self._environment = ServerEnvironment(os.environ if environ is None else environ)
         self._meter = meter
         self._sample_seconds = sample_seconds
+        self._temp_root = temp_root
 
     def open(self, command: tuple[str, ...], env_names: tuple[str, ...]) -> McpTransportInterface:
         """Start the server with only the named environment variables, and return its transport."""
-        workdir = Path(tempfile.mkdtemp(prefix="ei-mcp-"))
+        workdir = Path(tempfile.mkdtemp(prefix="ei-mcp-", dir=self._temp_root))
         try:
             env = self._environment.build(env_names, workdir)
             confined = self._sandbox.wrap(command, workdir)
