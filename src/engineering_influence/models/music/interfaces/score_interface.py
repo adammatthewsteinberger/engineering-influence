@@ -27,6 +27,16 @@ class ScoreInterface(ABC):
     def seconds(self) -> float:
         """The length of the song in seconds."""
 
+    @property
+    @abstractmethod
+    def centre(self) -> float:
+        """Where the melody sits: its pitches as MIDI numbers, each weighted by how long its note lasts."""
+
+    @property
+    @abstractmethod
+    def low(self) -> bool:
+        """True when the melody sits below middle C, so a lead sheet writes it an octave up."""
+
     @abstractmethod
     def chord_at(self, tick: int) -> ChordSymbol | None:
         """The chord sounding at ``tick``, or None where no chord is written."""

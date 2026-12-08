@@ -24,6 +24,20 @@ def test_the_source_has_a_header_chords_a_staff_and_lyrics() -> None:
     assert '\\new Lyrics \\lyricsto "melody"' in text
 
 
+def test_a_high_melody_keeps_the_plain_treble_clef() -> None:
+    assert "\\clef" not in writer.write(amazing_grace())
+
+
+def test_a_melody_centred_below_middle_c_is_written_in_the_treble_clef_with_an_8_below(
+    build_score: Callable[..., Score],
+) -> None:
+    # Album run 19: every song was a baritone line on ledger lines under a plain treble staff.
+    text = writer.write(build_score([(43, 0, 480, 0), (55, 480, 480, 1)]))
+    assert '\\clef "treble_8"\n      \\key c \\major' in text
+    # LilyPond takes the pitch as sung and prints it an octave up, so the note text does not change
+    assert "g,4 g4 |" in text.replace("r2 ", "")
+
+
 def test_the_staff_has_one_row_per_bar_with_a_rest_before_the_pickup() -> None:
     text = writer.write(amazing_grace())
     assert '\\mark "Verse" r2 d\'4 |' in text

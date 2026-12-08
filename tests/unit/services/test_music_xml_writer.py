@@ -43,6 +43,17 @@ def test_the_first_measure_sets_divisions_key_meter_clef_and_tempo() -> None:
     assert first.findtext("attributes/clef/sign") == "G"
     assert first.findtext(".//per-minute") == "84"
 
+    assert first.find("attributes/clef/clef-octave-change") is None
+
+
+def test_a_melody_centred_below_middle_c_gets_a_clef_an_octave_down(
+    build_score: Callable[..., Score],
+) -> None:
+    root = parse(build_score([(43, 0, 480, 0), (55, 480, 480, 1)]))
+    assert root.findtext(".//attributes/clef/clef-octave-change") == "-1"
+    # the pitch stays as sung: the clef, not the note, moves it up an octave on the page
+    assert root.findtext(".//note/pitch/octave") == "2"
+
 
 def test_a_note_is_spelled_with_its_duration_type_and_lyric() -> None:
     rest, pickup, maz, *_ = notes(parse(amazing_grace()))

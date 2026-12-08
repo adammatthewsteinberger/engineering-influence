@@ -101,7 +101,7 @@ class RangeChecker(RangeCheckerInterface):
     @staticmethod
     def _tessitura(score: Score) -> tuple[float, float]:
         total = sum(n.duration.ticks for n in score.notes)
-        centre = sum(n.pitch.midi * n.duration.ticks for n in score.notes) / total
+        centre = score.centre
         variance = sum(n.duration.ticks * (n.pitch.midi - centre) ** 2 for n in score.notes) / total
         return centre, sqrt(variance)
 

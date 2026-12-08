@@ -385,7 +385,10 @@ to every run, and a flag the run needs must be `allowed` (`unstated` counts as n
 
 ## What the output is
 
-The sheet music is a lead sheet: chord names above one melody line, with the words under it. The PDF is engraved fresh
+The sheet music is a lead sheet: chord names above one melody line, with the words under it. A melody that sits below
+middle C, as a man's voice does, is written in the treble clef with a small 8 under it, which means it sounds an octave
+lower than written; that keeps a baritone line on the staff instead of on ledger lines below it. The MusicXML file marks
+the same clef, so a notation program shows it the same way. The PDF is engraved fresh
 each run and is not byte for byte the same twice; the stored copy is the first one made. The songs are written by a model,
 so treat the result as a draft for a person to review, not as a finished work.
 

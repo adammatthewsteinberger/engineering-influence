@@ -92,7 +92,9 @@ class MusicXmlWriter(MusicXmlWriterInterface):
             f"        <divisions>{Duration.PPQ}</divisions>",
             f"        <key><fifths>{key.sharps}</fifths><mode>{key.mode}</mode></key>",
             f"        <time><beats>{score.time.numerator}</beats><beat-type>{score.time.denominator}</beat-type></time>",
-            "        <clef><sign>G</sign><line>2</line></clef>",
+            "        <clef><sign>G</sign><line>2</line>"
+            + ("<clef-octave-change>-1</clef-octave-change>" if score.low else "")
+            + "</clef>",
             "      </attributes>",
             f'      <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>{score.tempo.bpm}</per-minute></metronome></direction-type><sound tempo="{score.tempo.bpm}"/></direction>',
         ]

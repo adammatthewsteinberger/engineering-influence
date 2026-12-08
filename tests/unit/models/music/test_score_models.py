@@ -140,6 +140,18 @@ def test_a_score_groups_the_notes_that_sing_each_syllable() -> None:
     assert score().groups() == ((first, held), (second,))
 
 
+def test_a_score_centre_is_its_pitch_weighted_by_how_long_each_note_lasts() -> None:
+    notes = (note(0, 1440, 0, midi=48), note(1440, 480, None, midi=60), note(BAR, 480, 1, midi=60))
+    # (48 x 1440 + 60 x 480 + 60 x 480) / 2400
+    assert score(notes=notes).centre == pytest.approx(52.8)
+
+
+@pytest.mark.parametrize(("midi", "low"), [(59, True), (60, False), (67, False)])
+def test_a_score_centred_below_middle_c_is_low(midi: int, low: bool) -> None:
+    notes = (note(0, 480, 0, midi=midi), note(BAR, 480, 1, midi=midi))
+    assert score(notes=notes).low is low
+
+
 @pytest.mark.parametrize("title", ["", "  ", 3])
 def test_a_score_needs_a_title(title: object) -> None:
     with pytest.raises(ValueError, match="title"):

@@ -18,6 +18,9 @@ class LilyPondSource(LilyPondSourceInterface):
     """A lead sheet: chord names above a staff, the lyrics under it. The text is written directly (never through
     ``musicxml2ly``) so the staff, the chords and the words come from one score and cannot drift apart.
 
+    A melody that sits below middle C is written in the treble clef with an 8 under it (``treble_8``): LilyPond takes
+    each pitch as sung and prints it an octave up, so a man's line lies on the staff instead of on ledger lines.
+
     The melody is one named voice and the lyrics follow it, so a held syllable is a slur and an extender (``__``)
     instead of a syllable per note; a word's syllables are joined by ``--``. Lyric words are quoted, with the quote and
     the backslash escaped, so any text the lyric parser keeps is safe."""
@@ -48,8 +51,9 @@ class LilyPondSource(LilyPondSourceInterface):
         """The source of one score block with chord names, a staff and lyrics."""
         key, time = score.key, score.time
         mode = "minor" if key.mode == "minor" else "major"
+        clef = '\\clef "treble_8"\n      ' if score.low else ""
         head = (
-            f"\\key {self._name(key.tonic[0], {'#': 1, 'b': -1}.get(key.tonic[1:], 0))} \\{mode}\n"
+            f"{clef}\\key {self._name(key.tonic[0], {'#': 1, 'b': -1}.get(key.tonic[1:], 0))} \\{mode}\n"
             f"      \\time {time.numerator}/{time.denominator}\n"
             f"      \\tempo 4 = {score.tempo.bpm}\n"
         )
