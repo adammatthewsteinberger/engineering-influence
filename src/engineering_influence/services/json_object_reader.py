@@ -23,11 +23,18 @@ class JsonObjectReader(JsonObjectReaderInterface):
     runs 12 and 14 lost a draft each to it. When the text does not parse, a ``}`` is put where a list's last value ends
     and the next object starts, and before the list's own end, and the result is used only if it parses. A stray quote
     before a list's next object (``},"{"label"``) is dropped in the same repair: album run 18 lost a song's right
-    chords to it."""
+    chords to it.
+
+    If that still does not parse, two larger repairs are tried, smallest first, and the first result that parses is
+    used: a list closed twice where an object ends (``["D"]]]}``) is closed once, and then the escaped quotes of objects
+    written as strings (``"{\\"label\\": ..``) are unescaped as well. Album run 19 lost all three of a song's chords to
+    these two. Trying the smallest repair first keeps a quote a line escapes on purpose (``he said \\"go\\"``) when the
+    text needed only closing."""
 
     STRAY_QUOTE: ClassVar[re.Pattern[str]] = re.compile(',\\s*"\\s*\\{')
     UNCLOSED: ClassVar[re.Pattern[str]] = re.compile("\\]\\s*,\\s*\\{")
     UNCLOSED_LAST: ClassVar[re.Pattern[str]] = re.compile("\\]\\s*\\]\\s*\\}$")
+    CLOSED_TWICE: ClassVar[re.Pattern[str]] = re.compile("\\]\\]\\]\\s*\\}")
 
     def __init__(self, loads: Callable[[str], Any] | None = None) -> None:
         """Parse with `loads`, which defaults to the standard library's, keeping repeated keys."""
@@ -42,15 +49,22 @@ class JsonObjectReader(JsonObjectReaderInterface):
         try:
             data = self._spliced(self._loads(found))
         except json.JSONDecodeError as error:
-            unquoted = self.STRAY_QUOTE.sub(",{", found)
-            closed = self.UNCLOSED_LAST.sub("]}]}", self.UNCLOSED.sub("]},{", unquoted))
-            try:
-                data = self._spliced(self._loads(closed))
-            except json.JSONDecodeError:
-                raise ValueError(f"the JSON is not valid ({error})") from error
+            data = self._repaired(found, error)
         except RecursionError as error:
             raise ValueError("the JSON is not valid (nested too deeply)") from error
         return dict(data)  # text that starts with "{" and parses is always an object
+
+    def _repaired(self, found: str, error: json.JSONDecodeError) -> Any:
+        """The first of the repairs, smallest first, that parses; raise ValueError naming `error` when none does."""
+        unquoted = self.STRAY_QUOTE.sub(",{", found)
+        closed = self.UNCLOSED_LAST.sub("]}]}", self.UNCLOSED.sub("]},{", unquoted))
+        once = self.CLOSED_TWICE.sub("]]}", closed)
+        for repair in (closed, once, once.replace('\\"', '"')):
+            try:
+                return self._spliced(self._loads(repair))
+            except json.JSONDecodeError:
+                continue
+        raise ValueError(f"the JSON is not valid ({error})") from error
 
     @staticmethod
     def _pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any] | tuple[dict[str, Any], ...]:
