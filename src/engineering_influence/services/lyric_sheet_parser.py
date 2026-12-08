@@ -9,6 +9,7 @@ from engineering_influence.models.music.lyric_line import LyricLine
 from engineering_influence.models.music.lyric_section import LyricSection
 from engineering_influence.models.music.lyric_sheet import LyricSheet
 from engineering_influence.models.music.lyric_word import LyricWord
+from engineering_influence.models.music.section_label import SectionLabel
 from engineering_influence.services.interfaces.json_object_reader_interface import (
     JsonObjectReaderInterface,
 )
@@ -26,8 +27,12 @@ class LyricSheetParser(LyricSheetParserInterface):
 
     A line is words separated by spaces, and a hyphen inside a word marks a syllable break (``wa-ter``). Edge punctuation is
     stripped and tokens with no letter (a dash, ``&``) are dropped. A word with digits and no letters, or a line left with no
-    words, is refused, because the syllable check cannot say how many syllables a numeral takes."""
+    words, is refused, because the syllable check cannot say how many syllables a numeral takes. An intro or outro with no
+    lines marks a part that is played, not sung, and is dropped (gpt-oss:20b wrote ``{"label": "intro", "lines": []}``;
+    refusing it told the model the intro needed words, and it wrote some); any other section with no lines is refused,
+    because its words are missing."""
 
+    PLAYED: ClassVar[frozenset[SectionLabel]] = frozenset({SectionLabel.INTRO, SectionLabel.OUTRO})
     EDGE: ClassVar[re.Pattern[str]] = re.compile("^[^\\w']+|[^\\w']+$")
 
     QUOTED: ClassVar[re.Pattern[str]] = re.compile("'(.*?)[^\\w']*'")
@@ -48,11 +53,14 @@ class LyricSheetParser(LyricSheetParserInterface):
         title, sections = data.get("title"), data.get("sections")
         if not isinstance(title, str) or not title.strip():
             raise self._refuse("the sheet has no title")
-        if not isinstance(sections, list) or not sections:
+        read = [self._section(item) for item in sections] if isinstance(sections, list) else []
+        sung = tuple(section for section in read if section is not None)
+        if not sung:
             raise self._refuse("the sheet has no sections")
-        return LyricSheet(title.strip(), tuple(self._section(item) for item in sections))
+        return LyricSheet(title.strip(), sung)
 
-    def _section(self, item: object) -> LyricSection:
+    def _section(self, item: object) -> LyricSection | None:
+        """The section, or None for an intro or outro with no lines."""
         if not isinstance(item, dict) or not isinstance(item.get("label"), str):
             raise self._refuse("each section needs a text label")
         try:
@@ -62,6 +70,8 @@ class LyricSheetParser(LyricSheetParserInterface):
         lines = item.get("lines")
         if isinstance(lines, list):
             lines = [line for line in lines if not (isinstance(line, str) and not line.strip())]
+        if isinstance(lines, list) and not lines and label in self.PLAYED:
+            return None
         if not isinstance(lines, list) or not lines:
             raise self._refuse(f"the {label.value} section has no lines")
         return LyricSection(label, tuple(self._line(line) for line in lines))

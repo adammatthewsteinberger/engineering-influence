@@ -102,3 +102,16 @@ def test_titles_in_other_scripts_and_accents_are_compared_as_written(
     assert any(
         "title" in p for p in check.problems(sheet("День", *FORM_ONE), plan(title="Ночь"), POP)
     )
+
+
+def test_an_intro_or_outro_with_words_is_told_plainly_to_be_left_out(
+    check: AlbumLyricsCheck,
+) -> None:
+    played = sheet("Rain Falls", SectionLabel.INTRO, *FORM_ONE, SectionLabel.OUTRO)
+    found = check.problems(played, plan(), POP)
+    assert found[0] == (
+        "the intro and outro are played, not sung: leave them out, and write only the sections "
+        "verse, chorus, verse, chorus, bridge, chorus, in that order"
+    )
+    intro = check.problems(sheet("Rain Falls", SectionLabel.INTRO, *FORM_ONE), plan(), POP)
+    assert intro[0].startswith("the intro is played, not sung: leave it out, and write only")

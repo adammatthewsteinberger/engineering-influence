@@ -31,7 +31,15 @@ class AlbumLyricsCheck(AlbumLyricsCheckInterface):
             found.append(f"the title is {sheet.title!r} but this song's title is {plan.title!r}")
         sung = tuple(x for x in profile.forms[plan.form] if x not in self.UNSUNG)
         have = tuple(section.label for section in sheet.sections)
-        if have != sung:
+        played = tuple(dict.fromkeys(label for label in have if label in self.UNSUNG))
+        if have != sung and played:
+            # Said plainly, because "the sections run intro, verse, ..." led a model to give the intro words.
+            one = len(played) == 1
+            found.append(
+                f"the {' and '.join(label.value for label in played)} {'is' if one else 'are'} played, not sung: "
+                f"leave {'it' if one else 'them'} out, and write only the sections {self._names(sung)}, in that order"
+            )
+        elif have != sung:
             found.append(
                 f"the sections run {self._names(have)} but this song's form is {self._names(sung)}"
             )
