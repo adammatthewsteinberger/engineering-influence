@@ -1,1 +1,0 @@
-Added the score primitives for the album work kind under `models/music`: pitch, duration, tempo, time signature, key, syllable, note, chord symbol, voice profile, and the voice-part and section enums. They are validated.
