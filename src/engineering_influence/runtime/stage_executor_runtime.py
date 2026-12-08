@@ -561,6 +561,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         )
         document = ModelJson()
         parser = TracklistParser(document)
+        pronunciations = CmuDictPronunciations()
         album = ModelStageExecutor(
             AlbumRecipes(),
             prompts,
@@ -569,7 +570,12 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
             tools,
             grants,
             guidance,
-            AlbumOutputChecks(parser, AlbumConceptCheck(document), TracklistCheck(), self.genres()),
+            AlbumOutputChecks(
+                parser,
+                AlbumConceptCheck(document),
+                TracklistCheck(SyllableStress(pronunciations)),
+                self.genres(),
+            ),
             SpendGuard,
             activator,
             self.genres(),
@@ -577,7 +583,6 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
         cast = CastStageExecutor(
             artifacts, document, parser, self.voice_bank(), VoiceCaster(VoiceEligibility())
         )
-        pronunciations = CmuDictPronunciations()
         reader, labels = JsonObjectReader(), SectionLabelReader()
         sheets = LyricSheetParser(reader, labels)
         harmonies = HarmonyParser(reader, labels)

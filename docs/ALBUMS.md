@@ -84,7 +84,7 @@ count one of its pronunciations has, the smaller on a tie, because a word's syll
 dictionary allows (`fire` whole or `fi-re`) is left as written. A word the dictionary does not know blocks the song,
 because the singer reads each word's sounds from the dictionary and cannot say one it lacks: run 10 got through every
 tune and stopped at the singer on `lowtide`, which the model had written `Low-tide` and the hyphen had joined into one
-word. The redraft is told to put a space between words and keep hyphens for syllables. Three spellings are read from a
+word. The redraft is told to put a space between words and keep hyphens for syllables. A song's title is sung in its chorus, so the tracklist check holds every title word to the same dictionary: run 11 titled a song `Stille Nacht`, and no set of lyrics could both sing the title and pass. Three spellings are read from a
 word the dictionary has, by the rules of English: an accented letter as the plain one (`Tomás`), a word ending in `'s`
 as the word and the sound of its `s` (`Opie's`), and an invisible soft hyphen as nothing. A song's key
 may be written with a sign or a word (`B♭ minor`, `B flat minor`), and a key with no signature of its own (`Db minor`,

@@ -18,8 +18,8 @@ version = 2
 fingerprint = "ded9b586857a89f81ea971fd18ce98771684749d8fbb93c7d7ae7d0ca7d1d1fe"
 
 [album_tracklist]
-version = 2
-fingerprint = "b5c94cd0c07a4149851f0bdf12bea7f186f5e940a67a5d139572fef9589d5d16"
+version = 3
+fingerprint = "cc8930c1fabdf66bf61e696215f98930ce51f5f78fca01e635f0d299b00677bf"
 
 [context_pack]
 version = 3
