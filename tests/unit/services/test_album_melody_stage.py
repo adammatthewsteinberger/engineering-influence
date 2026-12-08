@@ -69,7 +69,7 @@ def words() -> str:
 class Drafter(ModelSongMelodyDrafterInterface):
     """Answers from a script, in order, and records what it was asked."""
 
-    def __init__(self, *answers: str) -> None:
+    def __init__(self, *answers: str | ApplicationError) -> None:
         self.answers = list(answers)
         self.asked: list[tuple[int, int, str]] = []
         self.guards: list[object] = []
@@ -81,7 +81,10 @@ class Drafter(ModelSongMelodyDrafterInterface):
         self.guards.append(guard)
         self.voices.append(voice)
         self.asked.append((plan.number, try_number, findings))
-        return self.answers.pop(0)
+        answer = self.answers.pop(0)
+        if isinstance(answer, ApplicationError):
+            raise answer
+        return answer
 
 
 class Check(AlbumMelodyCheckInterface):
@@ -284,6 +287,33 @@ def test_a_second_failed_draft_is_redone_a_third_time_with_its_own_findings(
     assert [a[:2] for a in drafter.asked] == [(1, 1), (1, 2), (1, 3)]
     assert drafter.asked[2][2] == "second problem"
     assert "score/song_01.json" in store.names("run-1")
+
+
+def test_a_section_the_drafter_gave_up_on_is_redrafted_with_the_song_and_its_reason(
+    real_pronunciations: PronunciationsInterface, make_bank: Callable[..., Voicebank]
+) -> None:
+    gave_up = ApplicationError(
+        code="ALBUM_MELODY_INVALID",
+        message="song 1: the verse (sung section 1): a note is too low",
+        http_status=422,
+    )
+    store, drafter = stocked(1), Drafter(gave_up, tune())
+    go(drafter, store, real_pronunciations, make_bank, run_for(brief(songs=1)))
+    assert [a[:2] for a in drafter.asked] == [(1, 1), (1, 2)]
+    assert drafter.asked[1][2] == "song 1: the verse (sung section 1): a note is too low"
+    assert "score/song_01.json" in store.names("run-1")
+
+
+def test_any_other_error_from_the_drafter_stops_the_stage_at_once(
+    real_pronunciations: PronunciationsInterface, make_bank: Callable[..., Voicebank]
+) -> None:
+    unusable = ApplicationError(
+        code="STAGE_ANSWER_UNUSABLE", message="the answer was cut off", http_status=502
+    )
+    store, drafter = stocked(1), Drafter(unusable, tune())
+    with pytest.raises(ApplicationError) as stopped:
+        go(drafter, store, real_pronunciations, make_bank, run_for(brief(songs=1)))
+    assert stopped.value is unusable and len(drafter.asked) == 1
 
 
 def test_three_failed_drafts_stop_the_stage_and_name_the_song(
