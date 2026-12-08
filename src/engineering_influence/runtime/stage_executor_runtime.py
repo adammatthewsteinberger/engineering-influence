@@ -355,6 +355,7 @@ from engineering_influence.services.speech_normalizer import SpeechNormalizer
 from engineering_influence.services.spend_guard import SpendGuard
 from engineering_influence.services.stage_executor_router import StageExecutorRouter
 from engineering_influence.services.story_bible_parser import StoryBibleParser
+from engineering_influence.services.syllable_rhythm import SyllableRhythm
 from engineering_influence.services.syllable_stress import SyllableStress
 from engineering_influence.services.tool_lock_verifier import ToolLockVerifier
 from engineering_influence.services.tool_registry import ToolRegistry
@@ -628,6 +629,7 @@ class StageExecutorRuntime(StageExecutorRuntimeInterface):
                 melodies,
                 assembler,
                 songs,
+                SyllableRhythm(metric),
             ),
             sheets,
             harmonies,

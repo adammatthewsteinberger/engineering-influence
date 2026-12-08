@@ -35,6 +35,25 @@ class MelodyParser(MelodyParserInterface):
             raise self._refuse("the melody has no notes")
         return tuple(self._note(number, item) for number, item in enumerate(items, 1))
 
+    def pitches(self, text: str) -> tuple[Pitch, ...]:
+        """The pitches of ``{"pitches": [..]}`` in order, one for each syllable of a section whose rhythm is set."""
+        try:
+            data = self._reader.read(text)
+        except ValueError as error:
+            raise self._refuse(str(error)) from error
+        items = data.get("pitches")
+        if not isinstance(items, list) or not items:
+            raise self._refuse("the melody has no pitches")
+        return tuple(self._pitch(number, item) for number, item in enumerate(items, 1))
+
+    def _pitch(self, number: int, item: object) -> Pitch:
+        if not isinstance(item, str):
+            raise self._refuse(f"pitch {number} is not a pitch name")
+        try:
+            return Pitch.parse(str(self._spelled(item)))
+        except ValueError as error:
+            raise self._refuse(f"pitch {number}: {error}") from error
+
     def _note(self, number: int, item: object) -> Note:
         if not isinstance(item, dict):
             raise self._refuse(f"note {number} is not an object")

@@ -16,6 +16,7 @@ from engineering_influence.models.music.pitch import Pitch
 from engineering_influence.models.music.section_label import SectionLabel
 from engineering_influence.models.music.song_plan import SongPlan
 from engineering_influence.models.music.sung_section import SungSection
+from engineering_influence.models.music.syllable import Syllable
 from engineering_influence.models.music.voice_profile import VoiceProfile
 from engineering_influence.services.interfaces.album_melody_check_interface import (
     AlbumMelodyCheckInterface,
@@ -38,13 +39,18 @@ from engineering_influence.services.interfaces.song_sections_interface import (
     SongSectionsInterface,
 )
 from engineering_influence.services.interfaces.spend_guard_interface import SpendGuardInterface
+from engineering_influence.services.interfaces.syllable_rhythm_interface import (
+    SyllableRhythmInterface,
+)
 
 
 class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
     """A whole song's tune is hundreds of notes, more than a small model will write in one answer (gpt-oss:20b judged
     263 of them "not feasible" and answered with none), so each sung section is asked for on its own, counted from its
-    own beat 0 and syllable 0. An answer for a section that cannot be read, does not sing its syllables once in order,
-    runs past its bars or overlaps is asked for again with the reason, up to ``SECTION_ATTEMPTS`` times; so is one the
+    own beat 0 and syllable 0. The section's rhythm is set by code from the stress of its syllables (a small model put
+    stressed syllables on weak beats inside words more often than the prosody check allows), shown to the model one
+    row a syllable, and the model answers with one pitch for each. An answer that cannot be read or gives the wrong
+    number of pitches is asked for again with the reason, up to ``SECTION_ATTEMPTS`` times; so is one the
     stage's own prosody, range or harmony check would block, judged on a score of the section alone, so the reason
     counts bars from the section's start as its prompt does (a small model cannot be trusted to keep inside a range it
     was given: gpt-oss:20b called G4 "within range" for a voice that stops at E4). Before that, a section written in
@@ -68,10 +74,12 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
         melodies: MelodyParserInterface,
         assembler: ScoreAssemblerInterface,
         check: AlbumMelodyCheckInterface,
+        rhythm: SyllableRhythmInterface,
     ) -> None:
         """Ask through `call`, lay out a section's words and chords with `chart`, name the strong beats with `metric`,
-        cut the song with `sections`, read each answer with `melodies`, and judge it with `check` on a score that
-        `assembler` makes of the section."""
+        cut the song with `sections`, set each section's rhythm with `rhythm` from the syllables `assembler` finds,
+        read each answer with `melodies`, and judge it with `check` on a score that `assembler` makes of the
+        section."""
         self._call = call
         self._chart = chart
         self._metric = metric
@@ -79,6 +87,7 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
         self._melodies = melodies
         self._assembler = assembler
         self._check = check
+        self._rhythm = rhythm
 
     def draft(
         self,
@@ -120,10 +129,17 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
         for section in sections:
             key = (section.lyrics, section.harmony)
             if key not in sung:
-                values = {**common, **self._section(plan, section, song, verses, voice)}
+                syllables = self._assembler.syllables(section.lyrics)
+                slots = self._rhythm.set(syllables, plan.time, section.ticks)
+                values = {
+                    **common,
+                    **self._section(plan, section, song, verses, voice),
+                    "count": str(len(slots)),
+                    "rhythm": self._table(plan, section, syllables, slots),
+                }
                 previous = song[-1].pitch if song else None
                 sung[key] = self._drafted(
-                    run, guard, plan, section, voice, previous, values, try_number, findings
+                    run, guard, plan, section, slots, voice, previous, values, try_number, findings
                 )
             notes = sung[key]
             song.extend(self._sections.placed(notes, section))
@@ -138,14 +154,15 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
         guard: SpendGuardInterface,
         plan: SongPlan,
         section: SungSection,
+        slots: tuple[tuple[int, int], ...],
         voice: VoiceProfile,
         previous: Pitch | None,
         values: dict[str, str],
         try_number: int,
         findings: str,
     ) -> tuple[Note, ...]:
-        """The section's notes, moved to the octave that fits the voice, asked for until they can stand for it or the
-        tries run out."""
+        """The section's notes, a pitch on each slot of its rhythm, moved to the octave that fits the voice, asked for
+        until they can stand for it or the tries run out."""
         reasons = ""
         for attempt in range(1, self.SECTION_ATTEMPTS + 1):
             told = "; ".join(part for part in (findings, reasons) if part)
@@ -159,10 +176,26 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
                 f"section{section.number}.{attempt}",
             )
             try:
-                notes = self._sections.voiced(self._melodies.parse(answer), voice, previous)
+                pitches = self._melodies.pitches(answer)
             except ApplicationError as error:
                 reasons = error.message
                 continue
+            if len(pitches) != len(slots):
+                reasons = (
+                    f"it gives {len(pitches)} pitch(es) and the section has {len(slots)} syllables; give exactly "
+                    f"{len(slots)}, one for each numbered syllable, in order"
+                )
+                continue
+            notes = self._sections.voiced(
+                tuple(
+                    Note(pitch, start, Duration(length), index)
+                    for index, (pitch, (start, length)) in enumerate(
+                        zip(pitches, slots, strict=True)
+                    )
+                ),
+                voice,
+                previous,
+            )
             problems = self._sections.problems(notes, section) or self._blocked(
                 plan, section, notes, voice
             )
@@ -201,7 +234,6 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
             "harmony": self._chart.harmony(section.harmony, plan.time),
             "bars": str(section.harmony.form[0].bars),
             "section_beats": self._beats(section.ticks),
-            "last": str(section.syllables - 1),
             "song_beat": self._beats(section.start_tick),
             "song_syllable": str(section.first_syllable),
             "context": self._context(section, song, verses, voice),
@@ -225,6 +257,34 @@ class ModelSongMelodyDrafter(ModelSongMelodyDrafterInterface):
                 f"{voice.hard_high.name}."
             )
         return f"{text} End this chorus on the home note."
+
+    def _table(
+        self,
+        plan: SongPlan,
+        section: SungSection,
+        syllables: tuple[Syllable, ...],
+        slots: tuple[tuple[int, int], ...],
+    ) -> str:
+        """One row a syllable: its number, the syllable (capitals where it is stressed), where it starts and how long it
+        lasts in beats from the section's start, whether that is a strong beat, and the chord sounding there."""
+        rows = []
+        for index, (syllable, (start, length)) in enumerate(zip(syllables, slots, strict=True)):
+            text = syllable.text.upper() if syllable.stress else syllable.text
+            beats = self._beats(length)
+            strong = ", a strong beat" if self._metric.weight(plan.time, start) == 2 else ""
+            chord = next(
+                (
+                    span.chord.text
+                    for span in section.harmony.chords
+                    if span.start_tick <= start < span.start_tick + span.duration.ticks
+                ),
+                "no chord",
+            )
+            rows.append(
+                f"{index} {text}: beat {self._beats(start)}, {beats} beat{'' if beats == '1' else 's'}{strong}, "
+                f"over {chord}"
+            )
+        return "\n".join(rows)
 
     @staticmethod
     def _name(section: SungSection) -> str:
