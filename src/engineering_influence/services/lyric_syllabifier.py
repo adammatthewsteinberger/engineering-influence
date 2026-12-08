@@ -2,6 +2,7 @@
 """Splits the words a lyricist left whole, or split wrongly, into the syllables the dictionary gives them."""
 
 from dataclasses import replace
+from itertools import pairwise
 from typing import ClassVar
 
 from engineering_influence.models.music.lyric_line import LyricLine
@@ -32,6 +33,25 @@ class LyricSyllabifier(LyricSyllabifierInterface):
     VOWELS: ClassVar[frozenset[str]] = frozenset("aeiou")
     KEPT_LEFT: ClassVar[frozenset[str]] = frozenset({"ck", "ng"})
     KEPT_RIGHT: ClassVar[frozenset[str]] = frozenset({"th", "sh", "ch", "ph", "wh", "qu"})
+    SHORTEST_PART: ClassVar[int] = 3
+    ENDINGS: ClassVar[frozenset[str]] = frozenset(
+        {
+            "ing",
+            "ings",
+            "ed",
+            "er",
+            "ers",
+            "est",
+            "ness",
+            "less",
+            "ful",
+            "ment",
+            "ments",
+            "ly",
+            "ous",
+            "ish",
+        }
+    )
 
     def __init__(self, stress: SyllableStressInterface) -> None:
         """Count syllables with `stress`."""
@@ -61,7 +81,32 @@ class LyricSyllabifier(LyricSyllabifierInterface):
         return tuple(word[edges[i] : edges[i + 1]] for i in range(count))
 
     def _line(self, line: LyricLine) -> LyricLine:
-        return replace(line, words=tuple(self._word(word) for word in line.words))
+        return replace(line, words=tuple(w for word in line.words for w in self._words(word)))
+
+    def _words(self, word: LyricWord) -> tuple[LyricWord, ...]:
+        if self._joined(word):
+            return tuple(self._word(LyricWord((part,))) for part in word.parts)
+        return (self._word(word),)
+
+    def _joined(self, word: LyricWord) -> bool:
+        """Whether the word is several words a hyphen joined, by the rules in the class docstring."""
+        if word.syllable_count < 2 or self._known(word.text):
+            return False
+        text = word.text.lower()
+        if any(
+            a == b and self._known(text[:i] + text[i + 1 :])
+            for i, (a, b) in enumerate(pairwise(text))
+        ):
+            return False
+        return all(
+            len(part) >= self.SHORTEST_PART
+            and part.lower() not in self.ENDINGS
+            and self._known(part)
+            for part in word.parts
+        )
+
+    def _known(self, text: str) -> bool:
+        return not self._stress.of(text).estimated
 
     def _word(self, word: LyricWord) -> LyricWord:
         stress = self._stress.of(word.text)

@@ -84,7 +84,11 @@ count one of its pronunciations has, the smaller on a tie, because a word's syll
 dictionary allows (`fire` whole or `fi-re`) is left as written. A word the dictionary does not know blocks the song,
 because the singer reads each word's sounds from the dictionary and cannot say one it lacks: run 10 got through every
 tune and stopped at the singer on `lowtide`, which the model had written `Low-tide` and the hyphen had joined into one
-word. The redraft is told to put a space between words and keep hyphens for syllables. A song's title is sung in its chorus, so the tracklist check holds every title word to the same dictionary: run 11 titled a song `Stille Nacht`, and no set of lyrics could both sing the title and pass. Three spellings are read from a
+word. A word the dictionary lacks whose hyphens part it into plain words (`Low-tide`, `Sky-turns-brown`) is sung as those
+words: every part must be three letters or more, in the dictionary, and not only an ending (`ing`, `ness`), and the
+whole must not be one doubled letter away from a word the dictionary has (`com-ming`), because the dictionary also
+holds syllables and names (`ning` in a misspelled `O-pen-ning`). Anything else is left for the check, and the redraft
+is told to put a space between words and keep hyphens for syllables. A song's title is sung in its chorus, so the tracklist check holds every title word to the same dictionary: run 11 titled a song `Stille Nacht`, and no set of lyrics could both sing the title and pass. Three spellings are read from a
 word the dictionary has, by the rules of English: an accented letter as the plain one (`Tomás`), a word ending in `'s`
 as the word and the sound of its `s` (`Opie's`), and an invisible soft hyphen as nothing. A song's key
 may be written with a sign or a word (`B♭ minor`, `B flat minor`), and a key with no signature of its own (`Db minor`,
@@ -95,8 +99,8 @@ its own item in a bar (`["Bb", "m"]`) joins the chord before it. When a model wr
 its keys repeated (`[{"label": "verse", "lines": [..], "label": "chorus", "lines": [..]}]`), which JSON would read as only
 the last section, the object is split into the sections it runs together, in order. A typographic hyphen (`‐`, `‑`) marks
 a syllable break as `-` does. Only the count comes from the dictionary;
-where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted again with the problems quoted, up to three drafts, each told why the one before it
-failed; if the third fails too the run stops and names the song. A song's tune is written a sung section at a time,
+where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted again with its previous words and their problems quoted, up to three drafts, so a
+redraft can keep what passed and change only what failed; if the third fails too the run stops and names the song. A song's tune is written a sung section at a time,
 each counted from its own first beat and syllable and then moved into place, because a whole song is hundreds of notes
 and a small local model (gpt-oss:20b) judged that too many to write and answered with none. A section repeated with
 the same words over the same chords is sung the same and not written again, each section is told how the one before

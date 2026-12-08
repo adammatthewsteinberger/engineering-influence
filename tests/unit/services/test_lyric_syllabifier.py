@@ -116,3 +116,38 @@ def test_a_word_split_into_a_count_the_dictionary_does_not_give_is_split_again(
 def test_a_sheet_with_nothing_to_split_comes_back_unchanged(splitter: LyricSyllabifier) -> None:
     original = sheet("rain falls on me", "wa-ter in the dark")
     assert splitter.split(original) == original
+
+
+def counted(result: LyricSheet) -> list[list[tuple[str, int]]]:
+    return [
+        [(w.text, w.syllable_count) for w in line.words]
+        for section in result.sections
+        for line in section.lines
+    ]
+
+
+def test_words_a_hyphen_joins_are_sung_as_the_words_they_are(splitter: LyricSyllabifier) -> None:
+    result = splitter.split(sheet("Low-tide on Wheat-roots", "Dust-laced Sky-turns-brown"))
+    assert counted(result) == [
+        [("Low", 1), ("tide", 1), ("on", 1), ("Wheat", 1), ("roots", 1)],
+        [("Dust", 1), ("laced", 1), ("Sky", 1), ("turns", 1), ("brown", 1)],
+    ]
+
+
+@pytest.mark.parametrize(
+    "word",
+    [
+        "O-pen-ning",  # openning is opening with a letter doubled, so it is a misspelling
+        "com-ming",
+        "sun-is-gone",  # a two-letter part may be a syllable as well as a word
+        "Tide-turn-ing",  # ing is only an ending
+        "fir-ness",
+        "Sky-ness",
+        "A-minor",
+        "be-low",  # a word the dictionary knows is not touched
+    ],
+)
+def test_a_word_is_left_whole_unless_every_part_is_clearly_a_word(
+    splitter: LyricSyllabifier, word: str
+) -> None:
+    assert written(splitter.split(sheet(f"the {word} falls"))) == [f"the {word} falls"]

@@ -159,6 +159,19 @@ def test_a_draft_that_fails_a_check_is_redone_once_with_the_findings(
     assert json.loads(store.get("run-1", "lyrics/song_01.json"))["title"] == "Rain Falls"  # type: ignore[arg-type]
 
 
+def test_a_redraft_is_shown_the_words_it_is_fixing_but_the_stop_message_is_not(
+    real_pronunciations: PronunciationsInterface,
+) -> None:
+    first = words("Wrong Title")
+    store, drafter = stocked(1), Drafter(first, "no json", "still none")
+    with pytest.raises(ApplicationError) as stopped:
+        go(drafter, store, real_pronunciations, run_for(brief(songs=1)))
+    shown = drafter.asked[1][2]
+    assert first in shown and shown.index(first) < shown.index("Wrong Title' but")
+    assert "no json" in drafter.asked[2][2] and first not in drafter.asked[2][2]
+    assert "still none" not in stopped.value.message and "cannot be read" in stopped.value.message
+
+
 def test_words_that_cannot_be_read_are_redone_too(
     real_pronunciations: PronunciationsInterface,
 ) -> None:

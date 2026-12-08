@@ -42,12 +42,13 @@ from engineering_influence.services.interfaces.tracklist_parser_interface import
 class AlbumLyricsStageExecutor(StageExecutorInterface):
     """Each song is drafted from the concept, the tracklist and the genre profile, read into a lyric sheet, has the words
     the lyricist left whole split into the syllables the dictionary gives them, and is checked.
-    A song that fails is drafted again with the problems quoted, up to three drafts; if the third fails too the stage
+    A song that fails is drafted again with its previous words and their problems quoted, up to three drafts; if the third fails too the stage
     stops and names the song. A song is stored as soon as it passes, so a stage that stops at song 7 keeps songs 1 to 6."""
 
     STAGE: ClassVar[str] = "lyrics"
     DRAFT_ATTEMPTS: ClassVar[int] = 3
     MAX_PROBLEMS_SHOWN: ClassVar[int] = 5
+    MAX_ANSWER_SHOWN: ClassVar[int] = 8_000
 
     def __init__(
         self,
@@ -108,8 +109,8 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
         tracklist: str,
         profile: GenreProfile,
     ) -> str:
-        findings = ""
-        problems: tuple[str, ...] = ()
+        findings = shown = ""
+        problems: tuple[str, ...]
         for number in range(1, self.DRAFT_ATTEMPTS + 1):
             answer = await asyncio.to_thread(
                 self._drafter.draft,
@@ -131,11 +132,14 @@ class AlbumLyricsStageExecutor(StageExecutorInterface):
                 problems = self._check.problems(sheet, plan, profile)
                 if not problems:
                     return self._writer.dumps(replace(sheet, title=plan.title))
-            # Each redraft is told why the draft before it failed, so it corrects those problems rather than guessing.
-            findings = "; ".join(problems[: self.MAX_PROBLEMS_SHOWN])
+            # Each redraft is shown the words it is fixing and why they failed. Told only the problems, a model
+            # writes the song anew and breaks what had passed: run 12's third draft of song 3 fixed its title and
+            # dropped a chorus the second draft had right.
+            shown = "; ".join(problems[: self.MAX_PROBLEMS_SHOWN])
+            findings = f"The previous words:\n{answer[: self.MAX_ANSWER_SHOWN]}\n\nWhy they failed: {shown}"
         raise ApplicationError(
             code="ALBUM_LYRICS_INVALID",
-            message=f"song {plan.number}: {findings}",
+            message=f"song {plan.number}: {shown}",
             http_status=422,
         )
 
