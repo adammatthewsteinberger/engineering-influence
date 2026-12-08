@@ -390,3 +390,103 @@ def test_the_two_packages_never_take_each_others_files() -> None:
 
     assert len(core) == len(sdk) == 2
     assert not core & sdk
+
+
+# -------------------------------------------------------- the release pull request's check in ci.yml
+# The release-ready job in ci.yml runs the guard's checks on the code and the changelog before a release pull request
+# merges, so a missing section stops the pull request instead of the release run (1.0.3 reached main without one).
+def ready_script() -> str:
+    loaded = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    job = loaded["jobs"]["release-ready"]
+    return str(next(s for s in job["steps"] if s.get("id") == "ready")["run"])
+
+
+def run_ready(repo: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["sh", "-e", "-c", ready_script()],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        env={"PATH": "/usr/bin:/bin:/usr/local/bin"},
+        check=False,
+    )
+
+
+def test_the_release_check_runs_only_on_a_pull_request_into_main() -> None:
+    loaded = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+
+    assert " ".join(str(loaded["jobs"]["release-ready"]["if"]).split()) == (
+        "github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'"
+    )
+
+
+def test_a_release_pull_request_with_a_changelog_section_is_ready(repo: Path) -> None:
+    result = run_ready(repo)
+
+    assert result.returncode == 0, result.stderr
+    assert f"{VERSION} is ready to release" in result.stdout
+
+
+def test_a_release_pull_request_without_a_changelog_section_names_the_fold(repo: Path) -> None:
+    write(repo, "CHANGELOG.md", "# Changelog\n\n## Unreleased\n\n- not cut yet\n")
+
+    result = run_ready(repo)
+
+    assert result.returncode == 1
+    assert (
+        f"has no '## {VERSION}' section; run scripts/fold_changelog.py {VERSION}" in result.stderr
+    )
+
+
+def test_a_release_pull_request_with_an_unfolded_fragment_is_not_ready(repo: Path) -> None:
+    write(repo, "changelog.d/README.md", "how to\n")
+    write(repo, "changelog.d/a-change.md", "A change.\n")
+
+    result = run_ready(repo)
+
+    assert result.returncode == 1
+    assert "changelog.d/a-change.md is an unfolded changelog fragment" in result.stderr
+
+
+def write_fragment(repo: Path) -> None:
+    write(repo, "changelog.d/a-change.md", "A change.\n")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda repo: None,
+        lambda repo: write(repo, "CHANGELOG.md", "# Changelog\n\n## Unreleased\n"),
+        lambda repo: write(repo, "CHANGELOG.md", f"# Changelog\n\n## [{VERSION}] - 2026-11-04\n"),
+        lambda repo: write(repo, "CHANGELOG.md", f"# Changelog\n\n## {VERSION} (2026-11-04)\n"),
+        lambda repo: write(repo, "CHANGELOG.md", "# Changelog\n\n## 0.1.0a10\n"),
+        lambda repo: write(repo, "CHANGELOG.md", "# Changelog\n\n## 0x1x0a1\n"),
+        write_fragment,
+        lambda repo: write(repo, "changelog.d/README.md", "how to\n"),
+        lambda repo: set_version(repo, "0.1.0a1.dev3"),
+        lambda repo: write(
+            repo,
+            "packages/engineering-influence-sdk/src/engineering_influence_sdk/__init__.py",
+            '__version__ = "9.9.9"\n',
+        ),
+        lambda repo: write(repo, "src/engineering_influence/__init__.py", "nothing here\n"),
+    ],
+    ids=[
+        "ready",
+        "no-section",
+        "bracketed-heading",
+        "dated-heading",
+        "longer-version",
+        "dots-as-wildcards",
+        "fragment",
+        "readme-only",
+        "dev-version",
+        "versions-differ",
+        "no-version",
+    ],
+)
+def test_the_release_check_agrees_with_the_guard_on_main(repo: Path, change: object) -> None:
+    """The pull request is judged on the merge, the release on the same commit once it is on main."""
+    change(repo)  # type: ignore[operator]
+
+    assert (run_ready(repo).returncode == 0) == (run_guard(repo, MAIN).returncode == 0)
