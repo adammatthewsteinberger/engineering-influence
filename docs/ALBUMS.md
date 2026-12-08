@@ -95,14 +95,23 @@ failed; if the third fails too the run stops and names the song. A song's tune i
 each counted from its own first beat and syllable and then moved into place, because a whole song is hundreds of notes
 and a small local model (gpt-oss:20b) judged that too many to write and answered with none. A section repeated with
 the same words over the same chords is sung the same and not written again, each section is told how the one before
-it ended, and a chorus how high the verses went and that it must stay inside the voice. A section's tune that
-cannot be read, sings its syllables out of order or runs past its bars is asked for again with the reason, up to three
-times; so is one that the stage's own checks would block (a note the voice cannot reach, too many words stressed on
-the wrong syllable), judged on that section alone, so the reason counts bars from the section's start, as its prompt
+it ended, and a chorus how high the verses went and that it must stay inside the voice.
+
+The rhythm is set by code, not by the model: each line of words gets an even share of the section's bars, and its
+syllables are placed on a grid of eighths (sixteenths when a line is crowded) so that stressed syllables fall on the
+strongest beats and no word is heard with its stress on a weaker beat than its unstressed part. A syllable lasts until
+the next starts, so no rest falls inside a line, and a line ends on a long note and a breath. The model is shown that
+rhythm one syllable a row, with the chord under it, and answers with one pitch for each. This keeps stress right by
+construction: a small model asked for the rhythm as well put stressed syllables on weak beats inside words far more
+often than the prosody check allows. A section's answer that cannot be read or gives the wrong number of pitches is
+asked for again with the reason, up to three times; so is one that the stage's own checks would block (a note the
+voice cannot reach), judged on that section alone, so the reason counts bars from the section's start, as its prompt
 does. A small model does not keep reliably inside a range it is given, so the range is checked, not trusted. It
 also tends to write a man's tune where it would be notated, an octave above where it sounds, so a section that only
 fits the voice an octave away is moved there (the tune, rhythm and syllables stay as written); when two octaves fit,
-the one nearest where the section before ended is taken. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
+the one nearest where the section before ended is taken.
+
+A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 
 ## Skills
 

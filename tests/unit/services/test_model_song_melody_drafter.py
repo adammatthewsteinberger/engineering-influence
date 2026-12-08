@@ -41,6 +41,9 @@ from engineering_influence.services.interfaces.score_assembler_interface import 
     ScoreAssemblerInterface,
 )
 from engineering_influence.services.interfaces.song_chart_interface import SongChartInterface
+from engineering_influence.services.interfaces.syllable_rhythm_interface import (
+    SyllableRhythmInterface,
+)
 from engineering_influence.services.json_object_reader import JsonObjectReader
 from engineering_influence.services.melody_parser import MelodyParser
 from engineering_influence.services.metric_grid import MetricGrid
@@ -83,14 +86,12 @@ def harmony(last_chorus: str = "F") -> Harmony:
     )
 
 
-def notes(*rows: tuple[str, float, float, int | None]) -> str:
-    return json.dumps(
-        {"notes": [{"pitch": p, "start": s, "beats": b, "syllable": n} for p, s, b, n in rows]}
-    )
+def pitches(*names: str) -> str:
+    return json.dumps({"pitches": list(names)})
 
 
-VERSE_TUNE = notes(("E4", 0, 1, 0), ("F4", 1, 1, 1), ("G4", 2, 2, 2))
-CHORUS_TUNE = notes(("A4", 0, 2, 0), ("G4", 2, 1, 1), ("G4", 3, 1, None))
+VERSE_TUNE = pitches("E4", "F4", "G4")
+CHORUS_TUNE = pitches("A4", "G4")
 
 
 class Call(ModelSongCallInterface):
@@ -137,10 +138,26 @@ class Assembler(ScoreAssemblerInterface):
         self.made.append((lyrics, harmony, notes, key, time, tempo))
         return f"score {len(self.made)}"  # type: ignore[return-value]
 
-    def syllables(
-        self, lyrics: LyricSheet
-    ) -> tuple[Syllable, ...]:  # pragma: no cover - not used here
-        return ()
+    def syllables(self, lyrics: LyricSheet) -> tuple[Syllable, ...]:
+        """Each word's first part stressed, the rest not."""
+        return tuple(
+            Syllable(part, 1 if index == 0 else 0, starts_word=index == 0)
+            for section in lyrics.sections
+            for line in section.lines
+            for word in line.words
+            for index, part in enumerate(word.parts)
+        )
+
+
+class Rhythm(SyllableRhythmInterface):
+    """Puts syllable i at beat i, one beat long, and records what it was asked to set."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[tuple[Syllable, ...], object, int]] = []
+
+    def set(self, syllables, time, ticks) -> tuple[tuple[int, int], ...]:  # type: ignore[no-untyped-def]
+        self.asked.append((syllables, time, ticks))
+        return tuple((index * 480, 480) for index in range(len(syllables)))
 
 
 class Check(AlbumMelodyCheckInterface):
@@ -158,7 +175,12 @@ class Check(AlbumMelodyCheckInterface):
         return self.found.pop(0) if self.found else ()
 
 
-def drafter(call: Call, assembler: Assembler | None = None, check: Check | None = None):  # type: ignore[no-untyped-def]
+def drafter(  # type: ignore[no-untyped-def]
+    call: Call,
+    assembler: Assembler | None = None,
+    check: Check | None = None,
+    rhythm: Rhythm | None = None,
+):
     return ModelSongMelodyDrafter(
         call,
         Chart(),
@@ -167,6 +189,7 @@ def drafter(call: Call, assembler: Assembler | None = None, check: Check | None 
         MelodyParser(JsonObjectReader()),
         assembler or Assembler(),
         check or Check(),
+        rhythm or Rhythm(),
     )
 
 
@@ -181,13 +204,14 @@ def draft(
     findings: str = "",
     assembler: Assembler | None = None,
     check: Check | None = None,
+    rhythm: Rhythm | None = None,
     **changes: object,
 ) -> str:
     album = AlbumSpec("pop", songs=3)
     brief = BookBrief(BookKind.ALBUM, "a long drive", CAP, album=album)
     book = BookRun("run-1", brief, AlbumRecipes().plan(), Budget(cap=CAP), stage="melody")
     profile = replace(POP, **changes) if changes else POP
-    return drafter(call, assembler, check).draft(
+    return drafter(call, assembler, check, rhythm).draft(
         book, GUARD, album, song(), SHEET, tune or harmony(), TENOR, profile, try_number, findings
     )  # type: ignore[arg-type]
 
@@ -210,7 +234,7 @@ def test_each_sung_section_is_asked_for_on_its_own_with_its_chart_and_the_figure
     assert call.asked[0]["findings"] == "the chorus is too low"
     assert (first["section"], first["position"], first["sections"]) == ("verse", "1", "3")
     assert first["lyrics"] == "LYRICS verse" and first["harmony"] == "HARMONY verse 1 4/4"
-    assert (first["bars"], first["section_beats"], first["last"]) == ("1", "4", "2")
+    assert (first["bars"], first["section_beats"], first["count"]) == ("1", "4", "3")
     assert (first["song_beat"], first["song_syllable"]) == ("4", "0")
     assert (first["voice_part"], first["safe_low"], first["safe_high"]) == ("tenor", "E3", "A4")
     assert (first["hard_low"], first["hard_high"]) == ("C3", "C5")
@@ -221,11 +245,11 @@ def test_each_sung_section_is_asked_for_on_its_own_with_its_chart_and_the_figure
     )
     second = values(call, 1)
     assert call.asked[1]["part"] == "section2.1" and second["section"] == "chorus"
-    assert (second["position"], second["song_beat"], second["song_syllable"], second["last"]) == (
+    assert (second["position"], second["song_beat"], second["song_syllable"], second["count"]) == (
         "2",
         "8",
         "3",
-        "1",
+        "2",
     )
 
 
@@ -234,13 +258,11 @@ def test_the_sections_are_joined_into_one_song_counted_from_its_start() -> None:
     assert [(n["pitch"], n["start"], n["beats"], n["syllable"]) for n in song_notes] == [
         ("E4", 4, 1, 0),
         ("F4", 5, 1, 1),
-        ("G4", 6, 2, 2),
-        ("A4", 8, 2, 3),
-        ("G4", 10, 1, 4),
-        ("G4", 11, 1, None),
-        ("A4", 12, 2, 5),
-        ("G4", 14, 1, 6),
-        ("G4", 15, 1, None),
+        ("G4", 6, 1, 2),
+        ("A4", 8, 1, 3),
+        ("G4", 9, 1, 4),
+        ("A4", 12, 1, 5),
+        ("G4", 13, 1, 6),
     ]
 
 
@@ -296,14 +318,14 @@ def test_a_section_answer_that_cannot_be_read_is_asked_for_again_with_the_reason
     assert retry.startswith("the song is too short; ") and "cannot be read" in retry
 
 
-def test_a_section_answer_that_sings_the_wrong_syllables_is_asked_for_again_with_the_reason() -> (
+def test_a_section_answer_with_the_wrong_number_of_pitches_is_asked_for_again_with_the_reason() -> (
     None
 ):
-    call = Call(notes(("E4", 0, 1, 0)), VERSE_TUNE, CHORUS_TUNE)
+    call = Call(pitches("E4"), VERSE_TUNE, CHORUS_TUNE)
     draft(call)
     assert call.asked[1]["findings"] == (
-        "it sings 1 syllables and the section has 3; number them 0 to 2, each on one note, in order, "
-        "starting on the first note"
+        "it gives 1 pitch(es) and the section has 3 syllables; give exactly 3, one for each numbered syllable, "
+        "in order"
     )
 
 
@@ -357,7 +379,7 @@ def test_the_melody_profile_says_how_the_genre_moves_and_whether_a_crowd_sings()
 
 
 def test_a_compound_meter_names_its_own_strong_beat() -> None:
-    call = Call(notes(("A4", 0, 1, 0), ("G4", 1, 2, 1)))
+    call = Call(pitches("A4", "G4"))
     album = AlbumSpec("pop", songs=3)
     brief = BookBrief(BookKind.ALBUM, "a long drive", CAP, album=album)
     book = BookRun("run-1", brief, AlbumRecipes().plan(), Budget(cap=CAP), stage="melody")
@@ -416,7 +438,42 @@ def test_a_section_the_stage_checks_block_every_time_stops_the_song_with_the_pro
 
 def test_a_section_written_an_octave_above_the_voice_is_sung_where_the_voice_is() -> None:
     assembler = Assembler()
-    high = notes(("E5", 0, 1, 0), ("F5", 1, 1, 1), ("G5", 2, 2, 2))
+    high = pitches("E5", "F5", "G5")
     song_notes = json.loads(draft(Call(high, CHORUS_TUNE), assembler=assembler))["notes"]
     assert [n["pitch"] for n in song_notes][:3] == ["E4", "F4", "G4"]
     assert [n.pitch.name for n in assembler.made[0][2]] == ["E4", "F4", "G4"]  # type: ignore[attr-defined]
+
+
+def test_the_rhythm_is_set_from_the_sections_syllables_and_shown_to_the_model_one_row_a_syllable() -> (
+    None
+):
+    call, rhythm = Call(VERSE_TUNE, CHORUS_TUNE), Rhythm()
+    draft(call, rhythm=rhythm)
+    syllables, time, ticks = rhythm.asked[0]
+    assert [(s.text, s.stress) for s in syllables] == [("wa", 1), ("ter", 0), ("runs", 1)]
+    assert (time, ticks) == (song().time, BAR)
+    assert values(call, 0)["rhythm"] == (
+        "0 WA: beat 0, 1 beat, a strong beat, over Am\n"
+        "1 ter: beat 1, 1 beat, over Am\n"
+        "2 RUNS: beat 2, 1 beat, a strong beat, over Am"
+    )
+
+
+def test_a_syllable_held_longer_or_sung_where_no_chord_sounds_says_so() -> None:
+    call = Call(CHORUS_TUNE)
+    album = AlbumSpec("pop", songs=3)
+    brief = BookBrief(BookKind.ALBUM, "a long drive", CAP, album=album)
+    book = BookRun("run-1", brief, AlbumRecipes().plan(), Budget(cap=CAP), stage="melody")
+    gap = Harmony(
+        (FormSection(SectionLabel.CHORUS, 1),),
+        (ChordSpan(ChordSymbol.parse("F"), 0, Duration(480)),),
+    )
+
+    class Long(Rhythm):
+        def set(self, syllables, time, ticks) -> tuple[tuple[int, int], ...]:  # type: ignore[no-untyped-def]
+            return ((0, 480), (480, 1440))
+
+    drafter(call, rhythm=Long()).draft(
+        book, GUARD, album, song(), LyricSheet("Rain Falls", (CHORUS,)), gap, TENOR, POP, 1
+    )  # type: ignore[arg-type]
+    assert values(call, 0)["rhythm"].splitlines()[1] == "1 FALLS: beat 1, 3 beats, over no chord"

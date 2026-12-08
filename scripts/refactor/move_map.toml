@@ -16743,6 +16743,30 @@ interface_style = "self"
 decision = "curated"
 
 [[class]]
+old = "engineering_influence.services.syllable_rhythm"
+name = "SyllableRhythm"
+new = "engineering_influence.services.syllable_rhythm"
+new_name = "SyllableRhythm"
+layer = "services"
+kind = "plain"
+interface = "SyllableRhythmInterface"
+interface_module = "engineering_influence.services.interfaces.syllable_rhythm_interface"
+interface_style = "abc"
+decision = "curated"
+
+[[class]]
+old = "engineering_influence.services.interfaces.syllable_rhythm_interface"
+name = "SyllableRhythmInterface"
+new = "engineering_influence.services.interfaces.syllable_rhythm_interface"
+new_name = "SyllableRhythmInterface"
+layer = "services"
+kind = "interface"
+interface = ""
+interface_module = ""
+interface_style = "self"
+decision = "curated"
+
+[[class]]
 old = "engineering_influence.services.harmony_json"
 name = "HarmonyJson"
 new = "engineering_influence.services.harmony_json"

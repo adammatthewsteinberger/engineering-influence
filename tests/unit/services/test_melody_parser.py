@@ -93,3 +93,26 @@ def test_pitches_may_use_flat_and_sharp_signs() -> None:
         )
     )
     assert [n.pitch.midi for n in notes] == [58, 66]
+
+
+def test_a_list_of_pitches_is_read_in_order() -> None:
+    read = MelodyParser(JsonObjectReader()).pitches('{"pitches": ["C3", "E♭3", "F#3"]}')
+    assert [pitch.midi for pitch in read] == [48, 51, 54]
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("no json here", "the melody cannot be read"),
+        ('{"pitches": []}', "the melody has no pitches"),
+        ('{"notes": [{"pitch": "C3"}]}', "the melody has no pitches"),
+        ('{"pitches": ["C3", 60]}', "pitch 2 is not a pitch name"),
+        ('{"pitches": ["C3", "H3"]}', "pitch 2:"),
+    ],
+)
+def test_a_pitch_list_that_cannot_be_read_is_refused_with_the_reason(
+    text: str, message: str
+) -> None:
+    with pytest.raises(ApplicationError) as refused:
+        MelodyParser(JsonObjectReader()).pitches(text)
+    assert refused.value.code == "MELODY_UNPARSEABLE" and message in refused.value.message
