@@ -102,6 +102,17 @@ def test_a_word_the_singer_cannot_pronounce_blocks_once(checker: LyricChecker) -
     assert "space" in unknown[0].detail
 
 
+def test_a_word_one_letter_from_a_dictionary_word_is_told_which_word(
+    checker: LyricChecker,
+) -> None:
+    issues = checker.check(sheet("X", (SectionLabel.VERSE, ["Yellow-ning fields", "glorpnax"])))
+    details = [i.detail for i in issues if i.code == "LYRICS_UNKNOWN_WORD"]
+    assert any(
+        "'Yellow-ning'" in d and d.endswith("; the dictionary has 'yellowing'") for d in details
+    )
+    assert any("'glorpnax'" in d and "; the dictionary has '" not in d for d in details)
+
+
 def test_uneven_lines_in_a_section_warn(checker: LyricChecker) -> None:
     uneven = sheet(
         "X",

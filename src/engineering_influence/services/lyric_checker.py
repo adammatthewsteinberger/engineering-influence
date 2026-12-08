@@ -148,7 +148,8 @@ class LyricChecker(LyricCheckerInterface):
                     f"the singer cannot say {'-'.join(word.parts)!r}: it is not a word in the dictionary. If it "
                     + "is two or more words, write them with a space between each, never a hyphen, because a "
                     + "hyphen only splits one word into its syllables; otherwise use a word the dictionary has, "
-                    + "and spell out numbers, letters and short forms",
+                    + "and spell out numbers, letters and short forms"
+                    + self._near(word.text),
                 )
             )
         elif word.syllable_count not in allowed:
@@ -168,6 +169,17 @@ class LyricChecker(LyricCheckerInterface):
                 )
             )
         return problems
+
+    def _near(self, text: str) -> str:
+        """A hint naming the dictionary words one letter shorter than `text`, or nothing when there are none. Run 15
+        wrote ``Yellow-ning`` for the title ``Yellowing`` three times, because nothing said which word it had missed."""
+        plain = text.lower()
+        near = dict.fromkeys(
+            shorter
+            for shorter in (plain[:i] + plain[i + 1 :] for i in range(len(plain)))
+            if len(shorter) > 1 and not self._stress.of(shorter).estimated
+        )
+        return f"; the dictionary has {' and '.join(repr(w) for w in near)}" if near else ""
 
     def _section(
         self,
