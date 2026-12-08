@@ -134,7 +134,7 @@ the one nearest where the section before ended is taken. When no octave fits the
 edge of the voice is moved by an octave into it, keeping its name. A section that still fails after three tries fails
 that draft of the song, not the stage: the song is drafted again with the reason, up to three drafts.
 
-A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
+What a failed run kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again. `--resume` runs a failed run's stage again from its start, so fix the cause first: every model call whose prompt is unchanged is replayed from the journal, not paid for again, and a stage with no fix fails the same way at no cost. What the run made is already in `--out`, so continue into a new folder with the old state: `--out NEW_FOLDER --state-dir OLD_FOLDER.state --resume`. Run 18 failed at its chords on song 6 with all twelve songs' lyrics stored; starting over would have redrafted them all.
 
 ## Skills
 
@@ -293,7 +293,7 @@ The `package` stage makes what a distributor asks for, from the masters, and lis
   ffmpeg, LilyPond and FluidSynth (`unknown` for one it could not ask), the SHA-256 of every master, every file in
   `release/` and every record in `qc/`, and the records themselves. `uploaded` is `false` and stays so.
 
-A run that was killed part way continues with `--resume`, and only what is missing is encoded again. A run that *failed* (ffmpeg could not encode a file, say) is final, as for every stage: fix the cause and start a new run.
+A run that was killed part way continues with `--resume`, and only what is missing is encoded again. A run that *failed* (ffmpeg could not encode a file, say) runs the stage again with `--resume` once the cause is fixed, as for every stage.
 
 **What to know before you release it.**
 

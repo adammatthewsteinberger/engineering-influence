@@ -73,6 +73,14 @@ class BookRun(BookRunInterface):
             raise ValueError("only a parked run can resume")
         return replace(self, status=RunStatus.RUNNING)
 
+    def retry(self) -> "BookRun":
+        """Run a failed run's stage again. The stage's blocking issues are cleared, because they are what stopped it
+        and the stage reports again whatever still blocks it; warnings and other stages' issues stay."""
+        if self.status is not RunStatus.FAILED:
+            raise ValueError("only a failed run can be retried")
+        kept = tuple(i for i in self.issues if not (i.blocking and i.stage == self.stage))
+        return replace(self, status=RunStatus.RUNNING, issues=kept)
+
     def fail(self) -> "BookRun":
         """End the run as failed."""
         self._require_unfinished()

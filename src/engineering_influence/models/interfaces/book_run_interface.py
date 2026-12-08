@@ -34,6 +34,10 @@ class BookRunInterface(ABC):
         """Continue a parked run."""
 
     @abstractmethod
+    def retry(self) -> BookRun:
+        """Run a failed run's stage again."""
+
+    @abstractmethod
     def fail(self) -> BookRun:
         """End the run as failed."""
 

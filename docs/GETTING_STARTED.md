@@ -152,7 +152,7 @@ cap. A whole book takes a long time; how long on your machine is not yet measure
 | Exit | Meaning | What to do |
 |---|---|---|
 | `0` | The book is written | Open `my-book/run/book/` and read `my-book/run/quality-report.json`. A screenplay's or an album's files are under `run/` itself, not `run/book/`; the closing line names the folder |
-| `1` | The run failed, and a failed run is final; what it made is still in `my-book/`. Also when the `runtime` or `publishing` extra is missing, before anything starts | Read the `issue:` lines it printed, fix the cause, and start a new run with a new `--out`; for a missing extra, install it |
+| `1` | The run failed; what it made is still in `my-book/`. Also when the `runtime` or `publishing` extra is missing, before anything starts | Read the `issue:` lines it printed, fix the cause, and run the failed stage again with `--out my-book-2 --state-dir my-book.state --resume`; for a missing extra, install it |
 | `2` | It could not start | The message says why |
 | `3` | It stopped to ask for more budget; nothing is lost | `ei book create --out ./my-book --resume --approve-spend` |
 
@@ -162,7 +162,7 @@ If it is interrupted (a crash, a closed laptop, a provider that was out of capac
 ei book create --out ./my-book --resume
 ```
 
-Finished stages are never run or paid for again. The run is kept in `my-book.state/`. A run that ended in failure (exit 1) is final: `--resume` returns it as it is and does not try again. A failed run's chapters are still in `my-book/`.
+Finished stages are never run or paid for again. The run is kept in `my-book.state/`. A run that ended in failure (exit 1) runs its failed stage again with `--resume`, into a new `--out` with `--state-dir my-book.state`: fix the cause first, because model calls whose prompts have not changed are replayed, so with no fix it fails the same way. A failed run's chapters are still in `my-book/`.
 
 What is in the folder, and every flag: [INTERACTIONS.md](INTERACTIONS.md#cli) and
 [BOOKS_AND_KDP.md](BOOKS_AND_KDP.md).

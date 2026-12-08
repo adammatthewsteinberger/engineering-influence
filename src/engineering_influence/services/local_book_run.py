@@ -30,8 +30,8 @@ class LocalBookRun(LocalBookRunInterface):
 
     It stops when the run finishes (completed, failed or cancelled), parks, or asks for more budget, and hands the
     run back as it is; it never grants spend on its own. A stage that the run says to retry is retried after a
-    wait, as the queue would delay it, and the run itself fails the stage when its attempts are used up (a failed
-    run is final, as it is on a worker). Everything it does goes through the stores it is given, so with stores that
+    wait, as the queue would delay it, and the run itself fails the stage when its attempts are used up. A failed run
+    is final on a worker; here ``resume`` runs its stage again. Everything it does goes through the stores it is given, so with stores that
     persist, a process that dies loses nothing that was paid for: ``resume`` picks the one run up where it stopped,
     and a model call already journaled is replayed, not paid for twice.
     """
@@ -104,9 +104,12 @@ class LocalBookRun(LocalBookRunInterface):
         return self._drive(run.run_id, progress)
 
     def resume(self, approve_spend: bool, progress: Callable[[str], None]) -> BookRun:
-        """Pick the one run up: grant the spend it asked for when told to, un-park a parked run, drive it.
+        """Pick the one run up: grant the spend it asked for when told to, un-park a parked run, retry a failed run's
+        stage, and drive it.
 
-        A run that has finished (completed, failed or cancelled) is returned as it is: a failed run is final.
+        A completed or cancelled run is returned as it is. A failed run's stage runs again from the start: a fix made
+        since it failed takes effect, and every model call the stage already made is replayed from the journal, not
+        paid for twice. Album run 18 failed at its chords on song 6 with all twelve songs' lyrics stored.
         """
         ids = self._runs.run_ids()
         if len(ids) != 1:
@@ -122,6 +125,8 @@ class LocalBookRun(LocalBookRunInterface):
             self._resolver.grant(run.run_id)
         elif run.status is RunStatus.PARKED_CAPACITY:
             self._resumer.resume(run.run_id)
+        elif run.status is RunStatus.FAILED:
+            self._runs.save(run.retry())
         return self._drive(run.run_id, progress)
 
     def _drive(self, run_id: str, progress: Callable[[str], None]) -> BookRun:
