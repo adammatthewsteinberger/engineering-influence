@@ -149,6 +149,39 @@ def test_a_soft_hyphen_is_dropped_because_it_is_not_seen_or_sung() -> None:
     assert [w.parts for w in result.sections[0].lines[0].words] == [("Six", "six"), ("water",)]
 
 
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Tray 4 holds", ["Tray", "four", "holds"]),
+        ("0 and 13", ["zero", "and", "thirteen"]),
+        ("70 below", ["seventy", "below"]),
+        ("115 days, 600 sols", ["one", "hundred", "fifteen", "days", "six", "hundred", "sols"]),
+        ("all 999", ["all", "nine", "hundred", "ninety", "nine"]),
+    ],
+)
+def test_a_whole_number_below_a_thousand_is_written_out_as_it_is_said(
+    line: str, expected: list[str]
+) -> None:
+    # Album run 14: the brief's "Tray 4" came back as a numeral and cost the song two drafts.
+    assert words(line) == expected
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("we count le- ger stays", [("we",), ("count",), ("le", "ger"), ("stays",)]),
+        ("we breathe to -gether", [("we",), ("breathe",), ("to", "gether")]),
+        ("rain - falls", [("rain",), ("falls",)]),
+    ],
+)
+def test_a_hyphen_left_at_the_edge_of_a_syllable_joins_it_to_the_next(
+    line: str, expected: list[tuple[str, ...]]
+) -> None:
+    # Album run 14: told to keep words apart with spaces, the model wrote "le- ger" and "to- gether".
+    result = parser.parse(sheet(sections=[{"label": "verse", "lines": [line]}]))
+    assert [w.parts for w in result.sections[0].lines[0].words] == expected
+
+
 def test_sections_written_as_one_object_with_repeated_keys_are_read_in_order() -> None:
     text = (
         '{"title": "T", "sections": [{"label": "verse", "lines": ["one"],'

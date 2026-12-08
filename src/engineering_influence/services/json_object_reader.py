@@ -2,8 +2,9 @@
 """Finds the JSON object in a model's reply."""
 
 import json
+import re
 from collections.abc import Callable
-from typing import Any
+from typing import Any, ClassVar
 
 from engineering_influence.services.interfaces.json_object_reader_interface import (
     JsonObjectReaderInterface,
@@ -16,7 +17,14 @@ class JsonObjectReader(JsonObjectReaderInterface):
     A model sometimes writes a list's objects as one object with its keys repeated (``[{"label": "verse", "lines": [..],
     "label": "chorus", "lines": [..]}]``), which a JSON parser reads as only the last of them. Inside a list such an
     object is split into the objects it runs together, a new one starting wherever a key repeats. Anywhere else a
-    repeated key keeps its last value, as JSON does."""
+    repeated key keeps its last value, as JSON does.
+
+    A model also leaves each object in a list unclosed (``[{"label": "verse", "lines": [..], {"label": ..``): album
+    runs 12 and 14 lost a draft each to it. When the text does not parse, a ``}`` is put where a list's last value ends
+    and the next object starts, and before the list's own end, and the result is used only if it parses."""
+
+    UNCLOSED: ClassVar[re.Pattern[str]] = re.compile("\\]\\s*,\\s*\\{")
+    UNCLOSED_LAST: ClassVar[re.Pattern[str]] = re.compile("\\]\\s*\\]\\s*\\}$")
 
     def __init__(self, loads: Callable[[str], Any] | None = None) -> None:
         """Parse with `loads`, which defaults to the standard library's, keeping repeated keys."""
@@ -27,10 +35,15 @@ class JsonObjectReader(JsonObjectReaderInterface):
         start, end = text.find("{"), text.rfind("}")
         if start < 0 or end < start:
             raise ValueError("no JSON object was found")
+        found = text[start : end + 1]
         try:
-            data = self._spliced(self._loads(text[start : end + 1]))
+            data = self._spliced(self._loads(found))
         except json.JSONDecodeError as error:
-            raise ValueError(f"the JSON is not valid ({error})") from error
+            closed = self.UNCLOSED_LAST.sub("]}]}", self.UNCLOSED.sub("]},{", found))
+            try:
+                data = self._spliced(self._loads(closed))
+            except json.JSONDecodeError:
+                raise ValueError(f"the JSON is not valid ({error})") from error
         except RecursionError as error:
             raise ValueError("the JSON is not valid (nested too deeply)") from error
         return dict(data)  # text that starts with "{" and parses is always an object

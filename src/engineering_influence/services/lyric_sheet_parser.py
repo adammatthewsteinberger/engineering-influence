@@ -26,8 +26,9 @@ class LyricSheetParser(LyricSheetParserInterface):
     ``{"title": "...", "sections": [{"label": "verse", "lines": ["wa-ter runs down"]}]}``.
 
     A line is words separated by spaces, and a hyphen inside a word marks a syllable break (``wa-ter``). Edge punctuation is
-    stripped and tokens with no letter (a dash, ``&``) are dropped. A word with digits and no letters, or a line left with no
-    words, is refused, because the syllable check cannot say how many syllables a numeral takes. An intro or outro with no
+    stripped and tokens with no letter (a dash, ``&``) are dropped. A whole number below a thousand is written out as it is
+    said (``Tray 4`` is ``Tray four``); any other word with digits and no letters, such as a year, which may be said
+    more than one way, or a line left with no words, is refused. An intro or outro with no
     lines marks a part that is played, not sung, and is dropped (gpt-oss:20b wrote ``{"label": "intro", "lines": []}``;
     refusing it told the model the intro needed words, and it wrote some); any other section with no lines is refused,
     because its words are missing."""
@@ -36,6 +37,42 @@ class LyricSheetParser(LyricSheetParserInterface):
     EDGE: ClassVar[re.Pattern[str]] = re.compile("^[^\\w']+|[^\\w']+$")
 
     QUOTED: ClassVar[re.Pattern[str]] = re.compile("'(.*?)[^\\w']*'")
+    WRITTEN_UP_TO: ClassVar[int] = 1000
+    ONES: ClassVar[tuple[str, ...]] = (
+        "zero",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "thirteen",
+        "fourteen",
+        "fifteen",
+        "sixteen",
+        "seventeen",
+        "eighteen",
+        "nineteen",
+    )
+    TENS: ClassVar[tuple[str, ...]] = (
+        "",
+        "",
+        "twenty",
+        "thirty",
+        "forty",
+        "fifty",
+        "sixty",
+        "seventy",
+        "eighty",
+        "ninety",
+    )
+    DANGLING: ClassVar[re.Pattern[str]] = re.compile("(?<=\\w)-\\s+(?=\\w)|(?<=\\w)\\s+-(?=\\w)")
 
     def __init__(
         self, reader: JsonObjectReaderInterface, labels: SectionLabelReaderInterface
@@ -89,12 +126,17 @@ class LyricSheetParser(LyricSheetParserInterface):
             .replace("\u2011", "-")
             .replace("\u00ad", ""),
         )
+        # A hyphen left at a syllable's edge ("le- ger", "to -gether") still joins the syllables; a spaced dash does not.
+        spaced = self.DANGLING.sub("-", spaced)
         for token in spaced.split():
             word = self.EDGE.sub("", token)
             quoted = self.QUOTED.fullmatch(word)
             if quoted and any(c.isalnum() for c in quoted.group(1)):
                 word = self.EDGE.sub("", quoted.group(1))
             if not any(c.isalnum() for c in word):
+                continue
+            if word.isdecimal() and int(word) < self.WRITTEN_UP_TO:
+                words.extend(LyricWord((said,)) for said in self._said(int(word)))
                 continue
             if not any(c.isalpha() for c in word):
                 raise self._refuse(f"{token!r} has no letters; write numbers out as words")
@@ -103,6 +145,19 @@ class LyricSheetParser(LyricSheetParserInterface):
         if not words:
             raise self._refuse(f"the line {text!r} has no words")
         return LyricLine(tuple(words))
+
+    @classmethod
+    def _said(cls, number: int) -> list[str]:
+        """The words a whole number below a thousand is said as, each its own word (``seventy two``), because a
+        hyphen in the lyrics breaks syllables."""
+        hundreds, rest = divmod(number, 100)
+        said = [cls.ONES[hundreds], "hundred"] if hundreds else []
+        if rest >= 20:
+            tens, ones = divmod(rest, 10)
+            said += [cls.TENS[tens]] + ([cls.ONES[ones]] if ones else [])
+        elif rest or not hundreds:
+            said.append(cls.ONES[rest])
+        return said
 
     @staticmethod
     def _refuse(reason: str) -> ApplicationError:
