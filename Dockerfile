@@ -8,7 +8,7 @@
 # The TeX image is large (the TeX Live packages alone are over a gigabyte). It does what the slim image
 # does, plus the tools a book build calls: lualatex, latexmk, tex4ebook, pdftoppm, epubcheck and a Java runtime.
 
-FROM python:3.13-slim AS build
+FROM python:3.14-slim AS build
 COPY --from=ghcr.io/astral-sh/uv:0.12.6 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 WORKDIR /app
@@ -22,7 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-edi
 
 # The TeX worker. The packages are the ones the CI toolchain job installs, plus zip and tidy: the CI runners
 # already have zip, and tex4ebook needs it to pack an EPUB. Recommended packages are not installed.
-FROM python:3.13-slim AS worker-tex
+FROM python:3.14-slim AS worker-tex
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       latexmk texlive-luatex texlive-latex-recommended texlive-latex-extra \
@@ -47,7 +47,7 @@ CMD ["serve", "worker"]
 # whose licence is in its copyright file; the notice below points at each package's licence and at where Debian keeps
 # its source. HOME is /tmp because the
 # filesystem is read-only and LilyPond and fontconfig keep caches under the home directory.
-FROM python:3.13-slim AS worker-music
+FROM python:3.14-slim AS worker-music
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ffmpeg fluidsynth fluid-soundfont-gm lilypond procps \
@@ -61,7 +61,7 @@ ENTRYPOINT ["ei"]
 CMD ["serve", "worker"]
 
 # The slim image. Last, so it stays the default target.
-FROM python:3.13-slim AS runtime
+FROM python:3.14-slim AS runtime
 # procps provides ps, which the worker uses to measure a tool's memory; the slim base does not include it. The upgrade
 # applies Debian's security fixes to the base packages (the trivy gate in CI fails on fixable HIGH and CRITICAL findings).
 RUN apt-get update \
