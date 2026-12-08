@@ -93,11 +93,13 @@ def test_a_word_with_any_dictionary_syllable_count_passes(checker: LyricChecker)
         assert "LYRICS_SYLLABLE_COUNT" not in codes(issues), text
 
 
-def test_an_unknown_word_warns_once_and_does_not_block(checker: LyricChecker) -> None:
+def test_a_word_the_singer_cannot_pronounce_blocks_once(checker: LyricChecker) -> None:
     issues = checker.check(sheet("X", (SectionLabel.VERSE, ["glorpnax glorpnax", "glorpnax"])))
     unknown = [i for i in issues if i.code == "LYRICS_UNKNOWN_WORD"]
     assert len(unknown) == 1
-    assert not unknown[0].blocking
+    assert unknown[0].blocking
+    assert "'glorpnax'" in unknown[0].detail
+    assert "space" in unknown[0].detail
 
 
 def test_uneven_lines_in_a_section_warn(checker: LyricChecker) -> None:
