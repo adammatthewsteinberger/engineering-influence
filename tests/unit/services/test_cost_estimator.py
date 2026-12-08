@@ -249,3 +249,18 @@ def test_album_harmony_and_melody_are_priced_per_song(stage: str) -> None:
         return {name: value for name, value, _ in priced.stages}[stage]
 
     assert cost(10) == 2 * cost(5) > 0
+
+
+def test_an_album_melody_is_priced_as_one_call_for_each_section_a_song_is_written_in() -> None:
+    from engineering_influence.models.music.album_spec import AlbumSpec
+    from engineering_influence.services.album_recipes import AlbumRecipes
+
+    album = BookBrief(BookKind.ALBUM, "a drive", 5_000_000, album=AlbumSpec("pop", songs=4))
+    priced = CostEstimator(
+        PRICED, {BookKind.ALBUM: AlbumRecipes()}, {BookKind.ALBUM: AlbumRecipes().plan()}
+    ).estimate(album)
+    section = PRICED.cost_micro_usd(
+        ModelUsage(CostEstimator.MELODY_INPUT_TOKENS, CostEstimator.MELODY_OUTPUT_TOKENS)
+    )
+    melody = {name: value for name, value, _ in priced.stages}["melody"]
+    assert melody == 4 * CostEstimator.MELODY_SECTIONS * section > 0

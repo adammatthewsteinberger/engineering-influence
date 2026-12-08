@@ -59,15 +59,17 @@ class ModelSongCall(ModelSongCallInterface):
         values: dict[str, str],
         try_number: int,
         findings: str = "",
+        part: str = "",
     ) -> str:
-        """The model's answer for song `number`, stripped."""
+        """The model's answer for song `number`, stripped; `part` names a piece of the song after the try."""
         template = self._prompts.get(self._template)
         prompt = self._render(template, "user", values)
-        version = f"{template.identifier()}#try{try_number}"
+        tail = f"#try{try_number}#{part}" if part else f"#try{try_number}"
+        version = f"{template.identifier()}{tail}"
         guidance = self._guidance.for_stage(self._stage)
         if not guidance.empty():
             prompt = f"{prompt}\n\n{guidance.text}"
-            version = f"{template.identifier()}+{guidance.identity}#try{try_number}"
+            version = f"{template.identifier()}+{guidance.identity}{tail}"
         offered = self._offered(guidance.tools)
         if findings:
             prompt = f"{prompt}\n\n{self.REPAIR}\n\n{PromptTemplate.frame('findings', findings)}"

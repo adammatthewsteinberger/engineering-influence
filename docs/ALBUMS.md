@@ -47,7 +47,7 @@ written. The brief's language must be English, because the lyric rules read the 
 | `cast` | code | `cast.json`: a voice for every song, and the credit lines the voices' licences require |
 | `lyrics` | a model, one song at a time | `lyrics/song_NN.json`, split into syllables |
 | `harmony` | a model, one song at a time | `harmony/song_NN.json`: the chords bar by bar |
-| `melody` | a model, one song at a time | `score/song_NN.json` (what every later stage reads) and `score/song_NN.musicxml` |
+| `melody` | a model, one sung section at a time | `score/song_NN.json` (what every later stage reads) and `score/song_NN.musicxml` |
 | `engrave` | LilyPond | `sheets/song_NN.ly`, `.pdf` and `.svg` (the first page), and `sheets/songbook.pdf` |
 | `arrange` | code | `midi/song_NN_vocal.mid` (the melody with its lyrics), `midi/song_NN_band.mid` and one `midi/song_NN_band_<part>.mid` for each part of the band |
 | `render_band` | FluidSynth | `stems/song_NN/<part>.wav`, one for each part |
@@ -91,7 +91,18 @@ its keys repeated (`[{"label": "verse", "lines": [..], "label": "chorus", "lines
 the last section, the object is split into the sections it runs together, in order. A typographic hyphen (`‐`, `‑`) marks
 a syllable break as `-` does. Only the count comes from the dictionary;
 where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted again with the problems quoted, up to three drafts, each told why the one before it
-failed; if the third fails too the run stops and names the song. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
+failed; if the third fails too the run stops and names the song. A song's tune is written a sung section at a time,
+each counted from its own first beat and syllable and then moved into place, because a whole song is hundreds of notes
+and a small local model (gpt-oss:20b) judged that too many to write and answered with none. A section repeated with
+the same words over the same chords is sung the same and not written again, each section is told how the one before
+it ended, and a chorus how high the verses went and that it must stay inside the voice. A section's tune that
+cannot be read, sings its syllables out of order or runs past its bars is asked for again with the reason, up to three
+times; so is one that the stage's own checks would block (a note the voice cannot reach, too many words stressed on
+the wrong syllable), judged on that section alone, so the reason counts bars from the section's start, as its prompt
+does. A small model does not keep reliably inside a range it is given, so the range is checked, not trusted. It
+also tends to write a man's tune where it would be notated, an octave above where it sounds, so a section that only
+fits the voice an octave away is moved there (the tune, rhythm and syllables stay as written); when two octaves fit,
+the one nearest where the section before ended is taken. A failed run is final, and what it kept is written to `--out`. A run that was only interrupted (the process died, the machine slept) continues with `--resume`, and nothing already paid for is bought again.
 
 ## Skills
 

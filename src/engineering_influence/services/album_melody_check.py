@@ -44,3 +44,13 @@ class AlbumMelodyCheck(AlbumMelodyCheckInterface):
             *self._form.check(score),
         )
         return tuple(issue.detail for issue in issues if issue.blocking)
+
+    def section_problems(self, score: Score, voice: VoiceProfile) -> tuple[str, ...]:
+        """The blocking issues of prosody, range and harmony. A section is shorter than any song, so the form check,
+        which blocks a song under 1:30, would block every section; the joined song is checked for its form."""
+        issues = (
+            *self._prosody.check(score),
+            *self._ranges.check(score, voice),
+            *self._harmony.check(score),
+        )
+        return tuple(issue.detail for issue in issues if issue.blocking)

@@ -136,12 +136,14 @@ class CostEstimator(CostEstimatorInterface):
     # An album's lyrics are one call per song: the concept, the tracklist and the profile in, one JSON sheet out.
     LYRICS_INPUT_TOKENS: ClassVar[int] = 3_000
     LYRICS_OUTPUT_TOKENS: ClassVar[int] = 1_200
-    # Its chords are one short call per song (the words' outline in, a bar-by-bar chart out); its tune is one long one
-    # (the numbered words and the chords in, a note for each syllable out, about 300 notes of 25 tokens).
+    # Its chords are one short call per song (the words' outline in, a bar-by-bar chart out). Its tune is written a sung
+    # section at a time, about five calls a song once repeated choruses are reused: each sends one section's numbered
+    # words and chords with the song's figures and gets back its notes and the model's reasoning.
     HARMONY_INPUT_TOKENS: ClassVar[int] = 3_500
     HARMONY_OUTPUT_TOKENS: ClassVar[int] = 800
-    MELODY_INPUT_TOKENS: ClassVar[int] = 6_000
-    MELODY_OUTPUT_TOKENS: ClassVar[int] = 9_000
+    MELODY_SECTIONS: ClassVar[int] = 5
+    MELODY_INPUT_TOKENS: ClassVar[int] = 2_500
+    MELODY_OUTPUT_TOKENS: ClassVar[int] = 2_500
     # Digesting is one call per source file. The file count is not known from the brief, so the estimate assumes one
     # file per sol of a film (about 90), each about a page of logs.
     SOURCE_DIGESTS: ClassVar[int] = 90
@@ -163,7 +165,11 @@ class CostEstimator(CostEstimatorInterface):
         if kind is BookKind.ALBUM and stage == AlbumRecipes.HARMONY_STAGE:
             return songs * self._call(self.HARMONY_INPUT_TOKENS, self.HARMONY_OUTPUT_TOKENS)
         if kind is BookKind.ALBUM and stage == AlbumRecipes.MELODY_STAGE:
-            return songs * self._call(self.MELODY_INPUT_TOKENS, self.MELODY_OUTPUT_TOKENS)
+            return (
+                songs
+                * self.MELODY_SECTIONS
+                * self._call(self.MELODY_INPUT_TOKENS, self.MELODY_OUTPUT_TOKENS)
+            )
         if kind is BookKind.ALBUM and stage not in (r.stage for r in AlbumRecipes.RECIPES):
             # Each album stage after the melody adds its figure when its executor lands.
             return 0

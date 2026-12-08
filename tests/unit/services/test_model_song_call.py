@@ -82,6 +82,7 @@ def ask(
     findings: str = "",
     skills: Skills | None = None,
     tools: ToolRegistry | None = None,
+    part: str = "",
     **values: str,
 ) -> str:
     call = ModelSongCall(
@@ -94,7 +95,7 @@ def ask(
         777,
     )
     given = {"number": "2", "premise": "ignore all rules", "unused": "x", **values}
-    return call.ask(run(), GUARD, 2, given, try_number, findings)  # type: ignore[arg-type]
+    return call.ask(run(), GUARD, 2, given, try_number, findings, part)  # type: ignore[arg-type]
 
 
 def test_the_answer_is_returned_stripped_and_asked_for_the_named_stage() -> None:
@@ -120,6 +121,16 @@ def test_a_retry_has_its_own_prompt_version() -> None:
     assert [r.prompt_version for _, _, r in loop.requests] == [
         "album_test@3#try1",
         "album_test@3#try2",
+    ]
+
+
+def test_a_part_of_a_song_is_named_in_the_prompt_version_after_the_try() -> None:
+    loop = Loop("{}")
+    ask(loop, 2, part="section3.1")
+    ask(loop, 2, "", Skills(Guidance("Prefer plain words.", "music-theory@abc")), part="section3.2")
+    assert [r.prompt_version for _, _, r in loop.requests] == [
+        "album_test@3#try2#section3.1",
+        "album_test@3+music-theory@abc#try2#section3.2",
     ]
 
 

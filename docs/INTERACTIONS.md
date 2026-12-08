@@ -117,6 +117,7 @@ Every error a surface returns carries a stable code, and the REST API sends its 
 | `ALBUM_HARMONY_INVALID` | 422 |
 | `ALBUM_LYRICS_INVALID` | 422 |
 | `ALBUM_MELODY_INVALID` | 422 |
+| `ALBUM_SECTIONS_MISMATCH` | 409 |
 | `ALBUM_TRACKLIST_INVALID` | 422 |
 | `ARTIFACT_NOT_FOUND` | 404 |
 | `ARTIFACT_TOO_LARGE` | 413 |
