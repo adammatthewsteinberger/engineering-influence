@@ -112,6 +112,38 @@ def test_a_stray_quote_before_a_list_object_is_dropped() -> None:
     }
 
 
+def test_list_objects_written_as_escaped_strings_are_read() -> None:
+    # Album run 19: song 9's first chords wrote every section after the first as '"{\"label\":\"verse\", ...'.
+    text = (
+        '{"sections":[{"label":"intro","bars":[["D"]]},"{\\"label\\":\\"verse\\",\\"bars\\":[[\\"G\\"]]},'
+        '"{\\"label\\":\\"outro\\",\\"bars\\":[[\\"D\\"]]}]}'
+    )
+    assert JsonObjectReader().read(text) == {
+        "sections": [
+            {"label": "intro", "bars": [["D"]]},
+            {"label": "verse", "bars": [["G"]]},
+            {"label": "outro", "bars": [["D"]]},
+        ]
+    }
+
+
+def test_a_list_closed_twice_at_the_end_of_an_object_is_closed_once() -> None:
+    # Album run 19: song 9's second and third chords ended '["D"]]]}]}', one "]" too many.
+    text = '{"sections":[{"label":"intro","bars":[["D"]]},{"label":"outro","bars":[["A"],["D"]]]}]}'
+    assert JsonObjectReader().read(text) == {
+        "sections": [
+            {"label": "intro", "bars": [["D"]]},
+            {"label": "outro", "bars": [["A"], ["D"]]},
+        ]
+    }
+
+
+def test_a_quote_escaped_inside_a_line_survives_a_repair() -> None:
+    # The repairs are tried smallest first, so an unclosed object is closed without un-escaping a quoted word.
+    text = '{"sections": [{"label": "verse", "lines": ["he said \\"go\\""], {"label": "chorus", "lines": ["c"]]}'
+    assert JsonObjectReader().read(text)["sections"][0]["lines"] == ['he said "go"']
+
+
 def test_json_the_closing_repair_cannot_mend_is_still_refused() -> None:
     with pytest.raises(ValueError, match="not valid"):
         JsonObjectReader().read('{"sections": [{"label": "verse", "lines": ["a"], {"oops"]]}')
