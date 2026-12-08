@@ -139,6 +139,8 @@ def test_words_a_hyphen_joins_are_sung_as_the_words_they_are(splitter: LyricSyll
     [
         "O-pen-ning",  # openning is opening with a letter doubled, so it is a misspelling
         "com-ming",
+        "wind-dow",  # window with a letter doubled, though wind and dow are both in the dictionary
+        "plan-net",
         "sun-is-gone",  # a two-letter part may be a syllable as well as a word
         "Tide-turn-ing",  # ing is only an ending
         "fir-ness",
