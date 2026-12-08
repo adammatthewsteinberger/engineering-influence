@@ -83,3 +83,20 @@ def test_a_repeated_key_outside_a_list_keeps_its_last_value_as_json_does() -> No
         "title": "b",
         "inner": {"k": {"m": [{"n": 1}, {"n": 2}]}},
     }
+
+
+def test_list_objects_left_unclosed_are_closed_where_the_next_one_starts() -> None:
+    # Album runs 12 and 14: every section's "}" was missing before the next section's "{".
+    text = (
+        '{"title": "T", "sections": [{"label": "verse", "lines": ["a", "b"],'
+        ' {"label": "chorus", "lines": ["c"]]}'
+    )
+    assert JsonObjectReader().read(text) == {
+        "title": "T",
+        "sections": [{"label": "verse", "lines": ["a", "b"]}, {"label": "chorus", "lines": ["c"]}],
+    }
+
+
+def test_json_the_closing_repair_cannot_mend_is_still_refused() -> None:
+    with pytest.raises(ValueError, match="not valid"):
+        JsonObjectReader().read('{"sections": [{"label": "verse", "lines": ["a"], {"oops"]]}')

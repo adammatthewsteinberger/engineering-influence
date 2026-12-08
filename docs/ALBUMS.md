@@ -99,7 +99,10 @@ spelling (`Bbmin`, `C-7`, `CM7`, `CΔ`, `C°`, `Cø`, `C+`, `Csus`), read as the
 its own item in a bar (`["Bb", "m"]`) joins the chord before it. When a model writes a list's objects as one object with
 its keys repeated (`[{"label": "verse", "lines": [..], "label": "chorus", "lines": [..]}]`), which JSON would read as only
 the last section, the object is split into the sections it runs together, in order. A typographic hyphen (`‐`, `‑`) marks
-a syllable break as `-` does. Only the count comes from the dictionary;
+a syllable break as `-` does. A hyphen left at a syllable's edge (`le- ger`, `to -gether`) still joins the syllables, a whole
+number below a thousand is written out as it is said (`Tray 4` is `Tray four`), and a list whose objects were left
+unclosed (`[{"label": "verse", "lines": [..], {"label": ..`) is closed where the next object starts, if that
+makes the JSON parse. Only the count comes from the dictionary;
 where the hyphen falls is a spelling rule and shows only in the sheet music. A song that fails is drafted again with its previous words and their problems quoted, up to three drafts, so a
 redraft can keep what passed and change only what failed; if the third fails too the run stops and names the song. A song's tune is written a sung section at a time,
 each counted from its own first beat and syllable and then moved into place, because a whole song is hundreds of notes
