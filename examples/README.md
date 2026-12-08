@@ -1,7 +1,7 @@
 # Examples
 
 **BLUF:** Every example here is the real thing, not a mock: real shell commands, real HTTP requests, a real MCP
-client, a real webhook server. The test suite runs all of them, so a command you copy from this page works.
+client, a real webhook server. The test suite runs every script, so a command you copy from this page works.
 Most need the stack; `sh examples/up.sh` starts one with generated credentials. To write a book you need none
 of this: see [Getting started](../docs/GETTING_STARTED.md).
 
@@ -16,7 +16,7 @@ of this: see [Getting started](../docs/GETTING_STARTED.md).
 >
 > **Daniel:** If the build ran it. If it broke, the build would break.
 >
-> **Professor Feynman:** That is the rule here: `tests/e2e/test_examples.py` runs each one and checks what it
+> **Professor Feynman:** That is the rule here: `tests/e2e/test_examples.py` runs each script and checks what it
 > prints. One caution. They prove the plumbing: a request goes in, a job comes out, a signature verifies. The
 > example worker writes placeholder text, so they do not show you a book.
 >
@@ -24,13 +24,16 @@ of this: see [Getting started](../docs/GETTING_STARTED.md).
 
 Each example does what you would do for real: shell commands for the CLI, `requests` and
 `curl` for HTTP, the SDK for Python, a real MCP client for MCP, and a real HTTP server for
-webhooks. The test suite runs all of them (`tests/e2e/test_examples.py`), and
-`compose_smoke.sh` runs the curl example against the full stack.
+webhooks. The test suite runs every script (`tests/e2e/test_examples.py`), and
+`compose_smoke.sh` runs the curl example against the full stack. `searxng/`, the author profile and the
+Claude Code skill are files to copy, not scripts, so no test runs them.
 
 ```text
 examples/
 ├── up.sh · down.sh            start / stop the stack with generated credentials
+├── .env.example               a template for `examples/.env`, to fill in by hand instead of running `up.sh`
 ├── docker-compose.yml         Postgres, RabbitMQ, a one-shot migrate step, API, worker (no default credentials)
+├── docker-compose.tex.yml     an override whose worker has the TeX tools, so `build` can make the book
 ├── compose_smoke.sh           end-to-end check used by CI
 ├── sample_project/            the project every example sends
 ├── cli/run.sh                 the `ei` command in a terminal
@@ -62,7 +65,7 @@ set -a; . examples/.env; set +a      # EI_BASE_URL, EI_API_KEY, EI_WEBHOOK_SECRE
 | SDK sync / async | `uv run python examples/sdk/sync_client.py` (or `async_client.py`) | `EI_API_KEY`, `uv sync --extra test` |
 | Observability | `uv run examples/observability/scrape.py` | `EI_API_KEY` |
 | MCP | `uv run python examples/mcp/client.py` | `uv sync --extra test` (no stack) |
-| CLI | `EI="uv run ei" sh examples/cli/run.sh` | `uv sync --extra runtime --extra api` (no stack) |
+| CLI | `EI="uv run ei" sh examples/cli/run.sh` | `uv sync --extra runtime --extra api --extra publishing` (no stack) |
 
 The three scripts that import nothing from this package (`api/start_pipeline.py`,
 `webhooks/send_event.py`, `observability/scrape.py`) declare their one dependency inline
@@ -92,8 +95,9 @@ tampered body: 401 bad_signature
 an hour old: 401 stale_timestamp
 ```
 
-The platform does not emit webhooks yet. The sender reproduces the request it will make, so
-you can build and test a receiver today. The signature format is in
+The worker sends these for the runs it advances ([WEBHOOKS.md](../docs/WEBHOOKS.md)); a run made with
+`ei book create` sends none. The sender reproduces the worker's request, so you can build and test a receiver
+without a stack. The signature format is in
 [docs/INTERACTIONS.md](../docs/INTERACTIONS.md#webhooks).
 
 ## What these do not cover

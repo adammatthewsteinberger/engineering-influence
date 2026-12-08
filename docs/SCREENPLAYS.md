@@ -1,6 +1,17 @@
 # Screenplays: the author's folders
 
-A screenplay run is written from two folders the author keeps. Neither is committed to this repository.
+**BLUF:** A screenplay is adapted from a folder of source files the author gives with `--source`; a bible folder of
+cards is optional. The run plans, drafts, revises and locks the script, then typesets it as a PDF and an EPUB:
+
+```bash
+ei book create --kind screenplay "the harbour film" --source ./manuscript --bible ./bible \
+  --budget-usd 5 --out ./film --profile author.toml
+```
+
+A screenplay run is written from two folders the author keeps: the source folder, which it needs, and the bible folder,
+which it may have. Neither is committed to this repository. The files it makes are exported under `run/` in the
+`--out` folder (for example `run/screenplay.pdf`), not under `run/book/`, and the command's closing line names
+`run`.
 
 ## The source folder (ADR 0017)
 
@@ -48,8 +59,9 @@ bible/
 - A card with `real = true` is a real person. It must name its `clearance` (who agreed, or where the fact is public
   record), and it must not carry a `likeness` or `voice` key: the pipeline never prompts a real person's likeness or voice.
 
-A run takes the bible with `--bible DIR`, beside `--source`: `ei book create --kind screenplay --source DIR --bible DIR`.
-The cards are checked before the run starts and kept in it. Each scene is handed the cards it names, by their `name` or id
+A run takes the bible with `--bible DIR`, beside `--source`: `ei book create --kind screenplay IDEA --source DIR --bible DIR
+--budget-usd N --out DIR --profile FILE`. The bible is optional: without `--bible` the scenes are drafted from the
+sources alone. Only a screenplay run takes a bible; any other kind is refused (`BIBLE_KIND_UNSUPPORTED`). The cards are checked before the run starts and kept in it. Each scene is handed the cards it names, by their `name` or id
 (the `Ada Lovelace` card is named by `Ada Lovelace` or `ada-lovelace`; matching ignores case and needs whole words).
 
 A bible that breaks any of these rules is refused as a whole before a run uses it. The error names the card and the rule.
@@ -89,15 +101,21 @@ source = "The Example Novel"
 
 Each key is optional and is one line of text, at most 200 characters. Any other key, or a value that is not text, refuses
 the run with `SCREENPLAY_TITLE_INVALID` and names the problem. The source intake reads only `.md` and `.txt` files, so
-`title.toml` is never read as a source.
+`title.toml` is never read as a source. `ei book create` reads a `title.toml` from the `--source` folder of any kind of
+run, but only a screenplay may have one: a non-fiction or novel run whose source folder holds one is refused with
+`RUN_KIND_UNSUPPORTED`.
 
 ## Revision colours
 
-A revision is marked against the shooting script it was revised from. Give the earlier run's `shooting_script.fountain` and
-the revision's number:
+A revision is marked against the shooting script it was revised from. Give the earlier run's `shooting_script.fountain`
+with `--previous-script`, its `shooting_lock.json` with `--previous-lock` so the scene numbers carry over, and the
+revision's number. An earlier run exported to `./film` keeps both under `./film/run/`:
 
 ```bash
-ei book create --kind screenplay --source DIR --previous-script earlier/shooting_script.fountain --revision 2
+ei book create --kind screenplay "the harbour film" --source DIR --budget-usd 5 \
+  --out ./film-rev2 --profile author.toml \
+  --previous-lock ./film/run/shooting_lock.json \
+  --previous-script ./film/run/shooting_script.fountain --revision 2
 ```
 
 Revision 1 is Blue, 2 is Pink, and so on through the standard order to 9. A scene is matched to its baseline scene by its
@@ -140,11 +158,15 @@ next depends on `EI_VIDEO_PROVIDER` (see [Configuration](CONFIGURATION.md)):
 - **Unset, the default.** The stage spends nothing. The manifest has `"status": "not_generated"` and
   `"ai_generated": false`, gives the reason, and lists the planned shots, so the run finishes with a record that no video
   was made.
-- **`openrouter`.** The stage prices the shots not yet stored. If they cost more than the run's remaining budget, the run
+- **`openrouter`**, with `EI_OPENROUTER_API_KEY` set. The stage prices the shots not yet stored. If they cost more than the run's remaining budget, the run
   stops and waits for your consent rather than spending past the cap. Otherwise it generates each missing shot as
   `video/shot_NNN.mp4` and stores a manifest with `"status": "generated"` and `"ai_generated": true`, which marks the
   film as AI-generated. A shot already stored is never generated again, so `--resume` after a failure pays only for the
   shots still missing. A shot whose generation fails is not stored; the shots already made are kept.
+
+Any other name, or `openrouter` without `EI_OPENROUTER_API_KEY`, is refused with `VIDEO_PROVIDER_UNAVAILABLE` when the
+stages are set up, that is when the worker or `ei book create` starts and before any stage of any run is paid for, not
+when the video stage is reached.
 
 The stage's failures are `VIDEO_PROVIDER_UNAVAILABLE` (the provider is unknown, or its key is missing),
 `VIDEO_GENERATION_FAILED` (the service ended a shot's job as failed, cancelled or expired) and `VIDEO_REJECTED` (the
@@ -153,22 +175,30 @@ service refused a request). [Troubleshooting](TROUBLESHOOTING.md) gives the fix 
 Each shot is a paid job. No paid run against a real video provider has been made yet: that pilot needs the maintainer's
 approval and a budget.
 
-## The stages this page does not describe above
+## Every stage, in order
 
-These stages run in a screenplay's order, after the scene cards (see the plan in `ScreenplayRecipes`). The stages marked
-"no model call" are deterministic.
+A screenplay run has eighteen stages, in this order (the plan in `ScreenplayRecipes`). The stages marked "no model
+call" are deterministic. `anchors`, `audit`, `beats`, `scene_cards` and `visual_grammar` are checked before they are
+kept; an answer that fails is asked for once more with its problems, and a second failure stops the run with
+`SCREENPLAY_<STAGE>_INVALID` (for example `SCREENPLAY_BEATS_INVALID`).
 
 | Stage | Writes | What it does |
 |---|---|---|
-| `anchors` | `anchors.md` | Writes the anchors of the screenplay adapted from its source: the spine, the opening and closing images, All Is Lost, what can and cannot be lost, and the structural mode. |
-| `visual_grammar` | `visual_grammar.md` | Writes the light, colour and texture of each primary set, and a visual signature for each major character. |
 | `digest_sources` | `digest/NNN.md` | Condenses each `source/NNN.md` into a digest. A digest already stored is kept, so a run that stops and resumes condenses only what is missing. No digest is written for a source the model has not finished. |
+| `brief` | `brief.md` | The film's brief, from the idea. Prose, so it is not checked. |
+| `anchors` | `anchors.md` | Writes the anchors of the screenplay adapted from its source: the spine, the opening and closing images, All Is Lost, what can and cannot be lost, and the structural mode. |
+| `audit` | `audit.md` | Audits the sources for the film: five sections (Source verdicts, Internalization, Source to beat, Compression, Inventions), one verdict per source file in order, and every invention marked `FILM`. |
+| `beats` | `beats.md` | The beat sheet: the fifteen beats and where each falls in the film. |
+| `scene_cards` | `scene_cards.md` | One card per scene, `S01` onward, each with what changes, its beat, its storyline and its sources, linked to the next by **Therefore:** or **But:**. The tone ratio above is checked here. |
+| `visual_grammar` | `visual_grammar.md` | Writes the light, colour and texture of each primary set, and a visual signature for each major character. |
+| `draft` | `scenes/NNN.md` | Drafts each scene from its card, the anchors, the beats, the sources the card names and the bible cards the scene names. See Drafting checks above. |
 | `revise_scenes` | `revised/NNN.md` | Revises each drafted scene in one call. A revision is kept only if it passes the same section check as the draft and is within the allowed length range of the draft; otherwise the drafted scene is stored unchanged. |
 | `structure_scenes` | the structured scene | The structure pass over each revised scene: the card's event must happen on screen and turn the story toward its next beat. The same events, about the same length. |
 | `dialogue_scenes` | the dialogue scene | The dialogue pass over each structured scene: cut lines that explain what the audience can see, keep the lines that carry the plot. The same events, about the same length. |
 | `assemble_script` | the assembled script | No model call. Each card's revised scene becomes one scene; a scene with two headings is refused. The whole script must pass the Fountain format rules, and the beats must fall where the beat sheet puts them, measured in the script's length. |
-| `lock_script` | `shooting_lock.json` | No model call. Each scene card is one scene of the script, in card order, and the stage stops when the two disagree, naming both counts. Scene numbers are planned from a previous lock when the run was given one as `previous_shooting_lock.json`. |
+| `lock_script` | `shooting_lock.json` | No model call. Each scene card is one scene of the script, in card order, and the stage stops when the two disagree, naming both counts. Scene numbers are planned from a previous lock when the run was given one with `--previous-lock FILE` (kept in the run as `previous_shooting_lock.json`). |
 | `log_revisions` | `revision_log.md`, `source_mapping.md` | No model call. A scene whose stored revision is the draft unchanged is recorded as not used, which is what the revision stage stores when it rejects a revision or runs out of money. The stage stops when the lock and the cards disagree. |
+| `check_canon` | nothing | No model call. Runs the author's own canon check, if `EI_SCREENPLAY_CANON_CHECK` names one (it runs in `EI_SCREENPLAY_CANON_FOLDER`, which it needs). Each finding is a non-blocking `canon-finding` issue; with `EI_SCREENPLAY_CANON_BLOCKING=1` an ERROR finding stops the run. A check that fails and prints no finding it can read stops the stage (`STAGE_OUTPUT_INVALID`). With no check named the stage does nothing. |
 | `render_script` | `screenplay.pdf`, `render.md` | Typesets the script with LaTeX and checks the PDF against the KDP print layout and the length ceiling. A script that does not typeset, or a PDF that breaks the layout, stops the stage. |
 | `build_epub` | `screenplay.epub` | Builds the EPUB and checks it with epubcheck. An EPUB that fails the check is not stored, and the stage stops with the first findings. |
 | `video` | `video/shot_NNN.mp4`, `video/manifest.json` | Plans the shots from the script and, when a video provider is configured, generates the missing ones. See [Video](#video). |

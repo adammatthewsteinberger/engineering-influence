@@ -65,8 +65,20 @@ research = "Say where you read it, and what the page itself said."
 outline = "Prefer short chapters, each with one job."
 ```
 
-Each part is named for **the stage it speaks to** (`brief`, `positioning`, `research`, `outline`, `metadata`, `draft`, `revise_structure`, `revise_lines`, `copy_edit`, and for a novel `story_bible` and `beats`; `assemble` and `audit` make no model call, so a skill for either does nothing) and
-holds the text for that stage. A skill with no text for a stage never reaches it.
+Each part is named for **the stage it speaks to** and holds the text for that stage. A skill with no text for a stage
+never reaches it. These are the stages that read a skill, by kind:
+
+| Kind | Stages that read a skill | Stages that never do |
+|---|---|---|
+| `nonfiction` | `brief`, `positioning`, `research`, `outline`, `metadata`, `draft`, `revise_structure`, `revise_lines`, `copy_edit` | `fact_check`; `assemble`, `audit`, `build`, `audiobook` and `narration`, which make no model call |
+| `novel` | `brief`, `story_bible`, `beats`, `outline`, `metadata`, `draft`, `revise_story`, `revise_lines`, `copy_edit`, `revise_continuity` | `assemble`, `audit`, `build`, `audiobook`, `narration` |
+| `screenplay` | `brief`, `anchors`, `audit`, `beats`, `scene_cards`, `visual_grammar` | the scene stages (`digest_sources`, `draft`, `revise_scenes`, `structure_scenes`, `dialogue_scenes`) and the stages with no model call |
+| `album` | `concept`, `tracklist`; and `lyrics`, `harmony`, `melody`, which take stage text but cannot read a reference section (below) | `cast` and every stage after `melody`, which make no model call |
+
+A stage name is the same across kinds, so a part for `brief` or `draft` reaches that stage of every kind it is enabled
+for. **A stage name is not checked against the stages that exist**: a part named for a misspelt stage is accepted, and
+`ei skills enable NAME STAGE` accepts any stage name for a skill with reference sections, so a typo enables a skill for
+a stage that never runs, and no error says so. Check the spelling against the table above.
 
 ### Reference sections: read on request
 
@@ -94,6 +106,7 @@ skill costs a prompt a line for each section until the model reads one.
   characters (so it is never cut), a skill has at most 64 sections and 200,000 characters of them, and a title is one line of at most
   100 characters with no angle brackets.
 - `read_skill` is offered in drafting and the editing passes as well as the earlier stages, and only when the skill is enabled for that stage.
+- An album's song stages (`lyrics`, `harmony` and `melody`) are offered it too, on each song's call, and no other tool.
 
 Reading is strict. Any other key (a misspelt one, `command`, `tools`, `url`, `untrusted`) is refused and
 named. The file must name itself the same as its file name. A file is at most 256 KiB, a skill at most 32
@@ -158,6 +171,27 @@ ei skills enable research_methodology research
 
 The skills themselves are not part of this repository; you install them from your own copy.
 
+## Skills for an album
+
+No skill text ships for an album, as for any kind: import your own and lock it like any other. A suggested map:
+
+| Stage | What a skill could carry | How |
+|---|---|---|
+| `concept` | how you shape an album's arc, themes and palette | stage text, or a reference skill (it can read sections) |
+| `tracklist` | your rules for running order, keys, tempos and song forms | stage text, or a reference skill |
+| `lyrics` | your lyric craft: rhyme, prosody, imagery, words to avoid | stage text only |
+| `harmony` | the progressions and cadences you favour for the genre | stage text only |
+| `melody` | range, contour and phrasing rules | stage text only |
+
+A long songwriting reference can be cut to the sections each song stage needs with `--stage` and `--section`, since
+a part holds at most 8,000 characters:
+
+```bash
+ei skills import ~/refs/songwriting --stage lyrics --section "Prosody" --section "Rhyme"
+ei skills add songwriting.toml
+ei skills enable songwriting lyrics
+```
+
 ## The lock
 
 Installed skills are recorded in `ei-skills.lock.toml`, which you review like any other commit:
@@ -182,7 +216,7 @@ stages = ["outline", "research"]
 ## Commands
 
 ```text
-ei skills import SOURCE --stage STAGE [--section TITLE] [--name NAME] [--version N] [--out FILE]
+ei skills import SOURCE (--stage STAGE [--stage STAGE ...] | --reference) [--section TITLE ...] [--name NAME] [--version N] [--out FILE]
 ei skills add [--lock PATH] [--replace] FILE
 ei skills enable [--lock PATH] NAME STAGE
 ei skills disable [--lock PATH] NAME STAGE
@@ -199,7 +233,8 @@ starts a process or opens a connection.
   says which stages the skill has text for. `--replace` locks a skill that is already locked again, and
   **clears its stages**, because new text has not been approved for anything yet.
 - **`enable`** and **`disable`** choose the stages. `enable` checks the skill against its hash first and
-  refuses a stage the skill has no text for.
+  refuses a stage the skill has no text for. It does not check that the stage exists: a skill with reference sections
+  is enabled for any name you type, so check the spelling against the table under "A skill file".
 - **`remove`** unlocks a skill and deletes its copy.
 - **`verify`** re-hashes every locked skill (enabled or not). Exit `0` all match, `1` one does not, `2` setup
   trouble.
@@ -231,7 +266,7 @@ Prefer short chapters, each with one job.
 - It goes at the **end of the user part**, never the system part, which stays exactly as the template wrote it.
 - A copy of a `<skill` or `<installed_guidance` tag inside a skill's text (any case, any spacing, opening or
   closing) is defused first, so a skill cannot close its block or open a second one.
-- **The prompt version records it.** A stage with skills sends `stage_outline@1+skill_guidance@2:<digest>`,
+- **The prompt version records it.** A stage with skills sends `stage_outline@5+skill_guidance@2:<digest>`,
   where the digest covers each skill's name, version and hash. A resumed run replays an answer only for the
   same text, and a stage with no skill enabled sends exactly the prompt and version it always did.
 - **Nothing else changes, with one exception.** A skill does not add a tool of its own, change the output cap or touch

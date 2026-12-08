@@ -3,6 +3,10 @@
 The worker tells your systems about a run as it moves. Set `EI_WEBHOOK_URLS` to receivers you control, and the
 worker sends each event to each of them. With no receiver set, nothing is sent and nothing is queued.
 
+Only runs the worker advances send events. A run made on your own machine with `ei book create` sends none, whatever
+`EI_WEBHOOK_URLS` says: that command advances the run in its own process with no event builder. Every album is made
+that way, since only `ei book create` can start one, so no album run sends a webhook.
+
 ## Events
 
 | Event | When | Payload keys |

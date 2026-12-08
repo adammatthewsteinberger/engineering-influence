@@ -1,9 +1,9 @@
 # Audiobooks
 
-`ei book create` makes the audiobook for you. After the book is built and passes, the run reads it aloud on this
-machine, with no cloud service and no model call, and leaves the audio beside the book. There is no extra command. A
+For a non-fiction book or a novel, `ei book create` makes the audiobook for you. After the book is built and passes,
+the run reads it aloud on this machine, with no cloud service and no model call, and leaves the audio beside the book. There is no extra command. A
 run that cannot make the audio (the narrator is not set up yet) still makes the book, and says exactly what to install
-or download. `--no-audiobook` leaves the phase out.
+or download. `--no-audiobook` leaves the phase out. A screenplay or an album has no audiobook phase.
 
 ```bash
 ei book create --kind nonfiction "how to keep bees" --budget-usd 5 --out ./bees --profile author.toml
@@ -31,15 +31,23 @@ things, and neither is fetched for you:
 
 When either is missing the run is **not** failed. The audiobook phase records one `AUDIOBOOK_NARRATOR_UNAVAILABLE`
 issue (non-blocking, so the exit code is unchanged) whose text is the exact fix above, writes the ACX text files, and the
-book is complete. Narrate it later without writing it again: `ei book create --mode audiobook --source DIR` with one
-chapter per file.
+book is complete. Narrate it later without writing it again, with one chapter per file in `DIR`:
+
+```bash
+ei book create --kind nonfiction --mode audiobook "how to keep bees" --source DIR \
+  --budget-usd 1 --out ./bees-audio --profile author.toml
+```
+
+`--kind`, the idea, `--budget-usd`, `--out` and the author profile are needed as for any run. `--source` is needed in
+practice: an audiobook run without it is accepted, then stops at its first stage with `STAGE_INPUT_MISSING`, because
+there is no chapter to read.
 
 | Setting | Meaning |
 |---|---|
-| `EI_NARRATOR` | unset, `auto` or `kokoro-onnx`: Kokoro through ONNX Runtime (above). `kokoro`: the same model through mlx-audio (the `audio` extra, Apple Silicon only). `none`: no audiobook. Any other name is refused with `NARRATOR_UNAVAILABLE` |
+| `EI_NARRATOR` | unset, `auto` or `kokoro-onnx`: Kokoro through ONNX Runtime (above). `kokoro`: the same model through mlx-audio (the `audio` extra, Apple Silicon only). `none`, `off`, `false`, `0` or `no`: no audiobook. Any other name is refused with `NARRATOR_UNAVAILABLE` |
 | `EI_NARRATOR_MODELS` | the folder with the two model files (default `~/.cache/engineering-influence/kokoro`) |
 | `EI_NARRATOR_VOICE` | the voice (default `am_michael` for ONNX, `af_heart` for `kokoro`) |
-| `EI_NARRATOR_SPEED` | the reading speed, default `0.97` |
+| `EI_NARRATOR_SPEED` | the reading speed of the ONNX narrator, default `0.97`; the `kokoro` (mlx-audio) narrator does not read it. A value that is not a number is refused with `NARRATOR_UNAVAILABLE` |
 | `EI_NARRATOR_PRONUNCIATIONS` | a TOML file of respellings, below |
 | `EI_AUDIOBOOK_GROUP_MINUTES` | group short chapters into one MP3 of up to this many minutes, below |
 
@@ -157,7 +165,9 @@ run runs out of money. The chapters are read from the assembled manuscript, and 
 so a spoken dash is a pause the narrator takes as written.
 
 A finished novel can be narrated on its own, without writing it again: `ei book create --kind novel --mode audiobook
---source DIR`, with one chapter per file. Only a screenplay is refused, because it is not read aloud as one voice.
+IDEA --source DIR --budget-usd N --out DIR --profile FILE`, with one chapter per file. A screenplay or an album is
+refused in audiobook mode (`RUN_KIND_UNSUPPORTED`): a screenplay is not read aloud as one voice, and an album has no
+chapters to read.
 
 ## What has not been listened to
 

@@ -1,6 +1,7 @@
 # Novels
 
-**BLUF:** `--kind novel` writes a novel in twelve stages, from a brief to a built book. A novel has no research
+**BLUF:** `--kind novel` writes a novel in thirteen stages, from a brief to a built book, and then narrates it in the
+optional audiobook phase (two more stages). A novel has no research
 stage and no built-in tools. Instead it has a story bible, a small set of facts (who, where, when) that every
 chapter is checked against. After the draft, four editing passes revise every chapter (story, lines, copy, continuity),
 and the book is built from the last of them.
@@ -27,12 +28,12 @@ runtime dispatches by kind, so a non-fiction run is untouched.
 >
 > **Professor Feynman:** Given it, and then the whole draft is checked against it by a continuity checker that
 > looks for a name, a place, an age or a date that does not match. Here is where the picture thins out: a human
-> script editor would also fix the slip. This one reports it and the run carries on. A repair pass for continuity
-> findings is not built. The editing passes read the chapters again against the bible, and a finding there is reported
-> but does not stop the run.
+> script editor would hand the editor the list of slips. This checker reports them and the run carries on. The last
+> editing pass, continuity, reads every chapter again against the bible and corrects what contradicts it, but it is
+> never shown the checker's list.
 >
-> **Daniel:** So the bible prevents most slips, the checker finds the rest, and fixing them is still my job for
-> now.
+> **Daniel:** So the bible prevents most slips, the continuity pass catches more on its own, and the checker's list
+> is still mine to read.
 
 ## What is built
 
@@ -44,6 +45,10 @@ runtime dispatches by kind, so a non-fiction run is untouched.
 | `outline` | `novel_outline` | the chapters, in the same `## Chapter N: Title` format a non-fiction outline uses | read by `OutlineParser` (`OUTLINE_INVALID`) |
 | `metadata` | `novel_metadata` | the store listing: title, subtitle, blurb, seven keywords, one to three categories | read by `MetadataParser` (`METADATA_INVALID`) |
 | `draft` | `novel_context_pack`, `novel_summary` | each chapter in order, then a summary of it for the next; `chapter_NN.md`, `summary_NN.md`, `draft.md` | continuity, once every chapter is written |
+| `revise_story` | `novel_revise_story` | each chapter again, with the bible, the outline, the beats and a line on every other chapter: scenes, goals, pacing; `story_NN.md` | its length must stay within a fifth of the chapter's, or the chapter's own text is kept |
+| `revise_lines` | `novel_revise_lines` | sentences, dialogue and point of view, in the brief's voice; `lines_NN.md` | within a tenth |
+| `copy_edit` | `novel_copy_edit` | spelling, grammar and consistency with the bible; `copy_NN.md` | within a twentieth |
+| `revise_continuity` | `novel_revise_continuity` | every chapter against the bible, the outline and a line on every other chapter; a name, an age, a place, a date or the order of events is corrected to agree with the bible; `continuity_NN.md` | within a twentieth; it is not given the continuity checker's findings |
 | `assemble` | none (no model call) | the book as a project under `manuscript/`: `src/chapter_NN.md` and `books/<slug>.toml` with `kind = "novel"` | the chapters are cleaned and any unfinished marker or the word `Draft` is refused |
 | `audit` | none | the same publish audits as `ei book audit` (`audit.md`, `audit/`) | a book that fails stops the run |
 | `build` | none | the interior PDF, EPUB, covers, listing and KDP bundle under `book/`, the reports under `build/`, `quality-report.json` and `build.md` | a book that does not pass stops the run (`BUILD_FAILED`) |
@@ -110,7 +115,8 @@ pinned in `tests/fixtures/prompt_templates.lock.toml`.
 
 ## What is not built or not checked
 
-- A repair pass that asks the model to fix a continuity finding.
+- A pass that is handed the continuity checker's findings. `revise_continuity` corrects chapters against the bible
+  and the outline on its own reading; it is never shown what the checker found.
 - A paid check of the novel plan against a real model.
 - Nothing here has been run against a real model. The prompts are tested against scripted servers, and how well a
   20-billion-parameter local model writes a story bible as valid JSON is not known: if it often does not, the run stops

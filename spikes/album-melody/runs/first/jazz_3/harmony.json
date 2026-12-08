@@ -1,0 +1,10 @@
+{"key": "Bb major", "meter": "4/4", "bpm": 94,
+"form": ["intro", "verse1", "chorus", "verse2", "chorus", "bridge", "chorus", "outro"],
+"sections": {
+"intro": {"bars": 4, "chords": ["Bbmaj7", "Gm7", "Cm7", "F7"]},
+"verse1": {"bars": 8, "chords": ["Bbmaj7", "Gm7", "Cm7", "F7", "Dm7", "G7", "Cm7", "F7"]},
+"verse2": {"bars": 8, "chords": ["Bbmaj7", "Gm7", "Cm7", "F7", "Dm7", "G7", "Cm7", "F7"]},
+"chorus": {"bars": 8, "chords": ["Ebmaj7", "Dm7", "Gm7", "Cm7", "F7", "Bbmaj7", "Cm7", "F7"]},
+"bridge": {"bars": 8, "chords": ["Ebmaj7", "Ebmaj7", "Dm7", "G7", "Cm7", "F7", "Bbmaj7", "F7"]},
+"outro": {"bars": 4, "chords": ["Cm7", "F7", "Bbmaj7", "Bbmaj7"]}
+}}

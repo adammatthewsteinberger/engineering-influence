@@ -33,6 +33,9 @@ from engineering_influence.interactions.cli.interfaces.skills_cli_interface impo
     SkillsCliInterface,
 )
 from engineering_influence.interactions.cli.interfaces.tools_cli_interface import ToolsCliInterface
+from engineering_influence.interactions.cli.interfaces.voices_cli_interface import (
+    VoicesCliInterface,
+)
 from engineering_influence.models.pipeline_stage import PipelineStage
 
 
@@ -55,6 +58,7 @@ class CliApplication(CliApplicationInterface):
         plugins_cli: PluginsCliInterface,
         acp_cli: AcpCliInterface,
         evaluate_cli: EvaluateCliInterface,
+        voices_cli: VoicesCliInterface,
     ) -> None:
         """Remember the project controller and the command groups the CLI dispatches to."""
         self._controller = controller
@@ -68,6 +72,7 @@ class CliApplication(CliApplicationInterface):
         self._plugins_cli = plugins_cli
         self._acp_cli = acp_cli
         self._evaluate_cli = evaluate_cli
+        self._voices_cli = voices_cli
 
     def parser(self) -> argparse.ArgumentParser:
         """The whole command tree as a parser: every command, option and choice of ``ei``."""
@@ -92,6 +97,7 @@ class CliApplication(CliApplicationInterface):
         self._doctor_cli.register(subparsers)
         self._tools_cli.register(subparsers)
         self._skills_cli.register(subparsers)
+        self._voices_cli.register(subparsers)
         self._plugins_cli.register(subparsers)
         self._acp_cli.register(subparsers)
         self._evaluate_cli.register(subparsers)
@@ -114,6 +120,8 @@ class CliApplication(CliApplicationInterface):
             return self._tools_cli.run(arguments)
         if arguments.command == "skills":
             return self._skills_cli.run(arguments)
+        if arguments.command == "voices":
+            return self._voices_cli.run(arguments)
         if arguments.command == "plugins":
             return self._plugins_cli.run(arguments)
         if arguments.command == "acp":

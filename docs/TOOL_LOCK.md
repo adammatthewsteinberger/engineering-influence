@@ -55,24 +55,30 @@ HTTP transport has only been run against a scripted server, never over a real ne
 | What is pinned for a local server? | Its files by hash, its name, its version and a hash of its tools |
 | What is pinned for a remote server? | Its address and what it advertises, and nothing else |
 | Who may call a tool? | Only a stage the lock grants it to, with no wildcards |
-| What if anything differs? | The process stops at start: `TOOL_LOCK_MISMATCH`, or `TOOL_SERVER_UNAVAILABLE` |
+| What if anything differs? | A changed file stops the process at start (`TOOL_LOCK_MISMATCH`); a server that differs or will not start fails the run whose stage needs it (`TOOL_LOCK_MISMATCH` or `TOOL_SERVER_UNAVAILABLE`) |
 | Is it proven against a live model? | No. Only small servers written for the tests have been run |
 
 
 ## In a run
 
 A model-backed run reads a lock only when **`EI_TOOL_LOCK`** names one. The file in the current directory
-is not read, so a stray `ei-tools.lock.toml` starts nothing. At start, for each locked server in name order:
+is not read, so a stray `ei-tools.lock.toml` starts nothing.
 
-1. the locked **files** are compared, and a server whose files changed is **never started**;
-2. the server is started with only the variables the lock names, and asked who it is and what it offers;
-3. its **name, version and tools** are compared with the lock, and a **granted tool that cannot be offered**
+**At start, nothing is started.** The locked **files** of every server are compared with the lock, in name order,
+and a changed file stops the process with `TOOL_LOCK_MISMATCH` before anything runs.
+
+**On first use, one server at a time.** When a stage needs a server (one its run selected and the lock grants
+the stage), and it is not running yet:
+
+1. the server is started with only the variables the lock names, and asked who it is and what it offers;
+2. its **name, version and tools** are compared with the lock, and a **granted tool that cannot be offered**
    to a model (its schema is not an object) is refused;
-4. each tool that can be offered is registered as `<server>__<tool>`.
+3. each tool that can be offered is registered as `<server>__<tool>`.
 
-Any difference stops the process at start with `TOOL_LOCK_MISMATCH` (naming the server and every problem),
-and **stops every server already started**. A server that cannot be started or does not answer is
-`TOOL_SERVER_UNAVAILABLE`. A run does not begin with a tool it was promised and cannot have.
+A server is started at most once for the process. A difference is `TOOL_LOCK_MISMATCH` (naming the server and
+every problem), and a server that cannot be started or does not answer is `TOOL_SERVER_UNAVAILABLE`. Either one
+stops that server and fails the run whose stage needed it (it is not retried), so a stage never runs with a tool
+it was promised and cannot have. **Servers already running stay running**; they are stopped when the process closes.
 
 **Registering a tool does not offer it.** A stage is offered its recipe's own tools plus the tools the lock
 **grants that stage**, and the tool runner runs only what was offered, so a tool that exists but was not

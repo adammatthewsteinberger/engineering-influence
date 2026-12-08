@@ -177,16 +177,17 @@ def test_closing_twice_is_harmless() -> None:
     transport.close()
 
 
-def test_a_server_that_cannot_be_started_is_an_error_and_leaves_no_directory() -> None:
-    import tempfile
-
-    pattern = Path(tempfile.gettempdir())
-    before = {p.name for p in pattern.glob("ei-mcp-*")}
+def test_a_server_that_cannot_be_started_is_an_error_and_leaves_no_directory(
+    tmp_path: Path,
+) -> None:
+    # The shared temp folder also holds other xdist workers' ei-mcp-* folders, so give this
+    # factory a folder nobody else writes to and expect it to be empty afterwards.
+    isolated = StdioMcpTransportFactory(ROOMY, {}, Unconfined(), temp_root=tmp_path)
     with pytest.raises(ApplicationError) as error:
-        factory().open(("/nonexistent/server",), ())
+        isolated.open(("/nonexistent/server",), ())
     assert (error.value.code, error.value.http_status) == ("MCP_SERVER_START_FAILED", 502)
     assert "could not be started" in error.value.message
-    assert {p.name for p in pattern.glob("ei-mcp-*")} == before
+    assert list(tmp_path.glob("ei-mcp-*")) == []
 
 
 def test_a_missing_named_variable_stops_the_start_before_anything_runs() -> None:

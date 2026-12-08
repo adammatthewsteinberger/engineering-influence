@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from engineering_influence.contracts.brief.v1.album_brief_v1 import AlbumBriefV1
 from engineering_influence.contracts.brief.v1.interfaces.book_brief_v1_interface import (
     BookBriefV1Interface,
 )
@@ -22,7 +23,8 @@ class BookBriefV1(BookBriefV1Interface, BaseModel):
     Version 1 carries the idea, the kind of book and a required spending cap in whole
     micro-dollars. Later compatible versions may add optional fields; they will not change
     these. ``inputs`` is such a field: text the person gave the run, none by default, so every
-    brief written before it still reads the same. So are ``violence`` and ``heat``, the levels a novel may go to.
+    brief written before it still reads the same. So are ``violence`` and ``heat``, the levels a novel may go to, and ``album``, the settings of an album (required for
+    one, refused for any other kind).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -39,6 +41,7 @@ class BookBriefV1(BookBriefV1Interface, BaseModel):
     inputs: list[RunInputV1] = Field(default_factory=list, max_length=BookBrief.MAX_INPUTS)
     violence: Literal["none", "mild", "moderate", "graphic"] | None = None
     heat: Literal["none", "sweet", "steamy", "explicit"] | None = None
+    album: AlbumBriefV1 | None = None
 
     @model_validator(mode="after")
     def _check(self) -> "BookBriefV1":
@@ -59,4 +62,5 @@ class BookBriefV1(BookBriefV1Interface, BaseModel):
             inputs=tuple(RunInput(item.name, item.text, item.origin) for item in self.inputs),
             violence=self.violence,
             heat=self.heat,
+            album=None if self.album is None else self.album.to_model(),
         )

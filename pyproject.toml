@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "engineering-influence"
 dynamic = ["version"]
-description = "Autonomous book-writing pipeline (fiction and non-fiction) that produces KDP-ready self-publishing packages."
+description = "Autonomous pipeline that turns an idea into a KDP-ready book (non-fiction or a novel, with an audiobook), a screenplay, or an album with sheet music and a release package."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Adam Matthew Steinberger" }]
-keywords = ["publishing", "content-engineering", "pipeline", "epub", "kdp"]
+keywords = ["publishing", "content-engineering", "pipeline", "epub", "kdp", "audiobook", "screenplay", "music", "album"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Developers",
@@ -105,7 +105,7 @@ testpaths = ["tests"]
 addopts = "--strict-markers -m 'not distribution and not toolchain and not integration and not paid'"
 markers = [
   "distribution: builds and installs the real artifacts; needs network access (pytest -m distribution)",
-  "toolchain: builds the fixture book with real TeX and checks a snapshot (pytest -m toolchain)",
+  "toolchain: runs real external tools (TeX, LilyPond, FluidSynth, ffmpeg); a missing tool skips its test (pytest -m toolchain)",
   "integration: runs against real PostgreSQL and RabbitMQ; start them with tests/integration/stack.sh (pytest -m integration tests/integration)",
   "paid: calls a real model provider and spends money; needs EI_ALLOW_PAID=1 as well (pytest -m paid)",
 ]
@@ -125,6 +125,8 @@ fail_under = 100
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+# `spikes/` holds throwaway experiments whose results are written up in docs/research; they are not shipped code.
+extend-exclude = ["spikes"]
 
 [tool.ruff.lint]
 # Docstring rules (E21): every public module, class, function, method and magic method is documented.

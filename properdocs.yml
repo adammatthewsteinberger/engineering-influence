@@ -1,9 +1,10 @@
 site_name: engineering-influence
 # The sentence a search result and an AI reader quote for the whole site: what it is, in a stranger's words.
 site_description: >-
-  engineering-influence writes a complete book, non-fiction or a novel, with nobody in the loop, and produces the
-  files Amazon KDP asks for: interior PDF, EPUB, covers, listing and a quality report. One command installs it and
-  one command writes a book, on a free local model by default.
+  engineering-influence turns an idea into a finished work with nobody in the loop: a book (non-fiction or a novel)
+  with the files Amazon KDP asks for and, by default, an audiobook; a screenplay; or an album with lyrics, a score
+  and sheet music and, with the music programs installed, mastered audio and a release package. One command
+  installs it and one command makes a work, on a free local model by default.
 site_url: https://adammatthewsteinberger.github.io/engineering-influence/
 # Shown in the footer of every page.
 copyright: '<a href="https://www.amazon.com/dp/B0HPWQFD3Y">Engineering Influence: A Playbook for the Remnant to Bring Christian Culture Back to America</a>'
@@ -49,6 +50,7 @@ nav:
       - Audiobooks: audiobooks.md
       - Webhooks: webhooks.md
       - Screenplays: screenplays.md
+      - Albums: albums.md
       - Novels: novels.md
   - Writing books:
       - The local model: local-model.md
@@ -100,6 +102,10 @@ nav:
           - "ADR 0016: Audible audio is voiced inside ACX; other stores get a locally narrated audiobook": adr/0016-audiobooks-for-audible-are-voiced-in-acx-and-everything-else-is-narrated-locally.md
           - "ADR 0017: A screenplay's source is a folder of files, read whole and pinned by digest": adr/0017-screenplay-source-is-a-folder-of-files-read-whole.md
           - "ADR 0018: A screenplay's bible is a folder of TOML cards, checked as a whole": adr/0018-a-screenplay-bible-is-a-folder-of-toml-cards.md
+          - "ADR 0019: An album is a work kind, written score-first": adr/0019-an-album-is-a-work-kind-written-score-first.md
+          - "ADR 0020: GPL tools run as subprocesses, and CMUdict data is vendored": adr/0020-gpl-tools-run-as-subprocesses-and-cmudict-data-is-vendored.md
+          - "ADR 0021: Vocals are sung by DiffSinger and polished only if the checks pass": adr/0021-vocals-are-sung-by-diffsinger-and-polished-only-if-qc-passes.md
+          - "ADR 0022: Voices come from a licence-checked registry, and casting fails closed": adr/0022-voices-come-from-a-license-checked-registry-and-casting-fails-closed.md
       - Changelog: changelog.md
       - Security: security.md
       - Support: support.md

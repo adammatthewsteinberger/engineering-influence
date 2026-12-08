@@ -58,6 +58,7 @@ def score(case: str = "a", value: int = 4, judge: int = 3) -> BookScore:
         lambda: Rubric(1, 3.5, 0.2, (dimension(kinds=("nonfiction",)),)),
         lambda: EvaluationCase("Bad Name", BookKind.NOVEL, "idea"),
         lambda: EvaluationCase("ok", BookKind.NOVEL, "  "),
+        lambda: EvaluationCase("ok", BookKind.ALBUM, "an album"),
         lambda: EvaluationCase("ok", BookKind.NOVEL, "idea", target_words=0),
         lambda: EvaluationCase("ok", BookKind.NOVEL, "idea", target_words=5.5),  # type: ignore[arg-type]
         lambda: BookScore("a", (), 0),

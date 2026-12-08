@@ -87,7 +87,7 @@ Wire these adapters in the process entry point. Nothing is global except what
 | JSON logs | `JsonLoggingConfigurator(level).configure()`: one JSON line per record on stderr, secrets masked, `correlation_id` on every line. Safe to call twice. |
 | Correlation | `ContextVarCorrelation` plus `CorrelatingQueue(queue, correlation)` on the API side and `CorrelatedPhaseHandler(handler, correlation)` on the worker side. |
 | Request metrics | `ApiObservability(readiness, metrics, correlation)` passed to `ApiApplication`. |
-| Health | `ReadinessProbe((TcpHealthCheck("postgres", host, 5432), TcpHealthCheck("rabbitmq", host, 5672)))`. `ToolchainHealthCheck()` exists but the API does not add it, since the runtime image has no TeX. |
+| Health | `ReadinessProbe` with two TCP checks built by `EndpointChecks.tcp`: `database` (the host and port of `EI_DATABASE_URL`, default 5432) and `rabbitmq` (of `EI_RABBITMQ_URL`, default 5672). A URL with no host, such as a SQLite file, gets no check. The S3 bucket is not checked. `ToolchainHealthCheck()` exists but the API does not add it, since the runtime image has no TeX. |
 | Service spans | `TracedStartPipeline`, `TracedRunPhase`, `TracedDispatchOutbox` wrap the services. |
 | Crash alerts | `ProcessCrashHooks().install()`, once per process. |
 | Worker liveness | `WorkerHeartbeat(metrics, alerts).start()`, `.record_progress()` per job, `.stop()`. |
@@ -161,7 +161,7 @@ never prints a traceback, which could carry a connection string.
 | `EI_RATE_BURST`, `EI_RATE_PER_SECOND` | API | Token-bucket limits, default 30 and 10. |
 | `EI_MAX_RUN_BUDGET_MICRO_USD` | API, `ei run`, MCP, ACP | **The most any one run may be given, in micro-dollars, at its start and after every grant.** Not set by default (no ceiling). A bigger brief, or a grant that would take a cap over it, is refused with `BUDGET_ABOVE_LIMIT` (HTTP 422) before anything is saved or queued. |
 | `EI_MAX_OUTSTANDING_BUDGET_MICRO_USD` | API, `ei run`, MCP, ACP | **The most unspent budget all runs may hold together**: each unfinished run's cap less what it has spent (a parked or waiting run still counts; a completed, failed or cancelled one does not). Not set by default. A new run or a grant that would take the total over it is refused with `OUTSTANDING_BUDGET_EXCEEDED` (422). A client that starts many runs, or is granted more again and again, runs out of room instead of out of money. A check and the save that follows it are one locked step, so many requests at once to one API or MCP process cannot each pass against the same total; two *processes* (the API and a command line, say) each hold their own lock, so across processes it is a check with a window of a few milliseconds. `ei book create` runs on your own machine and is not held to it. |
-| `EI_SCREENPLAY_CANON_CHECK` | screenplay runs | **The author's own canon check command**, split into words the way a shell would split it and run with no shell. Not set by default, so the `check_canon` stage does nothing. Set `EI_SCREENPLAY_CANON_FOLDER` with it: naming a command without its folder is refused. This repository never holds the author's canon; the command reads the author's own files. |
+| `EI_SCREENPLAY_CANON_CHECK` | screenplay runs | **The author's own canon check command**, split into words the way a shell would split it and run with no shell. Not set by default, so the `check_canon` stage does nothing. Set `EI_SCREENPLAY_CANON_FOLDER` with it: naming a command without its folder is refused. This repository never holds the author's canon; the command reads the author's own files. It gets an allow-listed environment (the path, the home folder, the locale and a temporary folder), not this process's, so it sees no API key. |
 | `EI_SCREENPLAY_CANON_FOLDER` | screenplay runs | The folder the canon check runs in. Required with `EI_SCREENPLAY_CANON_CHECK`. |
 | `EI_SCREENPLAY_CANON_BLOCKING` | screenplay runs | `1`, `true` or `yes` stops a screenplay run at a canon `ERROR` finding. Unset, every finding is recorded as a quality issue and none stops the run. `WARN` findings never block. |
 | `EI_MCP_MAX_RUN_BUDGET_MICRO_USD` | MCP server | The most a run started over MCP may be given, in micro-dollars (default 5,000,000, five dollars). A bigger brief is refused with `BUDGET_ABOVE_LIMIT`. It bounds one run, not how many an agent starts. |
@@ -208,6 +208,24 @@ when this index names one nothing uses. The two `compose only` rows are read by 
 | `EI_NARRATOR_VOICE` | the Kokoro voice: `am_michael` is the default for the ONNX narrator, `af_heart` for `kokoro` (mlx-audio); for example `bf_emma` | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR_MODELS` | the folder that holds the two Kokoro-ONNX model files, `kokoro-v1.0.onnx` and `voices-v1.0.bin` (default `~/.cache/engineering-influence/kokoro`). They are never downloaded for you | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR_SPEED` | how fast the ONNX narrator reads, a number (default `0.97`) | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
+| `EI_GENRE_PROFILES` | folders of genre profile TOML files, separated as a PATH is, read after the profiles shipped with the package; a profile whose `name` field matches a shipped profile's replaces it (the file name does not matter) | [INTERACTIONS.md](INTERACTIONS.md) |
+| `EI_VOICE_CATALOGS` | folders of voicebank TOML files, separated as a PATH is, read after the catalog shipped with the package; a bank with a shipped bank's id replaces it | [INTERACTIONS.md](INTERACTIONS.md) |
+| `EI_FLUIDSYNTH` | the path of the `fluidsynth` program that plays an album's band parts to sound; default is `fluidsynth` on `PATH`. It runs as a separate program and is never imported | [ALBUMS.md](ALBUMS.md) |
+| `EI_SINGER` | which singer sings an album's vocals: `diffsinger` (the default) or `onnx`, which sings the ONNX banks OpenUtau uses, as every bank in the catalog is. Anything else is refused (`SINGER_NOT_FOUND`) | [ALBUMS.md](ALBUMS.md) |
+| `EI_SINGER_PYTHON` | for `EI_SINGER=onnx`, the Python interpreter that has `onnxruntime`, `numpy` and `pyyaml` installed and runs the renderer the package ships; default is the first `python3` on `PATH` | [ALBUMS.md](ALBUMS.md) |
+| `EI_VOICEBANKS` | for `EI_SINGER=onnx`, the folder that holds each voicebank as its maker ships it, in a folder named by the bank's id (`<folder>/lem_ds25/dsconfig.yaml`). No default | [ALBUMS.md](ALBUMS.md) |
+| `EI_VOCODERS` | for `EI_SINGER=onnx`, a folder of the vocoders a bank names but does not bundle, as `<name>.onnx` or `<name>/<name>.onnx`; unset, a bank must bundle its own in `dsvocoder/` | [ALBUMS.md](ALBUMS.md) |
+| `EI_DIFFSINGER_HOME` | the checkout of DiffSinger (it holds `scripts/infer.py`) that sings an album's vocals; a voicebank's acoustic experiment goes at `<checkout>/checkpoints/<bank id>` and its variance experiment at `<checkout>/checkpoints/<bank id>_variance`. No default. It runs as a separate program and is never imported | [ALBUMS.md](ALBUMS.md) |
+| `EI_DIFFSINGER_PYTHON` | the Python interpreter of the environment DiffSinger was installed in; default is the first `python3` on `PATH` | [ALBUMS.md](ALBUMS.md) |
+| `EI_VOCAL_POLISH` | the program that re-renders a sung vocal for polish (called as `<program> --guide guide.wav --out polished.wav --lyrics lyrics.txt --style <text> --seed <number>`); unset means no polish and every song keeps its guide | [ALBUMS.md](ALBUMS.md) |
+| `EI_VOCAL_QC` | the program that measures a vocal for the polish checks (called as `<program> in.wav`, printing the pitch, the words heard and the voice as JSON); needed when `EI_VOCAL_POLISH` is set | [ALBUMS.md](ALBUMS.md) |
+| `EI_RENDER_MICRO_USD_PER_SECOND` | what singing or polishing one second costs, in micro-dollars; default 0, a local engine. Above 0, the `sing` and `polish_vocals` stages stop for your consent before they run what does not fit the run's budget | [ALBUMS.md](ALBUMS.md) |
+| `EI_FFMPEG` | the ffmpeg the album's mix and master run; default is the one the `audiobook` extra bundles, else `ffmpeg` on `PATH` | [ALBUMS.md](ALBUMS.md) |
+| `EI_MASTER_LUFS` | the integrated loudness an album master aims at, -30 to -5 (default -14, Spotify's playback reference); a master more than 1 LU off only warns | [ALBUMS.md](ALBUMS.md) |
+| `EI_MASTER_TRUE_PEAK` | the highest true peak, in dBTP, an album master may have, -6 to 0 (default -1.0); a master above it stops the run | [ALBUMS.md](ALBUMS.md) |
+| `EI_SOUNDFONT` | the General MIDI SoundFont (`.sf2`) FluidSynth plays with; default is the first of the usual install paths that has one (for example `/usr/share/sounds/sf2/FluidR3_GM.sf2`). The package bundles none | [ALBUMS.md](ALBUMS.md) |
+| `EI_LILYPOND` | the path of the `lilypond` program that engraves an album's sheet music; default is `lilypond` on `PATH`. It runs as a separate program and is never imported | [ALBUMS.md](ALBUMS.md) |
+| `EI_VOICES_ATTESTATIONS` | the TOML file where a person's licence attestations for voicebanks are kept; the package ships none. No default: unset, no attestation is read and `ei voices attest` refuses | [INTERACTIONS.md](INTERACTIONS.md) |
 | `EI_NARRATOR_PRONUNCIATIONS` | a TOML file with a `[pronunciations]` table of words and how to say them, applied to every audiobook | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_AUDIOBOOK_GROUP_MINUTES` | pack consecutive short chapters into one retail MP3 of up to this many minutes (0 to 120; default `0`, one file a chapter) | [AUDIOBOOKS.md](AUDIOBOOKS.md) |
 | `EI_NARRATOR` | the narrator for the audiobook a book run makes by default: unset, `auto` or `kokoro-onnx` is Kokoro-82M through ONNX Runtime (the `audiobook` extra, any platform); `kokoro` is the same model through mlx-audio (the `audio` extra, Apple Silicon); `none` switches the audiobook off; any other name is refused | [Audiobooks](AUDIOBOOKS.md) |
@@ -311,8 +329,10 @@ A failed run carries one blocking issue that says why: `stage-failed` (a failure
   acknowledging the job runs it again and records the stage twice.
 - **Nothing resolves a human gate yet.** There is no endpoint for it, so a pipeline that
   reaches one stays parked.
-- **No webhook is emitted.** The outbox, signing and dispatch exist, but no service
-  creates outbox intents, and the worker does not run the dispatcher.
+- **Webhooks come from the worker's book runs only.** When the worker advances a run, each change writes the
+  run's events to the outbox, and when `EI_WEBHOOK_URLS` is set the worker also runs the dispatcher that delivers
+  them ([WEBHOOKS.md](WEBHOOKS.md)). A run made by `ei book create` sends none: that command builds its runs with
+  no event builder. The older `pipeline.*` jobs write no events either.
 - **The read API covers book runs only.** `GET /v1/runs/{id}` and `ei run status` show a run;
   pipeline progress is still visible only in the ledger table and the logs.
 - **The base images are tags, not digests**, and the worker has no container
@@ -352,8 +372,10 @@ is held to https and a public address, with a 30-second request limit, and its t
 `--bearer-env`, read from the environment when the connection is made.
 
 **A run reads a lock only when `EI_TOOL_LOCK` names it** (the file in the current directory is not read).
-Its servers are then started and verified when the stage executor is built, a changed one stops the process
-(`TOOL_LOCK_MISMATCH`), a named file that does not exist is `TOOL_LOCK_MISSING`, and a stage is offered only the
+Every server's files are checked against the lock when the process starts, and a changed one stops the process
+(`TOOL_LOCK_MISMATCH`) before anything runs. No server is started then: each one starts the first time a stage needs
+it. One that differs or fails to start fails that run, and the servers already running stay running. A named file
+that does not exist is `TOOL_LOCK_MISSING`, and a stage is offered only the
 locked tools the lock grants it (`ei tools grant`). For the life of the process each server may use four
 hours, 2 GiB of memory and 1 GiB of disk. See [TOOL_LOCK.md](TOOL_LOCK.md#in-a-run).
 
@@ -434,6 +456,11 @@ A run's files (the stages' answers, the sources, the book's parts) are kept in o
 
 - `database` (the default): in Postgres, as before.
 - `s3`: one object per file, at `runs/<run id>/<name>` in `EI_S3_BUCKET`. Any S3-compatible service works: AWS S3, or SeaweedFS run in the cluster (set `EI_S3_ENDPOINT_URL` to its address). The bucket must exist; the store does not create it.
+
+An album's sound is run files too: the band stems (`stems/song_NN/<part>.wav`), the mixes (`mix/song_NN.wav`) and the
+masters (`masters/song_NN.wav`) are WAV files, much larger than any text file. Today an album runs only under
+`ei book create`, which keeps them in its own SQLite state, so neither stack store holds them; if an album ever ran on
+the stack's default `database` store, each WAV would be one Postgres row.
 
 The files are write-once, as in the database: a file written again with the same bytes is accepted, and different bytes are refused. The `s3` extra (`pip install 'engineering-influence[s3]'`) provides boto3; it is needed only for the `s3` store.
 

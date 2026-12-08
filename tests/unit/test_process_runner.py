@@ -282,22 +282,33 @@ def test_a_tool_exactly_at_a_limit_is_not_over_it(tmp_path: Path) -> None:
     )
 
 
+# The allocators below hold random bytes, keep touching them, and stay small. Pages of one
+# repeated byte, left idle, are what macOS moves into its compressor first under memory pressure,
+# and ps does not count compressed pages as resident: on a busy machine a 400 MiB grandchild
+# never measured over its 150 MiB limit, and the test ran into its 60-second wall instead.
+# Random pages can still be swapped out, so they hold 128 MiB against a 64 MiB limit.
+
+
 def test_a_tool_that_really_allocates_too_much_is_stopped() -> None:
     code = (
-        "import time; data = bytearray(400 * 1024 * 1024); print('allocated', flush=True)\n"
-        "while True: data[::4096] = bytes([1]) * len(range(0, len(data), 4096)); time.sleep(0.1)"
+        "import os, time; data = os.urandom(128 * 1024 * 1024); "
+        "print('allocated', flush=True)\n"
+        "while True: touched = data[::4096]; time.sleep(0.1)"
     )
     started = time.monotonic()
-    with pytest.raises(BookBuildError, match="of memory, over its limit of 150 MiB"):
-        ProcessRunner().run(python(code), limits(60, memory=150 * MIB))
+    with pytest.raises(BookBuildError, match="of memory, over its limit of 64 MiB"):
+        ProcessRunner().run(python(code), limits(60, memory=64 * MIB))
     assert time.monotonic() - started < 10  # the default sampling interval is short
 
 
 ALLOCATOR = """
 import os, sys, time
 open(sys.argv[1], "w").write(str(os.getpid()))
-data = b"x" * (400 * 1024 * 1024)
-time.sleep(60)
+data = os.urandom(128 * 1024 * 1024)
+deadline = time.monotonic() + 60
+while time.monotonic() < deadline:
+    touched = data[::4096]
+    time.sleep(0.1)
 """
 
 ALLOCATING_SPAWNER = """
@@ -315,7 +326,7 @@ def test_memory_is_summed_over_everything_the_tool_started(tmp_path: Path) -> No
     command = [sys.executable, "-c", ALLOCATING_SPAWNER, str(allocator), str(pid_file)]
     try:
         with pytest.raises(BookBuildError, match="of memory"):
-            ProcessRunner(sample_seconds=0.1).run(command, limits(60, memory=150 * MIB))
+            ProcessRunner(sample_seconds=0.1).run(command, limits(60, memory=64 * MIB))
         pid = pid_in(pid_file)
         assert wait_until(lambda: not alive(pid)), "the allocating grandchild was left running"
     finally:

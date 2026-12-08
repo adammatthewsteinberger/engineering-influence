@@ -54,15 +54,6 @@
       ],
       "title": "BookConfigPartV1",
       "type": "object"
-    },
-    "BookKind": {
-      "enum": [
-        "nonfiction",
-        "novel",
-        "screenplay"
-      ],
-      "title": "BookKind",
-      "type": "string"
     }
   },
   "additionalProperties": true,
@@ -84,8 +75,14 @@
       "type": "array"
     },
     "kind": {
-      "$ref": "#/$defs/BookKind",
-      "default": "nonfiction"
+      "default": "nonfiction",
+      "enum": [
+        "nonfiction",
+        "novel",
+        "screenplay"
+      ],
+      "title": "Kind",
+      "type": "string"
     },
     "not_in_book": {
       "default": [],
