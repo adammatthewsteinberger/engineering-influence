@@ -141,6 +141,7 @@ def test_words_a_hyphen_joins_are_sung_as_the_words_they_are(splitter: LyricSyll
         "com-ming",
         "wind-dow",  # window with a letter doubled, though wind and dow are both in the dictionary
         "plan-net",
+        "Yellow-ning",  # yellowing with a letter added, though yellow and ning are both in the dictionary (run 15)
         "sun-is-gone",  # a two-letter part may be a syllable as well as a word
         "Tide-turn-ing",  # ing is only an ending
         "fir-ness",

@@ -2,7 +2,6 @@
 """Splits the words a lyricist left whole, or split wrongly, into the syllables the dictionary gives them."""
 
 from dataclasses import replace
-from itertools import pairwise
 from typing import ClassVar
 
 from engineering_influence.models.music.lyric_line import LyricLine
@@ -28,7 +27,15 @@ class LyricSyllabifier(LyricSyllabifierInterface):
     music: a cut goes before a lone consonant (``wa-ter``), after the first of several (``num-bers``), and after
     ``ck`` or ``ng`` (``tick-ing``); ``th``, ``sh``, ``ch``, ``ph``, ``wh`` and ``qu`` stay with the vowel after them
     (``fa-ther``, ``e-qual``), the ``u`` of ``qu`` is not a vowel (``qui-et``), and a contraction's ``n't`` is a
-    syllable of its own (``could-n't``)."""
+    syllable of its own (``could-n't``).
+
+    A hyphen also joins words (``Low-tide``), and read as a syllable break it makes one word the singer cannot say
+    (``lowtide``); a model kept doing it after the prompt asked it not to. So a word the dictionary does not know
+    becomes separate words when every hyphen-split part is plainly a word: three letters or more, in the dictionary,
+    and not only an ending such as ``ing`` or ``ness``. A word one letter away from a word the dictionary knows is a
+    misspelling, not two words, and is left whole: the dictionary also holds syllables and names, so ``Yellow-ning``
+    (run 15), ``wind-dow`` and ``plan-net`` would otherwise be sung as ``yellow ning``, ``wind dow`` and ``plan net``.
+    Anything left whole goes to the lyrics check."""
 
     VOWELS: ClassVar[frozenset[str]] = frozenset("aeiou")
     KEPT_LEFT: ClassVar[frozenset[str]] = frozenset({"ck", "ng"})
@@ -93,10 +100,7 @@ class LyricSyllabifier(LyricSyllabifierInterface):
         if word.syllable_count < 2 or self._known(word.text):
             return False
         text = word.text.lower()
-        if any(
-            a == b and self._known(text[:i] + text[i + 1 :])
-            for i, (a, b) in enumerate(pairwise(text))
-        ):
+        if any(self._known(text[:i] + text[i + 1 :]) for i in range(len(text))):
             return False
         return all(
             len(part) >= self.SHORTEST_PART
